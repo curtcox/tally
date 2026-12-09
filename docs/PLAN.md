@@ -515,10 +515,13 @@ service's pricing doc and here.
   Publishes and deliveries draw through topic leases and reservations, and pay the meter's row
   writes once per lease or reservation. The 4.5% + $0.35 top-up fee is gone (Q3). Details are in
   SubEtha's `pricing/costs.yaml` and `docs/pricing.md`.
-- **hashbin (2026-12-09):** prices unchanged, and not yet re-checked against the floor (backlog).
-  Hashbin charges whole cents (1¢ = 10,000 µ$), against which the meter's extra row write (about
-  1 µ$) and the 0.21% proportional share are small; downloads go through a float that charges the
-  ledger one whole cent at a time. Hashbin registers like DBA: weekly settlement and 30-day leases.
+- **hashbin (2026-12-09):** prices unchanged. Hashbin's floors are computed on kept revenue
+  (`revenueKept` 0.92); the 8% it sets aside paid card fees, which tally now adds on top. Every
+  charge reaches tally as whole cents (1¢ = 10,000 µ$), so tally's share is at most
+  `ceil(p × 21 / 10,000)` plus two meter row writes: 23 µ$ on 1¢ (0.23%), well inside the 8%.
+  hashbin's `src/services/tally-overhead.test.js` checks this from 1¢ to $10,000 (hashbin 3f3d0f6).
+  Downloads go through a float that draws one whole cent at a time. Hashbin registers like DBA:
+  weekly settlement and 30-day leases.
 
 ## 8. Migration plan
 
