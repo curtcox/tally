@@ -1,0 +1,167 @@
+/**
+ * Posting rules (docs/PLAN.md §4.3): the one place that says which transactions may exist.
+ *
+ * Each kind lists the account types its legs may debit (negative amounts) and credit (positive
+ * amounts), which principals may post it, and any ownership checks. `checkPosting` refuses
+ * anything else. This is where the closed loop is enforced, independently of the callers:
+ *
+ * - Only `refund` and `dispute` (and reversals of `topup` or `processor_fee`) move value from a
+ *   user to `stripe:clearing`, and only the operator or the verified Stripe webhook may post
+ *   them.
+ * - No kind debits `revenue:` except `service_credit`, which can only pay a user.
+ *
+ * Revenue never leaves the ledger.
+ */
+import { LedgerError } from './errors.js';
+import { parseAccount } from './accounts.js';
+
+/**
+ * Who is posting. `type` is user | service | operator | system; `id` is the DBA account, the
+ * service id, the operator's DBA account, or the system component (`stripe`, `auto`, `local`).
+ * @typedef {{ type: 'user'|'service'|'operator'|'system', id: string }} Principal
+ */
+
+/** A principal's stable string form, stored on every transaction. */
+export function principalKey(principal) {
+  return `${principal.type}:${principal.id}`;
+}
+
+const STRIPE = p => p.type === 'system' && (p.id === 'stripe' || p.id === 'local');
+const OPERATOR = p => p.type === 'operator';
+const AUTO = p => p.type === 'system' && p.id === 'auto';
+
+function refuse(code, message, details) { throw new LedgerError(403, code, message, details); }
+
+/**
+ * Asserts that the one debited account and the one credited account of the given types exist and
+ * returns them. Most kinds move between exactly two accounts.
+ */
+function pair(legs, debitType, creditType) {
+  const debit = legs.filter(l => l.amount < 0); const credit = legs.filter(l => l.amount > 0);
+  if (debit.length !== 1 || credit.length !== 1 || debit[0].account.type !== debitType || credit[0].account.type !== creditType) {
+    refuse('invalid_posting', `Expected one ${debitType} debit and one ${creditType} credit`);
+  }
+  return { from: debit[0].account, to: credit[0].account };
+}
+
+export const RULES = Object.freeze({
+  topup: {
+    debit: ['clearing'], credit: ['user', 'fees'],
+    allowed: STRIPE,
+    check(legs) {
+      const users = legs.filter(l => l.account.type === 'user');
+      if (users.length !== 1) refuse('invalid_posting', 'A top-up credits exactly one user');
+    }
+  },
+  processor_fee: {
+    debit: ['fees'], credit: ['clearing'],
+    allowed: p => STRIPE(p) || OPERATOR(p)
+  },
+  allocate: {
+    debit: ['user'], credit: ['hold'],
+    allowed: p => p.type === 'user' || AUTO(p) || OPERATOR(p),
+    check(legs, principal) {
+      const { from, to } = pair(legs, 'user', 'hold');
+      if (from.owner !== to.owner) refuse('not_your_account', 'An allowance is funded from its owner\'s own balance');
+      if (principal.type === 'user' && principal.id !== from.owner) refuse('not_your_account', 'You can only fund your own allowances');
+    }
+  },
+  withdraw: {
+    debit: ['hold'], credit: ['user'],
+    allowed: p => p.type === 'user' || p.type === 'service' || AUTO(p) || OPERATOR(p),
+    check(legs, principal) {
+      const { from, to } = pair(legs, 'hold', 'user');
+      if (from.owner !== to.owner) refuse('not_your_account', 'A withdrawal returns funds to the hold\'s owner');
+      if (principal.type === 'user' && principal.id !== from.owner) refuse('not_your_account', 'You can only withdraw from your own allowances');
+      if (principal.type === 'service' && principal.id !== from.service) refuse('wrong_service', 'A service can only release its own holds');
+    }
+  },
+  hold_move: {
+    debit: ['hold'], credit: ['hold'],
+    allowed: p => p.type === 'user' || AUTO(p) || OPERATOR(p),
+    check(legs, principal) {
+      const { from, to } = pair(legs, 'hold', 'hold');
+      if (from.owner !== to.owner || from.service === to.service) refuse('invalid_posting', 'Moves are between two of one owner\'s own holds');
+      if (principal.type === 'user' && principal.id !== from.owner) refuse('not_your_account', 'You can only move your own allowances');
+    }
+  },
+  settle: {
+    debit: ['hold'], credit: ['revenue'],
+    allowed: p => p.type === 'service' || OPERATOR(p),
+    check(legs, principal) {
+      const { from, to } = pair(legs, 'hold', 'revenue');
+      if (from.service !== to.service) refuse('wrong_service', 'A hold settles only to its own service\'s revenue');
+      if (principal.type === 'service' && principal.id !== from.service) refuse('wrong_service', 'A service can only settle its own holds');
+    }
+  },
+  service_credit: {
+    debit: ['revenue'], credit: ['user'],
+    allowed: p => p.type === 'service' || OPERATOR(p),
+    check(legs, principal) {
+      const { from } = pair(legs, 'revenue', 'user');
+      if (principal.type === 'service' && principal.id !== from.service) refuse('wrong_service', 'A service can only credit users from its own revenue');
+    }
+  },
+  transfer: {
+    debit: ['user'], credit: ['user'],
+    allowed: p => p.type === 'user' || OPERATOR(p),
+    check(legs, principal) {
+      const { from, to } = pair(legs, 'user', 'user');
+      if (from.owner === to.owner) refuse('invalid_posting', 'A transfer needs two different accounts');
+      if (principal.type === 'user' && principal.id !== from.owner) refuse('not_your_account', 'You can only transfer from your own balance');
+    }
+  },
+  refund: {
+    debit: ['user'], credit: ['clearing'],
+    allowed: p => STRIPE(p) || OPERATOR(p),
+    check(legs) { pair(legs, 'user', 'clearing'); }
+  },
+  dispute: {
+    debit: ['user', 'fees'], credit: ['clearing'],
+    allowed: STRIPE,
+    check(legs) {
+      if (legs.filter(l => l.account.type === 'user').length > 1) refuse('invalid_posting', 'A dispute debits at most one user');
+    }
+  },
+  opening: {
+    debit: ['opening'], credit: ['user'],
+    allowed: OPERATOR,
+    check(legs) { pair(legs, 'opening', 'user'); }
+  }
+});
+
+/** The kinds a caller may name; `reversal` is posted only through `Book.reverse`. */
+export const KINDS = Object.freeze([...Object.keys(RULES), 'reversal']);
+
+/**
+ * Checks a posting against its rule. `legs` are `{ account: parseAccount(id), amount }` with
+ * accounts already netted (one leg per account). For a reversal, pass the original kind as
+ * `reversing`: the legs must then debit the original's credit types and credit its debit types.
+ * Throws LedgerError 403 on any violation.
+ * @param {string} kind
+ * @param {Principal} principal
+ * @param {{ account: ReturnType<typeof parseAccount>, amount: number }[]} legs
+ * @param {string} [reversing]
+ */
+export function checkPosting(kind, principal, legs, reversing) {
+  if (kind === 'reversal') {
+    if (!OPERATOR(principal)) refuse('forbidden', 'Only the operator may post reversals');
+    const original = RULES[reversing];
+    if (!original) refuse('invalid_posting', 'Unknown kind to reverse');
+    for (const leg of legs) {
+      const allowed = leg.amount < 0 ? original.credit : original.debit;
+      if (!allowed.includes(leg.account.type)) refuse('invalid_posting', `A ${reversing} reversal cannot touch ${leg.account.type} accounts`);
+    }
+    return;
+  }
+  const rule = RULES[kind];
+  if (!rule) throw new LedgerError(400, 'unknown_kind', `Unknown transaction kind: ${String(kind).slice(0, 40)}`);
+  if (!rule.allowed(principal)) refuse('forbidden', `${principal.type} principals may not post ${kind}`);
+  for (const leg of legs) {
+    const allowed = leg.amount < 0 ? rule.debit : rule.credit;
+    if (!allowed.includes(leg.account.type)) {
+      refuse('invalid_posting', `${kind} cannot ${leg.amount < 0 ? 'debit' : 'credit'} ${leg.account.type} accounts`);
+    }
+  }
+  rule.check?.(legs, principal);
+}

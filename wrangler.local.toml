@@ -1,0 +1,36 @@
+# Local development: `npm run dev:local`. LocalDev / LocalService authentication and
+# POST /v1/dev/topups work only here (ENVIRONMENT=local).
+name = "tally-local"
+main = "src/index.js"
+compatibility_date = "2026-10-30"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./frontend"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+[vars]
+ENVIRONMENT = "local"
+APP_ORIGIN = "http://localhost:8790"
+TALLY_AUDIENCE = "tally.devicebasedauth.org"
+DBA_ISSUER = "http://localhost:8787"
+OPERATOR_ACCOUNT = "local-operator"
+OPERATOR_KEY = "local-operator-key-not-secret-0000"
+LAUNCH_APPROVED = "true"
+
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "LedgerDO"
+
+[[durable_objects.bindings]]
+name = "DBA_REPLAY"
+class_name = "DbaReplayCacheDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LedgerDO", "DbaReplayCacheDO"]
+
+[dev]
+port = 8790

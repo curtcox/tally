@@ -1,0 +1,53 @@
+name = "tally"
+main = "src/index.js"
+compatibility_date = "2026-10-30"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+routes = [{ pattern = "tally.devicebasedauth.org", custom_domain = true }]
+
+[assets]
+directory = "./frontend"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+[vars]
+ENVIRONMENT = "production"
+APP_ORIGIN = "https://tally.devicebasedauth.org"
+# The DBA audience (site name) users' credentials must carry (STATUS T2).
+TALLY_AUDIENCE = "tally.devicebasedauth.org"
+DBA_ISSUER = "https://devicebasedauth.org"
+
+# Required secrets, uploaded by CI before deployment:
+# STRIPE_SECRET_KEY (restricted: Checkout Sessions write, PaymentIntents read, Refunds write),
+# STRIPE_WEBHOOK_SECRET, OPERATOR_KEY (32+ random characters; operator routes also need
+# OPERATOR_ACCOUNT's DBA credential).
+# Required vars: OPERATOR_ACCOUNT (the owner's DBA account id), STRIPE_CREDIT_PRODUCT_ID,
+# STRIPE_CARD_COST_PRODUCT_ID. LAUNCH_APPROVED=true opens top-ups.
+# Optional vars (defaults in src/config.js): TRANSFER_MIN_MICRODOLLARS, TRANSFER_DAILY_MICRODOLLARS,
+# TRANSFER_HOLD_DAYS, DISPUTE_FEE_MICRODOLLARS.
+
+# The whole book lives in one object (docs/DECISIONS.md T1).
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "LedgerDO"
+
+# DPoP replay cache shared by every isolate (vendored @devicebasedauth/verify ReplayCacheDO).
+[[durable_objects.bindings]]
+name = "DBA_REPLAY"
+class_name = "DbaReplayCacheDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LedgerDO", "DbaReplayCacheDO"]
+
+[[ratelimits]]
+name = "PUBLIC_LIMITER"
+namespace_id = "1101"
+simple = { limit = 240, period = 60 }
+
+[limits]
+cpu_ms = 50
+
+[observability]
+enabled = false

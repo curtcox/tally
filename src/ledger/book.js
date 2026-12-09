@@ -1,0 +1,163 @@
+/**
+ * The posting engine. A Book wraps LedgerDO's SQL storage (`ctx.storage.sql`, or the node:sqlite
+ * adapter in tests) and is the only code that appends transactions.
+ *
+ * Every public LedgerDO operation runs inside one `transactionSync`, so a posting, its idempotency
+ * record and any operational state change either all land or none do. A Durable Object runs one
+ * request at a time and these methods never await, so operations are serialisable.
+ */
+import { assert, LedgerError } from './errors.js';
+import { CONSTRAINED, parseAccount } from './accounts.js';
+import { checkPosting, principalKey } from './rules.js';
+import { sum } from './money.js';
+import { migrate } from './schema.js';
+
+/** Most bytes a memo may have; longer ones are cut. */
+const MEMO_MAX = 280;
+
+export class Book {
+  /**
+   * @param {{ exec: (query: string, ...bindings: unknown[]) => Iterable<object> & { toArray(): object[], one(): object } }} sql
+   * @param {() => number} now milliseconds since the epoch
+   */
+  constructor(sql, now = () => Date.now()) {
+    this.sql = sql; this.now = now;
+  }
+
+  /** Creates the schema. Safe to call on every start. */
+  migrate() { migrate(this.sql, this.now()); }
+
+  rows(query, ...bindings) { return this.sql.exec(query, ...bindings).toArray(); }
+  row(query, ...bindings) { return this.rows(query, ...bindings)[0] ?? null; }
+
+  /** The account row, or null. */
+  account(id) { return this.row('SELECT id, type, owner, service, created_at FROM accounts WHERE id = ?', id); }
+
+  /**
+   * Creates a `user:` or `hold:` account if it does not exist yet. Revenue and opening accounts
+   * exist only for registered services (`createServiceAccounts`); a hold needs an active service.
+   */
+  ensureAccount(id) {
+    const existing = this.account(id);
+    if (existing) return existing;
+    const parsed = parseAccount(id);
+    assert(parsed.type === 'user' || parsed.type === 'hold', 404, 'unknown_account', `No such account: ${id}`);
+    if (parsed.type === 'hold') {
+      const service = this.row('SELECT status FROM services WHERE id = ?', parsed.service);
+      assert(service?.status === 'active', 404, 'unknown_service', `${parsed.service} is not a service on this ledger`);
+    }
+    const created_at = this.now();
+    this.sql.exec('INSERT INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, ?, ?, ?)', id, parsed.type, parsed.owner, parsed.service, created_at);
+    return { ...parsed, created_at };
+  }
+
+  /** Creates `revenue:<service>` and `opening:<service>`; only service registration calls this. */
+  createServiceAccounts(service) {
+    for (const type of ['revenue', 'opening']) {
+      this.sql.exec('INSERT OR IGNORE INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, NULL, ?, ?)', `${type}:${service}`, type, service, this.now());
+    }
+  }
+
+  /** The account's current balance (0 for an account with no entries). */
+  balance(id) {
+    return this.row('SELECT balance_after FROM entries WHERE account_id = ? ORDER BY seq DESC LIMIT 1', id)?.balance_after ?? 0;
+  }
+
+  /**
+   * Appends one transaction. `legs` are `{ account: id, amount }`; legs on the same account are
+   * netted and zero legs dropped. The transaction must sum to zero, satisfy its posting rule and
+   * leave every constrained account non-negative. Accounts must already exist.
+   * @param {{ kind: string, principal: import('./rules.js').Principal, legs: { account: string, amount: number }[],
+   *   memo?: string, meta?: object, reverses?: { id: string, kind: string } }} posting
+   * @returns {{ txn_id: string, seq: number, created_at: number, entries: { account: string, amount: number, balance_after: number }[] }}
+   */
+  post({ kind, principal, legs, memo = null, meta = null, reverses = null }) {
+    const netted = new Map();
+    for (const leg of legs) {
+      assert(Number.isSafeInteger(leg.amount), 500, 'invalid_amount', 'Leg amounts must be integers');
+      netted.set(leg.account, sum([netted.get(leg.account) ?? 0, leg.amount]));
+    }
+    const final = [...netted].filter(([, amount]) => amount !== 0).map(([id, amount]) => {
+      const row = this.account(id);
+      assert(row, 404, 'unknown_account', `No such account: ${id}`);
+      return { id, amount, account: { id, type: row.type, owner: row.owner, service: row.service } };
+    });
+    assert(final.length >= 2, 400, 'invalid_posting', 'A transaction moves money between at least two accounts');
+    assert(sum(final.map(l => l.amount)) === 0, 500, 'unbalanced', 'A transaction must sum to zero');
+    checkPosting(kind, principal, final, reverses?.kind);
+
+    const balances = final.map(leg => {
+      const after = sum([this.balance(leg.id), leg.amount]);
+      if (after < 0 && CONSTRAINED.has(leg.account.type)) {
+        throw new LedgerError(402, 'insufficient_funds', `Not enough funds in ${leg.id}`, {
+          account: leg.id, required_microdollars: -leg.amount, available_microdollars: after - leg.amount
+        });
+      }
+      return after;
+    });
+
+    const seq = (this.row('SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM txns').next);
+    const id = `txn_${seq}`; const created_at = this.now();
+    this.sql.exec(
+      'INSERT INTO txns (seq, id, kind, principal, reverses, memo, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      seq, id, kind, principalKey(principal), reverses?.id ?? null,
+      memo == null ? null : String(memo).slice(0, MEMO_MAX), meta == null ? null : JSON.stringify(meta), created_at
+    );
+    const entries = final.map((leg, i) => {
+      this.sql.exec('INSERT INTO entries (account_id, seq, amount, balance_after) VALUES (?, ?, ?, ?)', leg.id, seq, leg.amount, balances[i]);
+      return { account: leg.id, amount: leg.amount, balance_after: balances[i] };
+    });
+    return { txn_id: id, seq, created_at, entries };
+  }
+
+  /** One transaction with its entries, or null. */
+  txn(id) {
+    const txn = this.row('SELECT seq, id, kind, principal, reverses, memo, meta, created_at FROM txns WHERE id = ?', id);
+    if (!txn) return null;
+    const entries = this.rows('SELECT account_id AS account, amount, balance_after FROM entries WHERE seq = ? ORDER BY account_id', txn.seq);
+    return { ...txn, meta: txn.meta ? JSON.parse(txn.meta) : null, entries };
+  }
+
+  /**
+   * Posts the exact negation of transaction `id` (operator only, once per transaction). It is
+   * refused if any constrained balance would go negative, for example when a top-up's credit has
+   * already been spent. A reversal cannot itself be reversed.
+   */
+  reverse(id, principal, memo) {
+    const original = this.txn(id);
+    assert(original, 404, 'unknown_transaction', `No such transaction: ${id}`);
+    assert(original.kind !== 'reversal', 409, 'cannot_reverse_reversal', 'A reversal cannot be reversed; post the original again instead');
+    assert(!this.row('SELECT 1 AS x FROM txns WHERE reverses = ?', id), 409, 'already_reversed', `${id} was already reversed`);
+    return this.post({
+      kind: 'reversal', principal, memo, meta: { reverses_kind: original.kind },
+      legs: original.entries.map(e => ({ account: e.account, amount: -e.amount })),
+      reverses: { id, kind: original.kind }
+    });
+  }
+
+  /**
+   * Runs `fn` once per (principal, key). A repeat with the same request hash returns the stored
+   * response with `replayed: true` and posts nothing. A repeat with a different hash is refused
+   * with 409. Call it inside the operation's transaction, so a failed `fn` stores nothing and the
+   * key can be retried.
+   * @template T
+   * @param {import('./rules.js').Principal} principal
+   * @param {string} key
+   * @param {string} requestHash
+   * @param {() => T} fn
+   * @returns {T & { replayed?: true }}
+   */
+  idempotent(principal, key, requestHash, fn) {
+    assert(typeof key === 'string' && key.length >= 1 && key.length <= 255, 400, 'idempotency_key_required', 'Every write needs an Idempotency-Key of 1–255 characters');
+    assert(typeof requestHash === 'string' && requestHash.length > 0, 500, 'request_hash_required', 'Missing request hash');
+    const owner = principalKey(principal);
+    const stored = this.row('SELECT request_hash, response FROM idempotency WHERE principal = ? AND key = ?', owner, key);
+    if (stored) {
+      assert(stored.request_hash === requestHash, 409, 'idempotency_key_reused', 'This Idempotency-Key was already used for a different request');
+      return { ...JSON.parse(stored.response), replayed: true };
+    }
+    const response = fn();
+    this.sql.exec('INSERT INTO idempotency (principal, key, request_hash, response, created_at) VALUES (?, ?, ?, ?, ?)', owner, key, requestHash, JSON.stringify(response), this.now());
+    return response;
+  }
+}
