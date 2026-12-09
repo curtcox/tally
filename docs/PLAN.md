@@ -496,6 +496,13 @@ service's pricing doc and here.
   change price, 100, which stays), DBA job proof 22 (20), DBA decision 59 (58), site event 53
   (51), account event 71 (69). The tally term is 1 µ$ for every price below 477 µ$. Details are in
   cronly's `docs/business/pricing.md`.
+- **DBA (2026-12-09):** the same floor. The meter adds one row write to every operation (its state
+  row), and a paid sign-up's completion one more. DBA registers for weekly settlement and 30-day
+  leases, so a settlement (about four rows and one tally request per account) runs in the
+  account's alarm and is not counted per operation. Every price is now at its floor: issue 93 (was
+  89), renew 27 (25), decision 18 (15), read 12 (9), token 12 (9), login 18 (15), gate 25 (22),
+  address list 245 (242), and the others 2–4 µ$ higher. Details are in DBA's
+  `docs/business/pricing.md`.
 
 ## 8. Migration plan
 

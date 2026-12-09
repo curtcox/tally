@@ -7,8 +7,9 @@ with it, this file wins and the other document is stale.
 - **Production:** not deployed. Deployment is gated on `TALLY_DEPLOY_ENABLED` (L1) and the DBA
   audience registration (L2).
 - **Overall:** Phase 1 (the ledger, its API, the client library and the statement page) is built
-  and tested. Phase 2 has begun: cronly runs on tally (pushed to cronly main, 282c137); until tally
-  is deployed, cronly's paid work fails closed in production, as the owner accepted.
+  and tested. Phase 2 is under way: cronly (282c137) and devicebasedauth.org (1d47082) run on
+  tally, pushed to their main branches. Until tally is deployed, their paid work fails closed in
+  production, as the owner accepted.
 
 Design: [`docs/PLAN.md`](docs/PLAN.md). Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
@@ -70,7 +71,7 @@ backlog items. Reference them in commits.
 | Service | Status | Notes |
 |---------|--------|-------|
 | cronly | 🟨 | Code done on cronly main (282c137, owner chose main over a PR; no real balances, so no freeze, drain or openings). Charges run through `localMeter` inside cronly's storage transactions; `meter.ensure` renews outside them. Stripe, deposits and the transactions API are gone. New prices are in PLAN §7. cronly's local acceptance (`npm run test:local`) passed against `wrangler dev` of tally: trial balance zero, `revenue:cronly` settled. Remaining (owner): deploy tally (L1), register cronly, store its key as cronly's `TALLY_KEY` secret, then a live settlement. |
-| devicebasedauth.org | ⬜ | |
+| devicebasedauth.org | 🟨 | Code done on DBA main (1d47082, owner chose main). Charges run through `localMeter` in the account's storage transaction; a short lease leaves it, renews and runs it again; the alarm settles. Stripe Checkout, the webhook and the `stripe` dependency are gone. Paid sign-up uses T14 (`POST /v1/service/signups`). Only the owner's account held a balance: it shows as `pre_tally_balance_microdollars` for an opening entry. New prices are in PLAN §7. **Left (owner)**: register `dba` with `settle_max_age_ms` 7 days and `lease_ttl_ms` 30 days, set `DBA_TALLY_KEY`, add `https://devicebasedauth.org` to `RETURN_ORIGINS`, post the opening entry (DBA `docs/ops/deployment.md` §4) |
 | hashbin.org | ⬜ | Fixes its double-credit webhook gap by removing it |
 | subetha.us | ⬜ | TypeScript; uses the client's `.d.ts` |
 
@@ -84,3 +85,4 @@ backlog items. Reference them in commits.
 | B4 | `GET /v1/admin/export` | `code` | Listed in PLAN §5; the trial balance and per-transaction reads exist |
 | B5 | Joined-view summary for DBA (`summary_url`) | `code` | Discovery says `null` until then |
 | B6 | Recent sign-in for operator routes | `code` | PLAN §4.7: today the owner's DBA credential with `tally:admin` plus the operator key |
+| B7 | Cap top-ups an agent browser starts | `code` | DBA capped agent-started deposits at $50 a day and told the owner's browsers (DBA OA §13.3); the cap went with DBA's Checkout and belongs on `POST /v1/topups` now |
