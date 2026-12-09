@@ -115,7 +115,7 @@ key everywhere. Hashbin and Cronly users must link DBA before they can pay (§9 
 - **Hashbin:** retention `ceil(GB × months × 3¢)` with a 1¢ minimum; most other actions 1¢ (10,000
   µ$); global alias $1 a year.
 - **Cronly:** HTTP run 79, change 100, read 21 + 2 per job, JS run 79 + CPU + subrequests, prose
-  `ceil(1.64 × tokens) + 500`.
+  `ceil(1.64 × tokens) + 500`. (Before tally: §7 lists the new prices.)
 - **SubEtha:** publish 6, live delivery 2, push 6, webhook 10, email 443, US SMS 16,600 per segment,
   device-day 2, API request 3, …
 
@@ -489,6 +489,13 @@ With the defaults:
 Phase 2 recomputes each service's floor test with this term and records the figures in that
 service's pricing doc and here.
 
+- **Cronly (2026-12-09):** floor `p × 0.92 ≥ 1.5 × (ceil(cost) + ceil(p × 21 / 10,000))`. The
+  meter adds two row writes to a run's worst case (35, so the run bound is 50 µ$). The lowest
+  passing prices: HTTP run 84 (was 79), read 23 (21), DBA-authorized job run 102 (it was the
+  change price, 100, which stays), DBA job proof 22 (20), DBA decision 59 (58), site event 53
+  (51), account event 71 (69). The tally term is 1 µ$ for every price below 477 µ$. Details are in
+  cronly's `docs/business/pricing.md`.
+
 ## 8. Migration plan
 
 **Order and why**
@@ -531,7 +538,7 @@ This changes no money code.
 7. **Test.** Run the service's own tests. Then run an end-to-end check against a local tally
    (`wrangler dev` for both): top up → allowance → actions → settlement → statement.
 8. **Ship.** Open a separate branch and PR in that repo. Never push to `main`; each repo's `main`
-   deploys production.
+   deploys production. (Cronly was the exception: the owner had it pushed to `main`.)
 
 **Per-service specifics**
 

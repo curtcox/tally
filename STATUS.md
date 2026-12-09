@@ -7,7 +7,8 @@ with it, this file wins and the other document is stale.
 - **Production:** not deployed. Deployment is gated on `TALLY_DEPLOY_ENABLED` (L1) and the DBA
   audience registration (L2).
 - **Overall:** Phase 1 (the ledger, its API, the client library and the statement page) is built
-  and tested. Phase 2 (moving each service onto tally) has not started.
+  and tested. Phase 2 has begun: cronly runs on tally (pushed to cronly main, 282c137); until tally
+  is deployed, cronly's paid work fails closed in production, as the owner accepted.
 
 Design: [`docs/PLAN.md`](docs/PLAN.md). Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
@@ -68,7 +69,7 @@ backlog items. Reference them in commits.
 
 | Service | Status | Notes |
 |---------|--------|-------|
-| cronly | ⬜ | First (simplest) |
+| cronly | 🟨 | Code done on cronly main (282c137, owner chose main over a PR; no real balances, so no freeze, drain or openings). Charges run through `localMeter` inside cronly's storage transactions; `meter.ensure` renews outside them. Stripe, deposits and the transactions API are gone. New prices are in PLAN §7. cronly's local acceptance (`npm run test:local`) passed against `wrangler dev` of tally: trial balance zero, `revenue:cronly` settled. Remaining (owner): deploy tally (L1), register cronly, store its key as cronly's `TALLY_KEY` secret, then a live settlement. |
 | devicebasedauth.org | ⬜ | |
 | hashbin.org | ⬜ | Fixes its double-credit webhook gap by removing it |
 | subetha.us | ⬜ | TypeScript; uses the client's `.d.ts` |
