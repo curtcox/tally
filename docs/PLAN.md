@@ -577,7 +577,8 @@ This changes no money code.
     download float become meter calls.
   - **Alias escrow** becomes a meter reservation. A sale is `settle(price)` then
     `service_credit(price − fee)` to the seller.
-  - **Compensating "deposits"** (`undoDebit`) become `meter.release`.
+  - **Compensating "deposits"** (`undoDebit`) become `meter.refund`: unsettled consumption goes back
+    to the lease locally, and any part already settled returns by `service_credit`.
   - **Donations** need a decision (§9 Q11).
   - **Fixes on the way:** the webhook double-credit gap disappears with the webhook.
   - **Terms:** they say no refunds and no transfers, and need changing (§9 Q6).

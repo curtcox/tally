@@ -77,6 +77,20 @@ describe('metering', () => {
     await expect(m.commit(third, 6)).rejects.toThrow(/exceed/);
   });
 
+  it('refunds unsettled consumption locally and reports what was already settled', async () => {
+    const m = meter({ leaseWant: 100_000 });
+    await m.authorize('alice', 7_000);
+    expect(await m.refund('alice', 3_000)).toEqual({ ok: true, refunded_microdollars: 3_000, remainder_microdollars: 0 });
+    expect((await m.state('alice')).consumed_microdollars).toBe(4_000);
+    await m.flush('alice', { all: true });
+    expect(book().balance('revenue:cronly')).toBe(4_000);
+    // Settled already: nothing local to give back, so all of it is the caller's to return.
+    expect(await m.refund('alice', 1_000)).toEqual({ ok: true, refunded_microdollars: 0, remainder_microdollars: 1_000 });
+    await m.authorize('alice', 2_000);
+    expect(await m.refund('alice', 5_000)).toEqual({ ok: true, refunded_microdollars: 2_000, remainder_microdollars: 3_000 });
+    expect(await m.state('alice')).toMatchObject({ consumed_microdollars: 0, settle_due: false });
+  });
+
   it('takes integer micro-dollars only', async () => {
     const m = meter();
     await expect(m.authorize('alice', 1.5)).rejects.toThrow(/integer/);

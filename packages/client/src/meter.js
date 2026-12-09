@@ -188,6 +188,12 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
     /** Frees a reservation without charging anything. */
     release(reservation) { return this.commit(reservation, 0); },
 
+    /** Gives back unsettled consumption (see `localMeter`); the remainder is the caller's to return. */
+    refund(acct, amount) {
+      checkAmount(amount, 'amount');
+      return locked(acct, () => local.refund(acct, amount));
+    },
+
     /** Local view: what is leased, consumed, reserved and settling, and what remains. */
     state(acct) { return local.state(acct); },
 
