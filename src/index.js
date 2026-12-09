@@ -56,6 +56,7 @@ export const API_ROUTES = [
   { method: 'POST', path: '/v1/admin/services', access: OPERATOR, handler: operator.registerService, idempotency: false },
   { method: 'GET', path: '/v1/admin/books', access: OPERATOR, handler: operator.books },
   { method: 'GET', path: '/v1/admin/txns/{id}', access: OPERATOR, handler: operator.txn },
+  { method: 'GET', path: '/v1/admin/export', access: OPERATOR, handler: operator.exportBook },
 
   { method: 'POST', path: '/v1/dev/topups', access: LOCAL, handler: devTopup }
 ];

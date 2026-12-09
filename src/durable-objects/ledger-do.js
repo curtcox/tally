@@ -21,6 +21,7 @@ import { assertAcct, assertServiceId, holdAccount, openingAccount, userAccount, 
 import { assertAmount } from '../ledger/money.js';
 import { limits } from '../config.js';
 import { startAgentTopup } from '../ledger/agent-topups.js';
+import { exportBook } from '../ledger/export.js';
 
 /** Writes keyed by the caller's Idempotency-Key; `args` carry `idempotency_key` and `request_hash`. */
 const once = fn => (book, args, env) => book.idempotent(args.principal, args.idempotency_key, args.request_hash, () => fn(book, args, env));
@@ -84,6 +85,7 @@ export const OPS = {
   refund_failed: (book, a) => { needs(a, 'operator'); return book.reverse(a.txn_id, a.principal, `Stripe refused refund ${a.refund_id}`); },
   freeze: once((book, a) => { needs(a, 'operator'); setFrozen(book, a.account, a.frozen, a.reason ?? null); return { account: a.account, frozen: !!a.frozen }; }),
   trial_balance: (book, a) => { needs(a, 'operator'); return trialBalance(book); },
+  export_book: (book, a) => { needs(a, 'operator'); return exportBook(book, a); },
   check: book => checkBooks(book),
   txn: (book, a) => { needs(a, 'operator'); return book.txn(a.txn_id) ?? (() => { throw new LedgerError(404, 'unknown_transaction', 'No such transaction'); })(); }
 };

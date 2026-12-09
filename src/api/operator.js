@@ -20,6 +20,22 @@ export const books = async ({ env, principal }) => ({ ...await ledger(env, 'tria
 
 export const txn = ({ env, principal, params }) => ledger(env, 'txn', { principal, txn_id: params.id });
 
+/**
+ * One page of the book's export (STATUS B4): `?part=balances|journal`, then `cursor` from the
+ * previous page. `limit` sets the page size; `as_of_seq` starts an export at an earlier point.
+ */
+export function exportBook({ env, principal, url }) {
+  const q = url.searchParams;
+  const int = name => {
+    if (!q.has(name)) return undefined;
+    const value = Number(q.get(name));
+    // Checked here: NaN would reach the ledger as null, which means "not given".
+    assert(Number.isSafeInteger(value), 400, name === 'limit' ? 'invalid_limit' : 'invalid_as_of', `${name} must be an integer`);
+    return value;
+  };
+  return ledger(env, 'export_book', { principal, part: q.get('part'), cursor: q.get('cursor'), limit: int('limit'), as_of_seq: int('as_of_seq') });
+}
+
 export const services = ({ env, principal }) => ledger(env, 'list_services', { principal });
 
 /**

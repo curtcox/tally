@@ -398,7 +398,11 @@ Settlement batches need no `Idempotency-Key` header: each item's `settlement_id`
 `POST /v1/admin/opening`, `POST /v1/admin/reversals`, `POST /v1/admin/refunds`,
 `POST /v1/admin/freeze`, `GET|POST /v1/admin/services` (list; register a service, rotate its key,
 suspend it, set settlement defaults; the key is shown once), `GET /v1/admin/books` (trial balance
-and checks), `GET /v1/admin/txns/{id}`. `GET /v1/admin/export` is backlog (STATUS B4).
+and checks), `GET /v1/admin/txns/{id}`, and `GET /v1/admin/export?part=balances|journal&cursor=`:
+the whole book in pages that make one snapshot (each page names `as_of_seq`, and its cursor keeps
+it). `balances` gives every account's balance as of that point; `journal` gives every transaction
+with its entries, oldest first. It holds every account id and balance: it goes to the operator
+only, never to git.
 
 **Local only** (`ENVIRONMENT=local`): `POST /v1/dev/topups` credits the caller without Stripe.
 

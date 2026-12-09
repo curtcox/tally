@@ -191,6 +191,11 @@ describe('operator', () => {
   it('needs the owner\'s credential and the operator key', async () => {
     expect((await t.user('owner', 'GET', '/v1/admin/books')).status).toBe(403);
     expect((await t.user('mallory', 'GET', '/v1/admin/books', { headers: { 'X-Operator-Key': OPERATOR_KEY } })).status).toBe(403);
+    expect((await t.user('owner', 'GET', '/v1/admin/export?part=balances')).status).toBe(403);
+    const page = await t.operator('GET', '/v1/admin/export?part=balances&limit=2');
+    expect(page.status).toBe(200);
+    expect(page.body).toMatchObject({ part: 'balances', as_of_seq: expect.any(Number), accounts: expect.any(Array) });
+    expect((await t.operator('GET', '/v1/admin/export?part=journal&limit=abc')).body.code).toBe('invalid_limit');
     expect((await t.user('owner', 'GET', '/v1/admin/books', { headers: { 'X-Operator-Key': 'wrong' } })).status).toBe(403);
     expect((await t.user('owner', 'GET', '/v1/admin/books', { grants: grants(['tally:statement:read']), headers: { 'X-Operator-Key': OPERATOR_KEY } })).status).toBe(403);
     expect((await t.operator('GET', '/v1/admin/books')).status).toBe(200);
