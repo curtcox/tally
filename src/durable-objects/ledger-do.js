@@ -1,0 +1,145 @@
+/**
+ * LedgerDO: the one Durable Object that owns the whole book (docs/DECISIONS.md T1).
+ *
+ * The Worker calls it with `POST {op, args}` (src/ledger-client.js), as the siblings call their
+ * own objects. Each operation runs synchronously inside one `transactionSync`: the posting, its
+ * idempotency record and any state change land together or not at all. The object runs one
+ * request at a time and no operation awaits inside its transaction, so operations are
+ * serialisable.
+ *
+ * Callers are already authenticated by the Worker. `args.principal` is the authenticated
+ * principal, and the posting rules (src/ledger/rules.js) check it again.
+ */
+import { Book } from '../ledger/book.js';
+import { LedgerError, assert } from '../ledger/errors.js';
+import { registerService, serviceByKeyHash, listServices, getService } from '../ledger/services.js';
+import { allocate, lease, processDueWithdrawals, requestWithdrawal, setRule, settle } from '../ledger/allowances.js';
+import { transfer, setFrozen } from '../ledger/transfers.js';
+import { createRefund, recordDispute, recordExternalRefund, recordProcessorFee, recordTopup } from '../ledger/payments.js';
+import { checkBooks, serviceAccountView, statement, trialBalance } from '../ledger/queries.js';
+import { assertAcct, assertServiceId, openingAccount, userAccount, revenueAccount } from '../ledger/accounts.js';
+import { assertAmount } from '../ledger/money.js';
+import { limits } from '../config.js';
+
+/** Writes keyed by the caller's Idempotency-Key; `args` carry `idempotency_key` and `request_hash`. */
+const once = fn => (book, args, env) => book.idempotent(args.principal, args.idempotency_key, args.request_hash, () => fn(book, args, env));
+const needs = (args, type) => assert(args.principal?.type === type, 403, 'forbidden', `Only ${type} principals may do this`);
+
+export const OPS = {
+  // Users
+  statement: (book, a, env) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return statement(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit, limits: limits(env) }); },
+  allocate: once((book, a) => { needs(a, 'user'); return allocate(book, a.principal, a.principal.id, a.service, a.amount_microdollars); }),
+  withdraw: once((book, a) => { needs(a, 'user'); return requestWithdrawal(book, a.principal, a.principal.id, a.service, a.amount_microdollars, 'balance'); }),
+  move: once((book, a) => { needs(a, 'user'); return requestWithdrawal(book, a.principal, a.principal.id, a.from, a.amount_microdollars, a.to); }),
+  set_rule: once((book, a) => { needs(a, 'user'); return { rule: setRule(book, a.principal.id, a.service, a) }; }),
+  transfer: once((book, a, env) => { needs(a, 'user'); return transfer(book, a.principal, { from: a.principal.id, to: a.to, amount_microdollars: a.amount_microdollars, memo: a.memo }, limits(env)); }),
+
+  // Services: the principal's id names the service, never the request body.
+  service_by_key_hash: (book, a) => serviceByKeyHash(book, a.key_hash),
+  lease: once((book, a) => { needs(a, 'service'); return lease(book, { id: a.principal.id }, a.account, a.want_microdollars ?? 0); }),
+  // Each settlement in a batch is its own transaction (see settleBatch), so no outer one.
+  settle: Object.assign((book, a) => { needs(a, 'service'); return settleBatch(book, a); }, { ownTransactions: true }),
+  service_credit: once((book, a) => {
+    needs(a, 'service'); assertAcct(a.account); assertAmount(a.amount_microdollars);
+    book.ensureAccount(userAccount(a.account));
+    const posted = book.post({ kind: 'service_credit', principal: a.principal, memo: a.reason, legs: [{ account: revenueAccount(a.principal.id), amount: -a.amount_microdollars }, { account: userAccount(a.account), amount: a.amount_microdollars }] });
+    return { txn_id: posted.txn_id };
+  }),
+  account_view: (book, a) => { needs(a, 'service'); return serviceAccountView(book, a.principal.id, a.account); },
+
+  // Stripe's verified webhook (system:stripe) and the local dev route (system:local).
+  topup: (book, a) => { assert(a.principal?.type === 'system', 403, 'forbidden', 'Top-ups come only from the payment processor'); return recordTopup(book, a, a.principal); },
+  processor_fee: (book, a) => recordProcessorFee(book, a, a.principal),
+  external_refund: (book, a) => recordExternalRefund(book, a),
+  dispute: (book, a) => recordDispute(book, a),
+
+  // Operator
+  register_service: (book, a) => { needs(a, 'operator'); return registerService(book, a); },
+  list_services: (book, a) => { needs(a, 'operator'); return { services: listServices(book) }; },
+  opening: once((book, a) => {
+    needs(a, 'operator'); assertServiceId(a.service); assertAcct(a.account); assertAmount(a.amount_microdollars);
+    assert(getService(book, a.service), 404, 'unknown_service', 'No such service');
+    book.ensureAccount(userAccount(a.account));
+    const posted = book.post({ kind: 'opening', principal: a.principal, memo: a.memo ?? `opening balance from ${a.service}`, meta: { local_ref: a.local_ref ?? null },
+      legs: [{ account: openingAccount(a.service), amount: -a.amount_microdollars }, { account: userAccount(a.account), amount: a.amount_microdollars }] });
+    return { txn_id: posted.txn_id, balance_microdollars: book.balance(userAccount(a.account)) };
+  }),
+  reversal: once((book, a) => { needs(a, 'operator'); return book.reverse(a.txn_id, a.principal, a.memo); }),
+  refund_create: once((book, a) => { needs(a, 'operator'); return createRefund(book, a.principal, a); }),
+  // A refund Stripe definitively refused: reverse the posting (no idempotency key; once per txn).
+  refund_failed: (book, a) => { needs(a, 'operator'); return book.reverse(a.txn_id, a.principal, `Stripe refused refund ${a.refund_id}`); },
+  freeze: once((book, a) => { needs(a, 'operator'); setFrozen(book, a.account, a.frozen, a.reason ?? null); return { account: a.account, frozen: !!a.frozen }; }),
+  trial_balance: (book, a) => { needs(a, 'operator'); return trialBalance(book); },
+  check: book => checkBooks(book),
+  txn: (book, a) => { needs(a, 'operator'); return book.txn(a.txn_id) ?? (() => { throw new LedgerError(404, 'unknown_transaction', 'No such transaction'); })(); }
+};
+
+/**
+ * Settles a batch of users for one service. Each item is its own transaction keyed by its
+ * `settlement_id`, so one refused item never undoes another, and a retried batch posts nothing
+ * twice.
+ */
+function settleBatch(book, args) {
+  assert(Array.isArray(args.items) && args.items.length >= 1 && args.items.length <= 500, 400, 'invalid_batch', 'items must hold 1–500 settlements');
+  return {
+    results: args.items.map(item => {
+      try {
+        assert(typeof item?.settlement_id === 'string', 400, 'idempotency_key_required', 'Every settlement needs a settlement_id');
+        return book.storageTransaction(() => book.idempotent(args.principal, `settle:${item.settlement_id}`, JSON.stringify(item), () => settle(book, { id: args.principal.id }, item)));
+      } catch (error) {
+        if (!(error instanceof LedgerError)) throw error;
+        return { settlement_id: item?.settlement_id ?? null, account: item?.account ?? null, ...error.toJSON(), status: error.status };
+      }
+    })
+  };
+}
+
+export class LedgerDO {
+  constructor(ctx, env) {
+    this.ctx = ctx; this.env = env;
+    this.now = () => Date.now();
+    this.book = new Book(ctx.storage.sql, () => this.now());
+    // One transaction per settlement inside a batch.
+    this.book.storageTransaction = fn => ctx.storage.transactionSync(fn);
+    ctx.storage.transactionSync(() => this.book.migrate());
+  }
+
+  /** Runs one operation in its own transaction; returns its result or throws LedgerError. */
+  call(op, args = {}) {
+    const fn = Object.hasOwn(OPS, op) ? OPS[op] : null;
+    if (!fn) throw new LedgerError(400, 'unknown_op', `Unknown ledger operation: ${String(op).slice(0, 40)}`);
+    if (fn.ownTransactions) return fn(this.book, args, this.env);
+    return this.ctx.storage.transactionSync(() => fn(this.book, args, this.env));
+  }
+
+  async fetch(request) {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'Invalid ledger request', code: 'invalid_request' }, 400); }
+    try {
+      const result = this.call(body.op, body.args);
+      await this.scheduleWithdrawals();
+      return json(result, 200);
+    } catch (error) {
+      if (error instanceof LedgerError) return json(error.toJSON(), error.status);
+      console.error('ledger operation failed', body?.op, error?.message);
+      return json({ error: 'Ledger operation failed', code: 'internal_error' }, 500);
+    }
+  }
+
+  /** Runs withdrawals whose lease expired past its grace period, then re-arms. */
+  async alarm() {
+    this.ctx.storage.transactionSync(() => processDueWithdrawals(this.book));
+    await this.scheduleWithdrawals();
+  }
+
+  async scheduleWithdrawals() {
+    const next = this.book.row("SELECT MIN(due_at) AS next FROM withdrawals WHERE status = 'pending'")?.next ?? null;
+    if (next === null) return;
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > next) await this.ctx.storage.setAlarm(next);
+  }
+}
+
+function json(body, status) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}

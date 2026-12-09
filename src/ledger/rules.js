@@ -13,7 +13,7 @@
  * Revenue never leaves the ledger.
  */
 import { LedgerError } from './errors.js';
-import { parseAccount } from './accounts.js';
+
 
 /**
  * Who is posting. `type` is user | service | operator | system; `id` is the DBA account, the
@@ -112,9 +112,12 @@ export const RULES = Object.freeze({
     }
   },
   refund: {
-    debit: ['user'], credit: ['clearing'],
+    // The shortfall of a refund made in Stripe's dashboard after the credit was spent is a loss.
+    debit: ['user', 'fees'], credit: ['clearing'],
     allowed: p => STRIPE(p) || OPERATOR(p),
-    check(legs) { pair(legs, 'user', 'clearing'); }
+    check(legs) {
+      if (legs.filter(l => l.account.type === 'user').length > 1) refuse('invalid_posting', 'A refund debits at most one user');
+    }
   },
   dispute: {
     debit: ['user', 'fees'], credit: ['clearing'],
@@ -140,7 +143,7 @@ export const KINDS = Object.freeze([...Object.keys(RULES), 'reversal']);
  * Throws LedgerError 403 on any violation.
  * @param {string} kind
  * @param {Principal} principal
- * @param {{ account: ReturnType<typeof parseAccount>, amount: number }[]} legs
+ * @param {{ account: ReturnType<typeof import('./accounts.js').parseAccount>, amount: number }[]} legs
  * @param {string} [reversing]
  */
 export function checkPosting(kind, principal, legs, reversing) {

@@ -1,0 +1,24 @@
+/**
+ * Limits that are variables rather than code (docs/DECISIONS.md T7, T18; deposit limits as on the
+ * sibling sites). Each can be overridden by a Worker variable of the same name.
+ */
+const DEFAULTS = Object.freeze({
+  TRANSFER_MIN_MICRODOLLARS: 1_000_000,
+  TRANSFER_DAILY_MICRODOLLARS: 500_000_000,
+  TRANSFER_HOLD_DAYS: 7,
+  DISPUTE_FEE_MICRODOLLARS: 15_000_000,
+  DEPOSIT_MIN_CENTS: 500,
+  DEPOSIT_MAX_CENTS: 100_000,
+  NEW_ACCOUNT_DEPOSIT_CAP_CENTS: 2_000,
+  NEW_ACCOUNT_DAYS: 7
+});
+
+/** The effective limits for this deployment: defaults, overridden by integer env variables. */
+export function limits(env = {}) {
+  const out = {};
+  for (const [name, fallback] of Object.entries(DEFAULTS)) {
+    const raw = env[name]; const value = raw === undefined || raw === '' ? fallback : Number(raw);
+    out[name] = Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+  }
+  return Object.freeze(out);
+}
