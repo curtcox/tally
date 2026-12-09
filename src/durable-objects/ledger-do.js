@@ -22,6 +22,7 @@ import { assertAmount } from '../ledger/money.js';
 import { limits } from '../config.js';
 import { startAgentTopup } from '../ledger/agent-topups.js';
 import { exportBook } from '../ledger/export.js';
+import { accountSummary } from '../ledger/summary.js';
 
 /** Writes keyed by the caller's Idempotency-Key; `args` carry `idempotency_key` and `request_hash`. */
 const once = fn => (book, args, env) => book.idempotent(args.principal, args.idempotency_key, args.request_hash, () => fn(book, args, env));
@@ -32,6 +33,7 @@ export const OPS = {
   statement: (book, a, env) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return statement(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit, limits: limits(env) }); },
   // When the account opened: the first week's deposit cap (PLAN §4.5) counts from here.
   topup_context: (book, a) => { needs(a, 'user'); return { account_created_at: book.ensureAccount(userAccount(a.principal.id)).created_at }; },
+  summary: (book, a) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return accountSummary(book, a.principal.id, { site: a.site, origin: a.origin }); },
   agent_topup: (book, a, env) => { needs(a, 'user'); return startAgentTopup(book, { account: a.principal.id, key: a.key, credit_microdollars: a.credit_microdollars, agent: a.agent ?? null, cap: limits(env).AGENT_TOPUP_DAILY_MICRODOLLARS }); },
   allocate: once((book, a) => { needs(a, 'user'); return allocate(book, a.principal, a.principal.id, a.service, a.amount_microdollars); }),
   withdraw: once((book, a) => { needs(a, 'user'); return requestWithdrawal(book, a.principal, a.principal.id, a.service, a.amount_microdollars, 'balance'); }),

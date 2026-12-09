@@ -16,6 +16,9 @@ const int = (value, name) => {
   return value;
 };
 
+/** The account summary for DBA's joined view (STATUS B5; DBA todo/joined_accounts.md §5.2). Reading it is free. */
+export const summary = ({ env, principal }) => ledger(env, 'summary', { principal, site: env.TALLY_AUDIENCE ?? 'tally', origin: env.APP_ORIGIN });
+
 export function statement({ env, principal, url }) {
   const limit = url.searchParams.get('limit');
   return ledger(env, 'statement', { principal, cursor: url.searchParams.get('cursor'), limit: limit === null ? undefined : Number(limit) });

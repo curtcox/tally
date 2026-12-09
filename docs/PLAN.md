@@ -331,8 +331,8 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 - **Users** authenticate with DBA credentials only (`Authorization: DBA` + DPoP, or a DBA bearer
   access token for tally's audience), using the vendored `@devicebasedauth/verify` as the siblings
   do. The ledger owner is the credential's `acct`. tally becomes a DBA first-party audience with
-  actions `tally:statement:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`
-  and `tally:admin` (§8.0). Each route decides its one action offline; a grant that needs an online
+  actions `tally:statement:read`, `tally:account:read` (the joined-view summary), `tally:topup`,
+  `tally:allowance:write`, `tally:transfer:write` and `tally:admin` (§8.0). Each route decides its one action offline; a grant that needs an online
   decision (gates, step-up, use counts) is refused, because tally does not call DBA per request.
 - **Services** each get their own key, `tly_<service>_<random>`. Only its hash is stored, and it is
   rotatable. A key can only post `settle`, `withdraw` and `service_credit` on its own `hold:*:S`
@@ -378,6 +378,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 
 | Route | Purpose |
 |-------|---------|
+| `GET /v1/dba/summary` | The account summary in the shape DBA's joined view reads from every site (DBA `todo/joined_accounts.md` §5.2), plus `allowances` per service. Action `tally:account:read`. It also accepts DBA's `joined-view` service token, if that token lives at most 5 minutes and allows nothing else. Discovery advertises it (`summary_url`, `service_tokens: ["joined-view"]`). Free |
 | `GET /v1/statement?cursor=` | `{ account, balance_microdollars, refundable_microdollars, holds: [{ service, held, leased, lease_expires_at, withdrawal_pending, rule }], history: [...], next_cursor }` |
 | `POST /v1/topups` `{ credit_microdollars, return_url }` | Checkout URL. One an agent browser starts (Web Bot Auth headers or a Cloudflare verified bot) counts against `AGENT_TOPUP_DAILY_MICRODOLLARS` ($50) per 24 hours, started or paid; past it, `403 agent_topup_cap`. Its memo and the statement's `agent_topups` name the agent (STATUS B7) |
 | `POST /v1/allowances/{service}` `{ amount_microdollars }` | allocate |

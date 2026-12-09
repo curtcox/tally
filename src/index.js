@@ -35,6 +35,8 @@ export const API_ROUTES = [
   { method: 'POST', path: '/webhooks/stripe', access: PUBLIC, handler: stripeWebhook, idempotency: false, raw: true },
 
   { method: 'GET', path: '/v1/statement', access: USER, action: ACTIONS.STATEMENT, handler: user.statement },
+  // DBA's joined view reads it with a `joined-view` service token (STATUS B5).
+  { method: 'GET', path: '/v1/dba/summary', access: USER, action: ACTIONS.ACCOUNT_READ, serviceToken: 'joined-view', handler: user.summary },
   { method: 'POST', path: '/v1/topups', access: USER, action: ACTIONS.TOPUP, handler: user.topup },
   { method: 'POST', path: '/v1/allowances/move', access: USER, action: ACTIONS.ALLOWANCE, handler: user.move },
   { method: 'POST', path: '/v1/allowances/{service}', access: USER, action: ACTIONS.ALLOWANCE, handler: user.allocate },
@@ -122,7 +124,7 @@ export async function handleApi(request, env) {
     if (await rateLimited(request, env, route.access)) throw new LedgerError(429, 'rate_limited', 'Too many requests');
     // `/health?deep=1` reads the whole book: operator only.
     const access = route.handler === health && url.searchParams.get('deep') === '1' ? OPERATOR : route.access;
-    const principal = await authenticate(request, env, access, route.action);
+    const principal = await authenticate(request, env, access, route.action, route.serviceToken ?? null);
     const write = route.method !== 'GET';
     let body = {}; let idempotency = null;
     if (write && !route.raw) {

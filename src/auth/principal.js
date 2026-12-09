@@ -40,8 +40,11 @@ export function newServiceKey(service) {
   return `tly_${service}_${secret}`;
 }
 
-/** The account a user request acts for, after checking `action`. */
-async function userAccount(request, env, action) {
+/**
+ * The account a user request acts for, after checking `action`. `serviceToken` names the one DBA
+ * service token the route accepts (`joined-view` on the summary route), or null.
+ */
+async function userAccount(request, env, action, serviceToken = null) {
   const { name, value } = scheme(request);
   if (name === 'LocalDev') {
     if (!isLocal(env)) throw unauthenticated('LocalDev credentials work only in local mode');
@@ -49,7 +52,7 @@ async function userAccount(request, env, action) {
     return value;
   }
   if (name !== 'DBA' && name !== 'Bearer') throw unauthenticated('Sign in with devicebasedauth.org');
-  return (await authenticateDba(request, env, action)).acct;
+  return (await authenticateDba(request, env, action, { serviceToken })).acct;
 }
 
 async function servicePrincipal(request, env) {
@@ -104,13 +107,13 @@ function requireRecentSignIn(auth, env) {
 }
 
 /**
- * The principal for a request to a route with `access` (and, for USER, the DBA `action`).
- * PUBLIC routes get null.
+ * The principal for a request to a route with `access` (and, for USER, the DBA `action` and the
+ * service token the route accepts, if any). PUBLIC routes get null.
  */
-export async function authenticate(request, env, access, action) {
+export async function authenticate(request, env, access, action, serviceToken = null) {
   switch (access) {
     case ACCESS.PUBLIC: return null;
-    case ACCESS.USER: return { type: 'user', id: await userAccount(request, env, action) };
+    case ACCESS.USER: return { type: 'user', id: await userAccount(request, env, action, serviceToken) };
     case ACCESS.SERVICE: return servicePrincipal(request, env);
     case ACCESS.OPERATOR: return operatorPrincipal(request, env);
     case ACCESS.LOCAL:

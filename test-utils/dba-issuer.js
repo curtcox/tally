@@ -49,8 +49,8 @@ export async function fakeDbaIssuer() {
       };
     },
     /** A bearer access token for tally's audience. */
-    async accessToken({ acct, grants: g = grants(), service }) {
-      const payload = { ...base({ acct, grants: g, lifetime: 600 }), ...(service ? { svc: service, device: { kind: 'service', name: 'service' } } : {}) };
+    async accessToken({ acct, grants: g = grants(), service, lifetime = 600 }) {
+      const payload = { ...base({ acct, grants: g, lifetime }), ...(service ? { svc: service, device: { kind: 'service', name: 'service' } } : {}) };
       return { token: await signAccessToken(payload, signer), payload };
     },
     revoke(payload) { statusBytes = setBit(statusBytes, payload.status.status_list.idx, 1); },

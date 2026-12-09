@@ -58,6 +58,7 @@ backlog items. Reference them in commits.
 | Operator export (was B4) | ✅ | `GET /v1/admin/export?part=balances\|journal` (`src/ledger/export.js`): the whole book in pages that make one snapshot at `as_of_seq`, even while postings arrive. Balances sum to zero, and the journal replays to them (`src/ledger/export.test.js`) |
 | Refunds Stripe fails later (was B3) | ✅ | `refund.failed`, or `refund.updated` to `failed` or `canceled`: the webhook reverses the refund's booking once, whether tally made the refund or it came from the dashboard. The money goes back to the user's balance, and a dashboard refund's loss comes back off `stripe:fees` (T25, `recordFailedRefund` in `src/ledger/payments.js`). Tests: `src/payments/stripe.test.js` and a property-test command |
 | Recent sign-in for operator routes (was B6) | ✅ | Operator routes also need a `DBA-Confirmation` approved within `OPERATOR_RECENT_SECONDS` (900) and not by timeout, checked offline (`requireRecentSignIn` in `src/auth/principal.js`). Bearer access tokens can't carry one, so the owner uses a device credential issued with `confirm` (DBA spec/credential.md §9) and confirms it before an operator session. LocalDev is unchanged. Tests: `src/index.test.js` |
+| Joined-view summary for DBA (was B5) | ✅ | `GET /v1/dba/summary` (`src/ledger/summary.js`) in the shape of DBA's joined view (balance, held, settled today and this month, refundable, per-service allowances). It accepts DBA's `joined-view` service token only there, and only a 5-minute, read-only one, as the siblings do. Discovery now gives `summary_url` and `service_tokens: ["joined-view"]`. For DBA to show tally, DBA's `FIRST_PARTY` needs a tally entry with this `summary_url` and `tally:account:read` in `SERVICE_ACTIONS` (part of L2). Tests: `src/api/summary.test.js` |
 | Measured `OPERATIONS` count for breakeven (PLAN §7) | ✅ | `src/costs.js`, checked exactly by `src/costs.test.js` (the test storage counts billed rows, indexes included). A settlement writes 16 rows and its replay 0, so S is 19 µ$, inside the 21 the services price against |
 
 ## Launch blockers
@@ -65,7 +66,7 @@ backlog items. Reference them in commits.
 | ID | Item | Status | Owner | Notes |
 |----|------|--------|-------|-------|
 | L1 | Enable deployment | ⬜ | `ops` | Set the repository variable `TALLY_DEPLOY_ENABLED=true` and the secrets in `wrangler.toml` |
-| L2 | Register tally as a DBA first-party audience | ⬜ | `dba` | PLAN §8.0: audience `tally.devicebasedauth.org`, actions `tally:statement:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`, `tally:admin`. The owner's credential with `tally:admin` must carry `confirm` (gates and `every_s`), because operator routes need a recent confirmation (was B6) |
+| L2 | Register tally as a DBA first-party audience | ⬜ | `dba` | PLAN §8.0: audience `tally.devicebasedauth.org`, actions `tally:statement:read`, `tally:account:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`, `tally:admin`. The owner's credential with `tally:admin` must carry `confirm` (gates and `every_s`), because operator routes need a recent confirmation (was B6). For the joined view: a tally entry in DBA's `FIRST_PARTY` (`summary_url` `https://tally.devicebasedauth.org/v1/dba/summary`) with `tally:account:read` as a service action (was B5) |
 | L3 | Stripe products and webhook | ⬜ | `ops` | A "credit" product and a "card payment cost" product; webhook to `/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created` |
 | L4 | Live test-mode check | ⬜ | `ops` | One top-up, refund and dispute in Stripe test mode against a deployed preview |
 | L5 | `LAUNCH_APPROVED=true` | ⬜ | `ops` | Owner approval opens top-ups |
@@ -85,4 +86,3 @@ backlog items. Reference them in commits.
 |----|------|-------|-------|
 | B1 | Saved-card auto-recharge (T12) | `code` | |
 | B2 | Archive old entries to R2 (T20) | `code` | |
-| B5 | Joined-view summary for DBA (`summary_url`) | `code` | Discovery says `null` until then |

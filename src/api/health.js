@@ -15,16 +15,17 @@ export async function health({ env, principal }) {
 }
 
 /**
- * `GET /.well-known/dba-site.json` (DBA spec/conventions.md). tally has no OpenAPI, llms.txt, MCP,
- * joined-view summary, account link or site events yet, so those are null. Top-ups happen on the
- * statement page.
+ * `GET /.well-known/dba-site.json` (DBA spec/conventions.md). DBA's joined view reads the summary
+ * with a `joined-view` service token (STATUS B5); DBA checks this document for both before sending
+ * one. tally has no OpenAPI, llms.txt, MCP, account link or site events yet, so those are null.
+ * Top-ups happen on the statement page.
  */
 export function siteDiscovery({ env }) {
   const origin = env.APP_ORIGIN;
   return {
     name: env.TALLY_AUDIENCE ?? null, namespace: 'tally', origin,
-    summary_url: null, openapi_url: null, llms_url: null, mcp_url: null, link_url: null,
-    deposit_url: `${origin}/?topup=1`, events_jwks_url: null, service_tokens: [], link_status_url: null, signin_url: null
+    summary_url: `${origin}/v1/dba/summary`, openapi_url: null, llms_url: null, mcp_url: null, link_url: null,
+    deposit_url: `${origin}/?topup=1`, events_jwks_url: null, service_tokens: ['joined-view'], link_status_url: null, signin_url: null
   };
 }
 
