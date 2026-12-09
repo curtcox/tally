@@ -19,7 +19,7 @@ plan's recommendations for everything else.
 | T11 | Hashbin donations (Q11) | The donor must be a DBA user who funds a Hashbin hold. There are no anonymous card payments. |
 | T12 | Auto-recharge from a saved card (Q12) | Not in Phase 1. Auto-*allowance* rules (balance → hold) are built. Saved-card auto-recharge is backlog item B1. |
 | T13 | SubEtha tiers; DBA D5 and D19 (Q13) | tally exposes `topups_12mo_microdollars` to services, so SubEtha can keep its tiers. tally supersedes DBA D5 (separate balances) and D19 (transfers). |
-| T14 | DBA paid sign-up (Q14) | DBA reserves the `acct_` id and sends the payer to tally's checkout. The account activates when its DBA hold is funded. This is built in Phase 2. |
+| T14 | DBA paid sign-up (Q14) | DBA reserves the `acct_` id and sends the payer to tally's checkout. The account activates when its DBA hold is funded. Built 2026-12-09: `POST /v1/service/signups` (a service key; only for an account tally has never seen, first-week cap) opens the Checkout, and the webhook books the top-up and allocates the credit to the service's hold in one transaction. |
 | T15 | Stripe (Q15) | One tally webhook endpoint and two products (credit, card cost) in the existing shared Stripe account. The per-site products are archived after migration. |
 | T16 | Opening balances (Q16) | Non-refundable. They have no linked payment. |
 | T18 | Chargebacks (Q18) | The disputed amount comes out of the free balance, as far as it covers. The shortfall and the dispute fee are booked to `stripe:fees` as a loss. The account is frozen for transfers until the operator unfreezes it. |

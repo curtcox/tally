@@ -10,8 +10,10 @@ import { assert } from './errors.js';
 import { assertAcct, CLEARING, FEES, userAccount } from './accounts.js';
 import { assertAmount, assertNonNegative } from './money.js';
 import { setFrozen } from './transfers.js';
+import { allocate } from './allowances.js';
 
 const STRIPE = Object.freeze({ type: 'system', id: 'stripe' });
+const AUTO = Object.freeze({ type: 'system', id: 'auto' });
 
 /** The payment row with its unrefunded credit, or null. */
 export function payment(book, id) {
@@ -43,7 +45,7 @@ export function refundable(book, acct) {
  * gross to clearing. It is idempotent on the session id: a repeat returns `duplicate: true`.
  * `principal` is Stripe's verified webhook, or `system:local` for the local dev route.
  */
-export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars }, principal = STRIPE) {
+export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars, allocate_service }, principal = STRIPE) {
   assertAcct(account); assertAmount(credit_microdollars, 'credit_microdollars'); assertNonNegative(card_cost_microdollars, 'card_cost_microdollars');
   assert(typeof session_id === 'string' && session_id.length > 0 && session_id.length <= 255, 400, 'invalid_payment', 'A top-up needs its payment id');
   const existing = book.row('SELECT txn_seq FROM payments WHERE id = ?', session_id);
@@ -56,6 +58,12 @@ export function recordTopup(book, { session_id, payment_intent = null, account, 
   ] });
   book.sql.exec('INSERT INTO payments (id, owner, payment_intent, credit, card_cost, txn_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     session_id, account, payment_intent, credit_microdollars, card_cost_microdollars, posted.seq, book.now());
+  // A paid sign-up (T14): the whole credit becomes the new account's allowance for the service
+  // that opened it, as an automatic allowance in the same transaction. A service that has since
+  // been paused leaves it in the balance instead of failing the webhook.
+  if (allocate_service && book.row('SELECT status FROM services WHERE id = ?', allocate_service)?.status === 'active') {
+    allocate(book, AUTO, account, allocate_service, credit_microdollars);
+  }
   return { duplicate: false, txn_id: posted.txn_id, balance_microdollars: book.balance(userAccount(account)) };
 }
 

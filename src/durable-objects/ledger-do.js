@@ -48,6 +48,12 @@ export const OPS = {
     return { txn_id: posted.txn_id };
   }),
   account_view: (book, a) => { needs(a, 'service'); return serviceAccountView(book, a.principal.id, a.account); },
+  // A paid sign-up (T14) is only for an account tally has never seen.
+  signup_context: (book, a) => {
+    needs(a, 'service'); assertAcct(a.account);
+    assert(!book.account(userAccount(a.account)), 409, 'account_exists', 'That account already exists; it adds money with a top-up');
+    return { ok: true };
+  },
 
   // Stripe's verified webhook (system:stripe) and the local dev route (system:local).
   topup: (book, a) => { assert(a.principal?.type === 'system', 403, 'forbidden', 'Top-ups come only from the payment processor'); return recordTopup(book, a, a.principal); },

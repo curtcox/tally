@@ -46,6 +46,7 @@ export const API_ROUTES = [
   { method: 'POST', path: '/v1/service/settlements', access: SERVICE, handler: service.settlements, idempotency: false },
   { method: 'POST', path: '/v1/service/credits', access: SERVICE, handler: service.credit },
   { method: 'GET', path: '/v1/service/accounts/{account}', access: SERVICE, handler: service.account },
+  { method: 'POST', path: '/v1/service/signups', access: SERVICE, handler: service.signup },
 
   { method: 'POST', path: '/v1/admin/opening', access: OPERATOR, handler: operator.opening },
   { method: 'POST', path: '/v1/admin/reversals', access: OPERATOR, handler: operator.reversal },

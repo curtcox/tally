@@ -389,6 +389,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 | `POST /v1/service/settlements` `[{ account, amount_microdollars, settlement_id, lease_want, ack_withdrawal }]` | **batch of users in one request**; per-user result |
 | `POST /v1/service/credits` `{ account, amount_microdollars, reason }` | `service_credit` |
 | `GET /v1/service/accounts/{acct}` | lease state and `topups_12mo_microdollars` (T13) |
+| `POST /v1/service/signups` `{ account, credit_microdollars, return_url }` | Paid sign-up (T14): a Checkout for an account tally has never seen; the webhook books the top-up and moves the whole credit into `hold:<account>:<service>` in the same transaction |
 
 Settlement batches need no `Idempotency-Key` header: each item's `settlement_id` is its key.
 

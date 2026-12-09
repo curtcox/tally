@@ -4,6 +4,9 @@
  */
 import { ledger } from '../ledger-client.js';
 import { assert } from '../ledger/errors.js';
+import { cardCostCents, centsToMicro } from '../ledger/money.js';
+import { createCheckoutSession } from '../payments/stripe.js';
+import { checkReturnUrl, topupCents } from '../payments/topups.js';
 
 export const lease = ({ env, principal, body, idempotency }) =>
   ledger(env, 'lease', { principal, account: body.account, want_microdollars: body.want_microdollars ?? 0, ...idempotency });
@@ -23,3 +26,22 @@ export const credit = ({ env, principal, body, idempotency }) =>
   ledger(env, 'service_credit', { principal, account: body.account, amount_microdollars: body.amount_microdollars, reason: typeof body.reason === 'string' ? body.reason : undefined, ...idempotency });
 
 export const account = ({ env, principal, params }) => ledger(env, 'account_view', { principal, account: params.account });
+
+/**
+ * A paid sign-up (DECISIONS T14): the service has reserved a new account id and the payer has no
+ * DBA credential yet, so the service opens the top-up for them. The account must not exist in
+ * tally yet. When Stripe confirms the payment the webhook credits the new account and moves the
+ * whole credit into its allowance for this service, in the same transaction; the service
+ * activates the account once it sees that allowance (GET /v1/service/accounts/{account}).
+ */
+export async function signup({ env, principal, body }) {
+  assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
+  await ledger(env, 'signup_context', { principal, account: body.account });
+  const cents = topupCents(env, body.credit_microdollars, true);
+  const card = cardCostCents(cents);
+  const session = await createCheckoutSession(env, {
+    account: body.account, creditCents: cents, cardCostCents: card, returnUrl: checkReturnUrl(env, body.return_url),
+    allocateService: principal.id, idempotencyKey: `signup:${principal.id}:${body.account}:${cents}`
+  });
+  return { checkout_url: session.url, session_id: session.id, account: body.account, credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card) };
+}

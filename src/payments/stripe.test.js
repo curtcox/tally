@@ -150,3 +150,26 @@ describe('refunds and disputes', () => {
     expect((await t.user('alice', 'POST', '/v1/transfers', { body: { to: 'owner', amount_microdollars: 1_000_000 } })).status).not.toBe(200);
   });
 });
+
+describe('paid sign-ups (T14)', () => {
+  it('opens a top-up for a new account and funds its service allowance when paid', async () => {
+    const key = await t.registerService('dba');
+    t.env.RETURN_ORIGINS = 'https://devicebasedauth.org';
+    const body = { account: 'acct_NEW', credit_microdollars: 5_000_000, return_url: 'https://devicebasedauth.org/signup.html#paid' };
+    const r = await t.service(key, 'POST', '/v1/service/signups', { body, headers: { 'Idempotency-Key': 'su-1' } });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ account: 'acct_NEW', credit_microdollars: 5_000_000, card_cost_microdollars: 460_000 });
+    expect(t.stripe.sessions.get(r.body.session_id).metadata).toMatchObject({ product: 'tally', account: 'acct_NEW', allocate_service: 'dba' });
+    // Nothing moves before Stripe confirms the payment.
+    expect((await t.service(key, 'GET', '/v1/service/accounts/acct_NEW')).body.held_microdollars).toBe(0);
+    await t.send(await t.stripe.webhook(t.stripe.completed(r.body.session_id)));
+    await t.send(await t.stripe.webhook(t.stripe.completed(r.body.session_id)));
+    expect((await t.service(key, 'GET', '/v1/service/accounts/acct_NEW')).body.held_microdollars).toBe(5_000_000);
+    expect((await statement('acct_NEW')).balance_microdollars).toBe(0);
+    expect(t.ledger.call('check').ok).toBe(true);
+    // Only for accounts tally has never seen, and within the first-week cap.
+    expect((await t.service(key, 'POST', '/v1/service/signups', { body, headers: { 'Idempotency-Key': 'su-2' } })).body.code).toBe('account_exists');
+    expect((await t.service(key, 'POST', '/v1/service/signups', { body: { ...body, account: 'acct_OTHER', credit_microdollars: 50_000_000 }, headers: { 'Idempotency-Key': 'su-3' } })).body.code).toBe('invalid_amount');
+    expect((await t.service(key, 'POST', '/v1/service/signups', { body: { ...body, account: 'acct_OTHER', return_url: 'https://evil.test/' }, headers: { 'Idempotency-Key': 'su-4' } })).body.code).toBe('invalid_return_url');
+  });
+});
