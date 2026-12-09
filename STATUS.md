@@ -59,6 +59,7 @@ backlog items. Reference them in commits.
 | Refunds Stripe fails later (was B3) | ✅ | `refund.failed`, or `refund.updated` to `failed` or `canceled`: the webhook reverses the refund's booking once, whether tally made the refund or it came from the dashboard. The money goes back to the user's balance, and a dashboard refund's loss comes back off `stripe:fees` (T25, `recordFailedRefund` in `src/ledger/payments.js`). Tests: `src/payments/stripe.test.js` and a property-test command |
 | Recent sign-in for operator routes (was B6) | ✅ | Operator routes also need a `DBA-Confirmation` approved within `OPERATOR_RECENT_SECONDS` (900) and not by timeout, checked offline (`requireRecentSignIn` in `src/auth/principal.js`). Bearer access tokens can't carry one, so the owner uses a device credential issued with `confirm` (DBA spec/credential.md §9) and confirms it before an operator session. LocalDev is unchanged. Tests: `src/index.test.js` |
 | Joined-view summary for DBA (was B5) | ✅ | `GET /v1/dba/summary` (`src/ledger/summary.js`) in the shape of DBA's joined view (balance, held, settled today and this month, refundable, per-service allowances). It accepts DBA's `joined-view` service token only there, and only a 5-minute, read-only one, as the siblings do. Discovery now gives `summary_url` and `service_tokens: ["joined-view"]`. For DBA to show tally, DBA's `FIRST_PARTY` needs a tally entry with this `summary_url` and `tally:account:read` in `SERVICE_ACTIONS` (part of L2). Tests: `src/api/summary.test.js` |
+| Saved-card auto-recharge (was B1, T12) | ✅ | `save_card` on a top-up keeps the card on a Stripe customer. `PUT`/`DELETE /v1/recharge` set the rule or forget the card. A cron run every minute (`src/payments/recharge.js`) charges due accounts off-session, idempotent on the attempt id, and books them as `topup`. At most 3 a day, within the deposit and first-week limits. A refusal pauses the rule; frozen accounts and agent browsers are excluded. The statement page shows it. Tests: `src/api/recharge.test.js` |
 | Measured `OPERATIONS` count for breakeven (PLAN §7) | ✅ | `src/costs.js`, checked exactly by `src/costs.test.js` (the test storage counts billed rows, indexes included). A settlement writes 16 rows and its replay 0, so S is 19 µ$, inside the 21 the services price against |
 
 ## Launch blockers
@@ -67,7 +68,7 @@ backlog items. Reference them in commits.
 |----|------|--------|-------|-------|
 | L1 | Enable deployment | ⬜ | `ops` | Set the repository variable `TALLY_DEPLOY_ENABLED=true` and the secrets in `wrangler.toml` |
 | L2 | Register tally as a DBA first-party audience | ⬜ | `dba` | PLAN §8.0: audience `tally.devicebasedauth.org`, actions `tally:statement:read`, `tally:account:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`, `tally:admin`. The owner's credential with `tally:admin` must carry `confirm` (gates and `every_s`), because operator routes need a recent confirmation (was B6). For the joined view: a tally entry in DBA's `FIRST_PARTY` (`summary_url` `https://tally.devicebasedauth.org/v1/dba/summary`) with `tally:account:read` as a service action (was B5) |
-| L3 | Stripe products and webhook | ⬜ | `ops` | A "credit" product and a "card payment cost" product; webhook to `/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created` |
+| L3 | Stripe products and webhook | ⬜ | `ops` | A "credit" product and a "card payment cost" product; webhook to `/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `payment_intent.succeeded`, `payment_intent.payment_failed` (auto-recharge). The restricted key also needs PaymentIntents write, PaymentMethods read and Customers write (`wrangler.toml`) |
 | L4 | Live test-mode check | ⬜ | `ops` | One top-up, refund and dispute in Stripe test mode against a deployed preview |
 | L5 | `LAUNCH_APPROVED=true` | ⬜ | `ops` | Owner approval opens top-ups |
 
@@ -84,5 +85,4 @@ backlog items. Reference them in commits.
 
 | ID | Item | Owner | Notes |
 |----|------|-------|-------|
-| B1 | Saved-card auto-recharge (T12) | `code` | |
 | B2 | Archive old entries to R2 (T20) | `code` | |

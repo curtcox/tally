@@ -55,15 +55,19 @@ export async function stripeRequest(env, method, path, { form, idempotencyKey, q
  * Metadata on the session and on its PaymentIntent lets the webhook book the payment, and lets
  * later charge events (refunds, disputes) find it.
  */
-export async function createCheckoutSession(env, { account, creditCents, cardCostCents, returnUrl, idempotencyKey, allocateService, startedBy }) {
+export async function createCheckoutSession(env, { account, creditCents, cardCostCents, returnUrl, idempotencyKey, allocateService, startedBy, saveCard = false, customer = null }) {
   const metadata = {
     product: 'tally', account,
     credit_microdollars: centsToMicro(creditCents), card_cost_microdollars: centsToMicro(cardCostCents),
     // A paid sign-up (T14): the webhook moves the credit into this service's allowance.
     ...(allocateService ? { allocate_service: allocateService } : {}),
     // An agent browser started it (STATUS B7): its name goes on the booked top-up's memo.
-    ...(startedBy ? { started_by: startedBy } : {})
+    ...(startedBy ? { started_by: startedBy } : {}),
+    // Save the card for auto-recharge (STATUS B1): the webhook records the customer.
+    ...(saveCard ? { save_card: '1' } : {})
   };
+  // A saved card is kept on a Stripe customer: the user's existing one, or a new one.
+  const saving = saveCard ? { ...(customer ? { customer } : { customer_creation: 'always' }) } : {};
   const line = (product, cents) => ({ quantity: 1, price_data: { currency: 'usd', product, unit_amount: cents } });
   const session = await stripeRequest(env, 'POST', '/checkout/sessions', {
     idempotencyKey,
@@ -72,10 +76,31 @@ export async function createCheckoutSession(env, { account, creditCents, cardCos
       success_url: `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}topup=done`,
       cancel_url: `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}topup=cancelled`,
       line_items: [line(env.STRIPE_CREDIT_PRODUCT_ID, creditCents), ...(cardCostCents > 0 ? [line(env.STRIPE_CARD_COST_PRODUCT_ID, cardCostCents)] : [])],
-      metadata, payment_intent_data: { metadata }
+      ...saving, metadata, payment_intent_data: { metadata, ...(saveCard ? { setup_future_usage: 'off_session' } : {}) }
     }
   });
   return { id: session.id, url: session.url };
+}
+
+/**
+ * Charges a saved card off-session for an auto-recharge (STATUS B1): `credit` plus `cardCost`, in
+ * cents, to the customer's newest card. The recharge id is the idempotency key, so sending it
+ * again never charges twice. Returns the PaymentIntent, or `{ status: 'no_card' }`.
+ */
+export async function chargeSavedCard(env, { rechargeId, account, customer, creditCents, cardCostCents }) {
+  const methods = await stripeRequest(env, 'GET', '/payment_methods', { query: { customer, type: 'card', limit: 1 } });
+  const method = methods?.data?.[0]?.id;
+  if (!method) return { status: 'no_card' };
+  const metadata = { product: 'tally', account, recharge_id: rechargeId, credit_microdollars: centsToMicro(creditCents), card_cost_microdollars: centsToMicro(cardCostCents) };
+  return stripeRequest(env, 'POST', '/payment_intents', {
+    idempotencyKey: `recharge:${rechargeId}`,
+    form: { amount: creditCents + cardCostCents, currency: 'usd', customer, payment_method: method, off_session: 'true', confirm: 'true', description: 'tally auto-recharge', metadata }
+  });
+}
+
+/** Deletes a Stripe customer and so its saved cards (auto-recharge turned off). Past payments stay. */
+export function deleteCustomer(env, customer) {
+  return stripeRequest(env, 'DELETE', `/customers/${encodeURIComponent(customer)}`);
 }
 
 /** Stripe's processing fee for a PaymentIntent's charge: `{ id, fee_cents }`, or null. */

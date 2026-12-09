@@ -14,7 +14,9 @@ const DEFAULTS = Object.freeze({
   // Credit an agent browser may start per account in any 24 hours (STATUS B7; DBA OA §13.3: $50).
   AGENT_TOPUP_DAILY_MICRODOLLARS: 50_000_000,
   // How recent the operator's sign-in must be: a DBA confirmation issued this many seconds ago at most (STATUS B6).
-  OPERATOR_RECENT_SECONDS: 900
+  OPERATOR_RECENT_SECONDS: 900,
+  // Auto-recharge charges per account in any 24 hours, paid or not (STATUS B1; Q12: at most 3 a day).
+  RECHARGE_DAILY_COUNT: 3
 });
 
 /** The effective limits for this deployment: defaults, overridden by integer env variables. */

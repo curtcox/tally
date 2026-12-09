@@ -9,6 +9,7 @@ import { ledger } from '../ledger-client.js';
 import { centsToMicro } from '../ledger/money.js';
 import { limits } from '../config.js';
 import { processorFee, verifyWebhook } from '../payments/stripe.js';
+import { bookRecharge } from '../payments/recharge.js';
 
 const STRIPE = Object.freeze({ type: 'system', id: 'stripe' });
 const cents = value => (Number.isSafeInteger(value) && value >= 0 ? value : 0);
@@ -29,6 +30,10 @@ async function paidSession(env, session) {
     ...(session.metadata.allocate_service ? { allocate_service: session.metadata.allocate_service } : {}),
     ...(session.metadata.started_by ? { started_by: session.metadata.started_by } : {})
   });
+  // The user ticked "save this card" (STATUS B1): Stripe kept it on this customer.
+  if (session.metadata.save_card === '1' && typeof session.customer === 'string') {
+    await ledger(env, 'save_card', { principal: STRIPE, account: session.metadata.account, customer: session.customer });
+  }
   if (session.payment_intent) {
     const fee = await processorFee(env, session.payment_intent);
     if (fee) await ledger(env, 'processor_fee', { principal: STRIPE, fee_id: fee.id, fee_microdollars: centsToMicro(fee.fee_cents) });
@@ -56,6 +61,17 @@ async function failedRefund(env, refund) {
 
 /** Any refund event: a failed one is undone, a succeeded dashboard refund is booked. */
 const refundEvent = (env, refund, paymentIntent) => (UNDONE.has(refund?.status) ? failedRefund(env, refund) : externalRefund(env, refund, paymentIntent));
+
+/**
+ * An auto-recharge's PaymentIntent (STATUS B1). The scheduled run usually books it from Stripe's
+ * answer first; this books one that was still processing, or records a failure that came later.
+ */
+async function rechargeIntent(env, intent, succeeded) {
+  const id = intent?.metadata?.recharge_id;
+  if (intent?.metadata?.product !== 'tally' || typeof id !== 'string') return { ignored: 'not_a_recharge' };
+  if (succeeded) return intent.status === 'succeeded' ? bookRecharge(env, id, intent) : { ignored: 'not_succeeded' };
+  return ledger(env, 'recharge_failed', { principal: STRIPE, recharge_id: id, code: intent.last_payment_error?.code ?? 'payment_failed' });
+}
 
 async function dispute(env, d) {
   if (!d?.payment_intent) return { ignored: 'no_payment_intent' };
@@ -85,6 +101,10 @@ export async function stripeWebhook({ request, env }) {
       result = await refundEvent(env, object, object?.payment_intent); break;
     case 'refund.failed':
       result = await failedRefund(env, object); break;
+    case 'payment_intent.succeeded':
+      result = await rechargeIntent(env, object, true); break;
+    case 'payment_intent.payment_failed':
+      result = await rechargeIntent(env, object, false); break;
     case 'charge.dispute.created':
       result = await dispute(env, object); break;
     default:

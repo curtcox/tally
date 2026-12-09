@@ -6,7 +6,7 @@ import { ledger } from '../ledger-client.js';
 import { assert } from '../ledger/errors.js';
 import { cardCostCents, centsToMicro } from '../ledger/money.js';
 import { limits } from '../config.js';
-import { createCheckoutSession } from '../payments/stripe.js';
+import { createCheckoutSession, deleteCustomer } from '../payments/stripe.js';
 import { checkReturnUrl, topupCents } from '../payments/topups.js';
 import { agentOf } from '../auth/agents.js';
 
@@ -31,19 +31,44 @@ export function statement({ env, principal, url }) {
  */
 export async function topup({ request, env, principal, body, idempotency }) {
   assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
-  const { account_created_at } = await ledger(env, 'topup_context', { principal });
+  const { account_created_at, saved_customer } = await ledger(env, 'topup_context', { principal });
   const cents = topupCents(env, body.credit_microdollars, Date.now() - account_created_at < limits(env).NEW_ACCOUNT_DAYS * DAY);
   const card = cardCostCents(cents);
   const agent = request ? agentOf(request) : null;
+  const saveCard = body.save_card === true;
+  // Saving a card is for auto-recharge, which only the user sets up (STATUS B1).
+  assert(!(saveCard && agent), 403, 'agent_cannot_save_card', 'An agent browser cannot save a card; save it yourself');
   const cap = agent ? await ledger(env, 'agent_topup', { principal, key: idempotency.idempotency_key, credit_microdollars: centsToMicro(cents), agent: agent.agent ?? agent.name }) : null;
   const session = await createCheckoutSession(env, {
     account: principal.id, creditCents: cents, cardCostCents: card, returnUrl: checkReturnUrl(env, body.return_url),
-    idempotencyKey: `topup:${principal.id}:${idempotency.idempotency_key}`, ...(agent ? { startedBy: agent.name } : {})
+    idempotencyKey: `topup:${principal.id}:${idempotency.idempotency_key}`, ...(agent ? { startedBy: agent.name } : {}),
+    ...(saveCard ? { saveCard, customer: saved_customer } : {})
   });
   return {
     checkout_url: session.url, session_id: session.id, credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card),
     ...(cap ? { agent_topups: { started_by: agent.name, ...cap } } : {})
   };
+}
+
+/**
+ * Sets the auto-recharge rule (STATUS B1): below `below_microdollars`, charge `amount_microdollars`
+ * of credit (plus the card cost) to the saved card. Charging a card unattended is the user's own
+ * decision, so an agent browser cannot set it.
+ */
+export function setRecharge({ request, env, principal, body, idempotency }) {
+  assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
+  assert(!(request && agentOf(request)), 403, 'agent_cannot_set_recharge', 'An agent browser cannot set up auto-recharge; set it yourself');
+  return ledger(env, 'set_recharge', { principal, below_microdollars: body.below_microdollars, amount_microdollars: body.amount_microdollars, ...idempotency });
+}
+
+/** Turns auto-recharge off and forgets the saved card, deleting it at Stripe as far as it can. */
+export async function clearRecharge({ env, principal, idempotency }) {
+  const { forgotten_customer: customer, ...state } = await ledger(env, 'clear_recharge', { principal, ...idempotency });
+  let deleted = null;
+  if (customer) {
+    try { await deleteCustomer(env, customer); deleted = true; } catch { deleted = false; }
+  }
+  return { ...state, card_deleted_at_processor: deleted };
 }
 
 export const allocate = ({ env, principal, params, body, idempotency }) =>

@@ -6,6 +6,7 @@ import { assertAcct, userAccount } from './accounts.js';
 import { holdState } from './allowances.js';
 import { refundable, payments } from './payments.js';
 import { frozen, transferable, recentTopups } from './transfers.js';
+import { rechargeState } from './recharge.js';
 import { recentAgentTopups } from './agent-topups.js';
 
 const HISTORY_PAGE = 50;
@@ -49,6 +50,8 @@ export function statement(book, acct, { cursor = null, limit = HISTORY_PAGE, lim
     payments: payments(book, acct).slice(0, 20),
     // Top-ups an agent browser started in the last 24 hours (STATUS B7), so the page can show them.
     agent_topups: recentAgentTopups(book, acct),
+    // Auto-recharge from a saved card (STATUS B1).
+    ...(limits ? { recharge: rechargeState(book, acct, limits) } : {}),
     history: page.map(r => ({
       txn_id: r.txn_id, kind: r.kind, account: r.account, amount_microdollars: r.amount,
       balance_after_microdollars: r.balance_after, memo: r.memo, created_at: new Date(r.created_at).toISOString()

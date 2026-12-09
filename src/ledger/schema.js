@@ -72,6 +72,20 @@ export const SCHEMA = [
      started_at INTEGER NOT NULL, PRIMARY KEY (account, key)
    ) WITHOUT ROWID`,
   'CREATE INDEX IF NOT EXISTS agent_topups_by_time ON agent_topups (account, started_at)',
+  // Auto-recharge (recharge.js): saved cards, rules and the attempt log. Settings, not money.
+  `CREATE TABLE IF NOT EXISTS saved_cards (
+     account TEXT PRIMARY KEY, customer TEXT NOT NULL, saved_at INTEGER NOT NULL
+   ) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS recharge_rules (
+     account TEXT PRIMARY KEY, below INTEGER NOT NULL CHECK (below >= 0), amount INTEGER NOT NULL CHECK (amount > 0),
+     status TEXT NOT NULL, reason TEXT, updated_at INTEGER NOT NULL
+   ) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS recharge_attempts (
+     id TEXT PRIMARY KEY, account TEXT NOT NULL, credit INTEGER NOT NULL CHECK (credit > 0), card_cost INTEGER NOT NULL,
+     status TEXT NOT NULL, code TEXT, started_at INTEGER NOT NULL, finished_at INTEGER
+   ) WITHOUT ROWID`,
+  'CREATE INDEX IF NOT EXISTS recharge_attempts_by_account ON recharge_attempts (account, started_at)',
+  'CREATE INDEX IF NOT EXISTS recharge_attempts_pending ON recharge_attempts (status, started_at)',
   `CREATE TABLE IF NOT EXISTS account_flags (
      account TEXT PRIMARY KEY, frozen INTEGER NOT NULL, reason TEXT, updated_at INTEGER NOT NULL
    ) WITHOUT ROWID`,

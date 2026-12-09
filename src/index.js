@@ -7,6 +7,7 @@
  * LedgerDO stores both with the posting, in the same transaction. Errors are `{ error, code, ... }`
  * with the right status. A balance refusal (402) also carries a `topup_url`.
  */
+import { runRecharges } from './payments/recharge.js';
 import { LedgerError } from './ledger/errors.js';
 import { sha256Hex } from './ledger-client.js';
 import { ACCESS, authenticate } from './auth/principal.js';
@@ -38,6 +39,9 @@ export const API_ROUTES = [
   // DBA's joined view reads it with a `joined-view` service token (STATUS B5).
   { method: 'GET', path: '/v1/dba/summary', access: USER, action: ACTIONS.ACCOUNT_READ, serviceToken: 'joined-view', handler: user.summary },
   { method: 'POST', path: '/v1/topups', access: USER, action: ACTIONS.TOPUP, handler: user.topup },
+  // Auto-recharge from a saved card (STATUS B1).
+  { method: 'PUT', path: '/v1/recharge', access: USER, action: ACTIONS.TOPUP, handler: user.setRecharge },
+  { method: 'DELETE', path: '/v1/recharge', access: USER, action: ACTIONS.TOPUP, handler: user.clearRecharge },
   { method: 'POST', path: '/v1/allowances/move', access: USER, action: ACTIONS.ALLOWANCE, handler: user.move },
   { method: 'POST', path: '/v1/allowances/{service}', access: USER, action: ACTIONS.ALLOWANCE, handler: user.allocate },
   { method: 'POST', path: '/v1/allowances/{service}/withdraw', access: USER, action: ACTIONS.ALLOWANCE, handler: user.withdraw },
@@ -149,5 +153,9 @@ export default {
     if (isApi(path)) return handleApi(request, env);
     if (env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) return env.ASSETS.fetch(request);
     return json({ error: 'Not found', code: 'not_found' }, 404);
+  },
+  // The cron trigger (wrangler.toml): charge due auto-recharges (STATUS B1).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runRecharges(env).catch(error => console.error('recharge run failed', error?.code ?? 'error')));
   }
 };

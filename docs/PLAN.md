@@ -308,6 +308,10 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
   same way. A refund that fails *after* Stripe accepted it (`refund.failed`, or `refund.updated` to
   `failed` or `canceled`) is reversed by the webhook, once (T25), whichever way it was booked.
 - **Disputes:** `charge.dispute.created` posts `dispute`.
+- **Auto-recharge (T12):** `save_card` on a top-up keeps the card. With a rule (`PUT
+  /v1/recharge`), a cron run each minute charges accounts below their threshold off-session and
+  posts `topup` (memo `auto-recharge`). 3 a day, deposit caps, never frozen accounts or agent
+  browsers; a refusal pauses the rule (`src/ledger/recharge.js`).
 - **Keep from the siblings:** the existing limits ($5–$1,000; $20 per payment in an account's first
   week) and the `LAUNCH_APPROVED` gate.
 - **Tests:** a fake Stripe transport (`env.STRIPE_FETCH`, as DBA does) and signed webhook payloads.
@@ -380,7 +384,8 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 |-------|---------|
 | `GET /v1/dba/summary` | The account summary in the shape DBA's joined view reads from every site (DBA `todo/joined_accounts.md` §5.2), plus `allowances` per service. Action `tally:account:read`. It also accepts DBA's `joined-view` service token, if that token lives at most 5 minutes and allows nothing else. Discovery advertises it (`summary_url`, `service_tokens: ["joined-view"]`). Free |
 | `GET /v1/statement?cursor=` | `{ account, balance_microdollars, refundable_microdollars, holds: [{ service, held, leased, lease_expires_at, withdrawal_pending, rule }], history: [...], next_cursor }` |
-| `POST /v1/topups` `{ credit_microdollars, return_url }` | Checkout URL. One an agent browser starts (Web Bot Auth headers or a Cloudflare verified bot) counts against `AGENT_TOPUP_DAILY_MICRODOLLARS` ($50) per 24 hours, started or paid; past it, `403 agent_topup_cap`. Its memo and the statement's `agent_topups` name the agent (STATUS B7) |
+| `PUT`/`DELETE /v1/recharge` `{ below_microdollars, amount_microdollars }` | Sets auto-recharge (§4.5; `409 no_saved_card`), or turns it off and deletes the saved card at Stripe |
+| `POST /v1/topups` `{ credit_microdollars, return_url, save_card? }` | Checkout URL. One an agent browser starts (Web Bot Auth headers or a Cloudflare verified bot) counts against `AGENT_TOPUP_DAILY_MICRODOLLARS` ($50) per 24 hours, started or paid; past it, `403 agent_topup_cap`. Its memo and the statement's `agent_topups` name the agent (STATUS B7). `save_card` keeps the card (§4.5) |
 | `POST /v1/allowances/{service}` `{ amount_microdollars }` | allocate |
 | `POST /v1/allowances/{service}/withdraw` `{ amount_microdollars }` | withdraw (lease-gated) |
 | `POST /v1/allowances/move` `{ from, to, amount_microdollars }` | move between one's own holds |
@@ -618,8 +623,8 @@ This changes no money code.
     `ledger_journal`, `stripe_events`, `stripe_payments` and the nightly reconcile.
   - **Funded invites:** become `settle` (inviter) + `service_credit` (joiner), and the unclaimed
     part is returned by `service_credit`.
-  - **Still to decide:** tiers (§9 Q13), auto-recharge (§9 Q12) and organisation accounts
-    (§9 Q10).
+  - **Still to decide:** tiers (§9 Q13) and organisation accounts (§9 Q10). Auto-recharge
+    (Q12) is tally's (T12).
   - **Fee model:** the withheld top-up fee disappears (§9 Q3).
 
 ## 9. Open questions

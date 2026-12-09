@@ -29,8 +29,19 @@
       <h2>Add credit</h2>
       <form id="topup">
         <label>Amount (USD) <input name="amount" inputmode="decimal" value="10.00" required></label>
+        <label><input type="checkbox" name="save_card"> Save this card for auto-recharge</label>
         <button>Pay with card</button>
         <p class="hint">The card payment cost is added on top, so the whole amount becomes credit.</p>
+      </form>
+
+      <h2>Auto-recharge</h2>
+      <p class="hint" id="recharge-state">No card saved. Tick "save this card" on a top-up to use it.</p>
+      <form id="recharge" hidden>
+        <label>When the balance is below <input name="below" inputmode="decimal" required></label>
+        <label>add <input name="amount" inputmode="decimal" required></label>
+        <button>Save auto-recharge</button>
+        <button type="button" id="recharge-off" class="secondary">Turn off and forget the card</button>
+        <p class="hint">At most 3 charges a day. The card payment cost is added on top. A declined charge pauses it until you save it again.</p>
       </form>
 
       <h2>Allowances</h2>

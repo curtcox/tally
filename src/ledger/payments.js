@@ -45,14 +45,14 @@ export function refundable(book, acct) {
  * gross to clearing. It is idempotent on the session id: a repeat returns `duplicate: true`.
  * `principal` is Stripe's verified webhook, or `system:local` for the local dev route.
  */
-export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars, allocate_service, started_by = null }, principal = STRIPE) {
+export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars, allocate_service, started_by = null, memo: stated = null }, principal = STRIPE) {
   assertAcct(account); assertAmount(credit_microdollars, 'credit_microdollars'); assertNonNegative(card_cost_microdollars, 'card_cost_microdollars');
   assert(typeof session_id === 'string' && session_id.length > 0 && session_id.length <= 255, 400, 'invalid_payment', 'A top-up needs its payment id');
   const existing = book.row('SELECT txn_seq FROM payments WHERE id = ?', session_id);
   if (existing) return { duplicate: true, txn_id: `txn_${existing.txn_seq}` };
   book.ensureAccount(userAccount(account));
   // A top-up an agent browser started says so in the history (STATUS B7).
-  const memo = typeof started_by === 'string' && started_by.length > 0 ? `started by ${started_by.slice(0, 80)}` : undefined;
+  const memo = typeof started_by === 'string' && started_by.length > 0 ? `started by ${started_by.slice(0, 80)}` : (stated ?? undefined);
   const posted = book.post({ kind: 'topup', principal, memo, meta: { payment: session_id }, legs: [
     { account: CLEARING, amount: -(credit_microdollars + card_cost_microdollars) },
     { account: userAccount(account), amount: credit_microdollars },

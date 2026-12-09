@@ -120,7 +120,7 @@ Remove, in the same change:
   migration; keep tables read-only if old receipts must stay readable, as subetha does);
 - deposit, checkout and Stripe webhook routes. Routes that clients call answer `410` with
   `topup_url` (hashbin `deposits_moved`, subetha `money_moved`) rather than vanish;
-- auto-recharge (tally's auto-allowance rules replace it), nightly Stripe reconciliation, dispute
+- auto-recharge (tally's saved-card recharge and auto-allowance rules replace it), nightly Stripe reconciliation, dispute
   handling;
 - the local dev deposit (tally's `POST /v1/dev/topups` replaces it; a dev bootstrap may call it);
 - Stripe secrets, the `stripe` dependency, and the billing UI. The UI gets a link to tally.

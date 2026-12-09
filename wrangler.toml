@@ -5,6 +5,11 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 routes = [{ pattern = "tally.devicebasedauth.org", custom_domain = true }]
 
+# Charges due auto-recharges from saved cards every minute (STATUS B1; src/payments/recharge.js).
+# A run with nothing due is one read of the book.
+[triggers]
+crons = ["* * * * *"]
+
 [assets]
 directory = "./frontend"
 binding = "ASSETS"
@@ -19,7 +24,8 @@ TALLY_AUDIENCE = "tally.devicebasedauth.org"
 DBA_ISSUER = "https://devicebasedauth.org"
 
 # Required secrets, uploaded by CI before deployment:
-# STRIPE_SECRET_KEY (restricted: Checkout Sessions write, PaymentIntents read, Refunds write),
+# STRIPE_SECRET_KEY (restricted: Checkout Sessions write, PaymentIntents write, PaymentMethods
+# read, Customers write, Refunds write; the writes on PaymentIntents and Customers are for auto-recharge),
 # STRIPE_WEBHOOK_SECRET, OPERATOR_KEY (32+ random characters; operator routes also need
 # OPERATOR_ACCOUNT's DBA device credential and a DBA confirmation from the last
 # OPERATOR_RECENT_SECONDS, default 900).

@@ -23,16 +23,21 @@ import { limits } from '../config.js';
 import { startAgentTopup } from '../ledger/agent-topups.js';
 import { exportBook } from '../ledger/export.js';
 import { accountSummary } from '../ledger/summary.js';
+import { claimRecharges, clearRecharge, finishRecharge, rechargeAttempt, saveCard, savedCustomer, setRecharge } from '../ledger/recharge.js';
 
 /** Writes keyed by the caller's Idempotency-Key; `args` carry `idempotency_key` and `request_hash`. */
 const once = fn => (book, args, env) => book.idempotent(args.principal, args.idempotency_key, args.request_hash, () => fn(book, args, env));
+const system = (args, ...ids) => assert(args.principal?.type === 'system' && ids.includes(args.principal.id), 403, 'forbidden', 'Only the payment processor may do this');
 const needs = (args, type) => assert(args.principal?.type === type, 403, 'forbidden', `Only ${type} principals may do this`);
 
 export const OPS = {
   // Users
   statement: (book, a, env) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return statement(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit, limits: limits(env) }); },
   // When the account opened: the first week's deposit cap (PLAN §4.5) counts from here.
-  topup_context: (book, a) => { needs(a, 'user'); return { account_created_at: book.ensureAccount(userAccount(a.principal.id)).created_at }; },
+  topup_context: (book, a) => { needs(a, 'user'); return { account_created_at: book.ensureAccount(userAccount(a.principal.id)).created_at, saved_customer: savedCustomer(book, a.principal.id) }; },
+  // Auto-recharge (STATUS B1). Clearing returns the forgotten Stripe customer for the Worker to delete.
+  set_recharge: once((book, a, env) => { needs(a, 'user'); return setRecharge(book, a.principal.id, a, limits(env)); }),
+  clear_recharge: once((book, a) => { needs(a, 'user'); return clearRecharge(book, a.principal.id); }),
   summary: (book, a) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return accountSummary(book, a.principal.id, { site: a.site, origin: a.origin }); },
   agent_topup: (book, a, env) => { needs(a, 'user'); return startAgentTopup(book, { account: a.principal.id, key: a.key, credit_microdollars: a.credit_microdollars, agent: a.agent ?? null, cap: limits(env).AGENT_TOPUP_DAILY_MICRODOLLARS }); },
   allocate: once((book, a) => { needs(a, 'user'); return allocate(book, a.principal, a.principal.id, a.service, a.amount_microdollars); }),
@@ -70,6 +75,21 @@ export const OPS = {
   external_refund: (book, a) => recordExternalRefund(book, a),
   failed_refund: (book, a) => { assert(a.principal?.type === 'system' && ['stripe', 'local'].includes(a.principal.id), 403, 'forbidden', 'Only Stripe reports failed refunds'); return recordFailedRefund(book, a); },
   dispute: (book, a) => recordDispute(book, a),
+  save_card: (book, a) => { system(a, 'stripe', 'local'); return saveCard(book, a); },
+  // The Worker's scheduled run (system:recharge) claims what to charge; Stripe's answer books it.
+  recharge_claim: (book, a, env) => { system(a, 'recharge'); return claimRecharges(book, { limits: limits(env), newId: () => `rch_${crypto.randomUUID()}` }); },
+  recharge_paid: (book, a) => {
+    system(a, 'stripe', 'local');
+    const attempt = rechargeAttempt(book, a.recharge_id);
+    assert(attempt, 404, 'not_found', 'No such recharge');
+    // Book what Stripe says it received: the attempt's credit at most, and the rest as card cost.
+    assertAmount(a.received_microdollars, 'received_microdollars');
+    const credit = Math.min(attempt.credit, a.received_microdollars);
+    const booked = recordTopup(book, { session_id: a.payment_intent, payment_intent: a.payment_intent, account: attempt.account, credit_microdollars: credit, card_cost_microdollars: a.received_microdollars - credit, memo: 'auto-recharge' }, a.principal);
+    finishRecharge(book, { id: attempt.id, status: 'succeeded' });
+    return booked;
+  },
+  recharge_failed: (book, a) => { system(a, 'stripe', 'recharge', 'local'); return finishRecharge(book, { id: a.recharge_id, status: 'failed', code: a.code }); },
 
   // Operator
   register_service: (book, a) => { needs(a, 'operator'); return registerService(book, a); },

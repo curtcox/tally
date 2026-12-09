@@ -19,10 +19,11 @@ const text = (tag, value, cls) => { const el = document.createElement(tag); el.t
 
 async function api(method, path, body) {
   const init = { method, headers: {} };
+  // Every write needs a key, a DELETE without a body too.
+  if (method !== 'GET') init.headers['Idempotency-Key'] = crypto.randomUUID();
   if (body !== undefined) {
     init.body = JSON.stringify(body);
     init.headers['Content-Type'] = 'application/json';
-    init.headers['Idempotency-Key'] = crypto.randomUUID();
   }
   const local = sessionStorage.getItem(LOCAL_KEY);
   let res;
@@ -49,6 +50,13 @@ async function loadStatement(append = false) {
   $('agent-topups').textContent = agents.length
     ? `An agent browser started ${agents.length === 1 ? 'a top-up' : `${agents.length} top-ups`} in the last 24 hours (${agents.map(a => formatDollars(a.credit_microdollars)).join(', ')}). If you did not ask for ${agents.length === 1 ? 'it' : 'them'}, do not pay.`
     : '';
+  // Auto-recharge from a saved card (STATUS B1).
+  const r = s.recharge;
+  $('recharge').hidden = !r?.card_saved;
+  $('recharge-state').textContent = !r?.card_saved ? 'No card saved. Tick "save this card" on a top-up to use it.'
+    : !r.rule ? 'A card is saved. Set when to recharge it.'
+      : r.rule.status === 'paused' ? `Paused: the last charge was refused (${r.rule.paused_reason}). Save it again to resume.`
+        : `On: below ${formatDollars(r.rule.below_microdollars)}, adds ${formatDollars(r.rule.amount_microdollars)}. ${r.attempts_today} of ${r.max_per_day} charges used in the last 24 hours.`;
   const holds = $('holds').tBodies[0]; holds.replaceChildren();
   for (const h of s.holds) {
     const row = document.createElement('tr');
@@ -108,7 +116,7 @@ async function start() {
 
 function wire() {
   on('topup', async form => {
-    const r = await api('POST', '/v1/topups', { credit_microdollars: amountOf(form), return_url: `${location.origin}/` });
+    const r = await api('POST', '/v1/topups', { credit_microdollars: amountOf(form), return_url: `${location.origin}/`, ...(form.elements.save_card.checked ? { save_card: true } : {}) });
     location.href = r.checkout_url;
   });
   on('allocate', async (form, button) => {
@@ -118,6 +126,8 @@ function wire() {
   on('rule', form => api('PUT', `/v1/allowances/${encodeURIComponent(form.elements.service.value.trim())}/rule`, {
     refill_to: amountOf(form, 'refill_to'), when_below: amountOf(form, 'when_below'), max_per_month: amountOf(form, 'max_per_month')
   }));
+  on('recharge', form => api('PUT', '/v1/recharge', { below_microdollars: amountOf(form, 'below'), amount_microdollars: amountOf(form) }));
+  $('recharge-off').addEventListener('click', () => api('DELETE', '/v1/recharge').then(() => loadStatement()).catch(e => notice(e.message, 'error')));
   on('transfer', form => api('POST', '/v1/transfers', { to: form.elements.to.value.trim(), amount_microdollars: amountOf(form), memo: form.elements.memo.value || undefined }));
   $('more').addEventListener('click', () => loadStatement(true).catch(e => notice(e.message, 'error')));
   $('signout').addEventListener('click', async () => { sessionStorage.removeItem(LOCAL_KEY); await dba?.forget(); location.reload(); });
