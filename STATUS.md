@@ -54,6 +54,7 @@ backlog items. Reference them in commits.
 | End-to-end test | ✅ | In process (`test/e2e.test.js`) and against `wrangler dev` (`npm run test:e2e`) |
 | Statement page | 🟨 | `frontend/`; DBA sign-in needs L2 before it works against production DBA |
 | `/health`, `?deep=1`, `/.well-known/dba-site.json`, `/v1/config` | ✅ | |
+| Agent-started top-up cap (was B7) | ✅ | `src/auth/agents.js`, `src/ledger/agent-topups.js`: a top-up an agent browser starts counts against $50 per account per 24 hours (`AGENT_TOPUP_DAILY_MICRODOLLARS`), paid or not, keyed by its Idempotency-Key; past it `403 agent_topup_cap`. The booked top-up's memo says which agent, and the statement page warns. It replaces DBA's cap (DBA OA §13.3), which went with DBA's Checkout. Tests: `src/api/agent-topups.test.js`. DBA's live check 1.2(c) now happens at tally |
 | Measured `OPERATIONS` count for breakeven (PLAN §7) | ✅ | `src/costs.js`, checked exactly by `src/costs.test.js` (the test storage counts billed rows, indexes included). A settlement writes 16 rows and its replay 0, so S is 19 µ$, inside the 21 the services price against |
 
 ## Launch blockers
@@ -85,4 +86,3 @@ backlog items. Reference them in commits.
 | B4 | `GET /v1/admin/export` | `code` | Listed in PLAN §5; the trial balance and per-transaction reads exist |
 | B5 | Joined-view summary for DBA (`summary_url`) | `code` | Discovery says `null` until then |
 | B6 | Recent sign-in for operator routes | `code` | PLAN §4.7: today the owner's DBA credential with `tally:admin` plus the operator key |
-| B7 | Cap top-ups an agent browser starts | `code` | DBA capped agent-started deposits at $50 a day and told the owner's browsers (DBA OA §13.3); the cap went with DBA's Checkout and belongs on `POST /v1/topups` now |

@@ -31,7 +31,7 @@ src/ledger/               Pure ledger code: money.js (integer helpers), accounts
                           book.js (posting engine), allowances.js (leases, withdrawals, auto rules),
                           payments.js (top-ups, refunds, disputes), queries.js (statements, books)
 src/durable-objects/      LedgerDO: the one object that owns the book
-src/auth/                 DBA credentials, service keys, operator, local-dev principals
+src/auth/                 DBA credentials, service keys, operator, local-dev principals, agent browsers
 src/payments/stripe.js    Stripe REST over fetch, webhook signatures
 src/vendor/devicebasedauth/  Unmodified copy of @devicebasedauth/verify, pinned by hash (see its README)
 packages/client/          @tally/client: the meter services vendor into src/vendor/tally/

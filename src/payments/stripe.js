@@ -55,12 +55,14 @@ export async function stripeRequest(env, method, path, { form, idempotencyKey, q
  * Metadata on the session and on its PaymentIntent lets the webhook book the payment, and lets
  * later charge events (refunds, disputes) find it.
  */
-export async function createCheckoutSession(env, { account, creditCents, cardCostCents, returnUrl, idempotencyKey, allocateService }) {
+export async function createCheckoutSession(env, { account, creditCents, cardCostCents, returnUrl, idempotencyKey, allocateService, startedBy }) {
   const metadata = {
     product: 'tally', account,
     credit_microdollars: centsToMicro(creditCents), card_cost_microdollars: centsToMicro(cardCostCents),
     // A paid sign-up (T14): the webhook moves the credit into this service's allowance.
-    ...(allocateService ? { allocate_service: allocateService } : {})
+    ...(allocateService ? { allocate_service: allocateService } : {}),
+    // An agent browser started it (STATUS B7): its name goes on the booked top-up's memo.
+    ...(startedBy ? { started_by: startedBy } : {})
   };
   const line = (product, cents) => ({ quantity: 1, price_data: { currency: 'usd', product, unit_amount: cents } });
   const session = await stripeRequest(env, 'POST', '/checkout/sessions', {

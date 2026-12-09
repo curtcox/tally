@@ -66,6 +66,12 @@ export const SCHEMA = [
      account TEXT NOT NULL, service TEXT NOT NULL, refill_to INTEGER NOT NULL, when_below INTEGER NOT NULL,
      max_per_month INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (account, service)
    ) WITHOUT ROWID`,
+  // Top-ups agent browsers started (agent-topups.js): a daily limit, not money.
+  `CREATE TABLE IF NOT EXISTS agent_topups (
+     account TEXT NOT NULL, key TEXT NOT NULL, credit INTEGER NOT NULL CHECK (credit > 0), agent TEXT,
+     started_at INTEGER NOT NULL, PRIMARY KEY (account, key)
+   ) WITHOUT ROWID`,
+  'CREATE INDEX IF NOT EXISTS agent_topups_by_time ON agent_topups (account, started_at)',
   `CREATE TABLE IF NOT EXISTS account_flags (
      account TEXT PRIMARY KEY, frozen INTEGER NOT NULL, reason TEXT, updated_at INTEGER NOT NULL
    ) WITHOUT ROWID`,

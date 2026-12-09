@@ -8,6 +8,7 @@ import { cardCostCents, centsToMicro } from '../ledger/money.js';
 import { limits } from '../config.js';
 import { createCheckoutSession } from '../payments/stripe.js';
 import { checkReturnUrl, topupCents } from '../payments/topups.js';
+import { agentOf } from '../auth/agents.js';
 
 const DAY = 86_400_000;
 const int = (value, name) => {
@@ -22,18 +23,24 @@ export function statement({ env, principal, url }) {
 
 /**
  * Starts a top-up: a Stripe Checkout Session for the credit plus the card cost on top (T3). The
- * balance moves only when Stripe's webhook confirms the payment.
+ * balance moves only when Stripe's webhook confirms the payment. One an agent browser starts is
+ * the user's own money, so it is allowed, but counted against a daily cap first (STATUS B7).
  */
-export async function topup({ env, principal, body, idempotency }) {
+export async function topup({ request, env, principal, body, idempotency }) {
   assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
   const { account_created_at } = await ledger(env, 'topup_context', { principal });
   const cents = topupCents(env, body.credit_microdollars, Date.now() - account_created_at < limits(env).NEW_ACCOUNT_DAYS * DAY);
   const card = cardCostCents(cents);
+  const agent = request ? agentOf(request) : null;
+  const cap = agent ? await ledger(env, 'agent_topup', { principal, key: idempotency.idempotency_key, credit_microdollars: centsToMicro(cents), agent: agent.agent ?? agent.name }) : null;
   const session = await createCheckoutSession(env, {
     account: principal.id, creditCents: cents, cardCostCents: card, returnUrl: checkReturnUrl(env, body.return_url),
-    idempotencyKey: `topup:${principal.id}:${idempotency.idempotency_key}`
+    idempotencyKey: `topup:${principal.id}:${idempotency.idempotency_key}`, ...(agent ? { startedBy: agent.name } : {})
   });
-  return { checkout_url: session.url, session_id: session.id, credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card) };
+  return {
+    checkout_url: session.url, session_id: session.id, credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card),
+    ...(cap ? { agent_topups: { started_by: agent.name, ...cap } } : {})
+  };
 }
 
 export const allocate = ({ env, principal, params, body, idempotency }) =>

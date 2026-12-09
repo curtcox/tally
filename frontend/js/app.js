@@ -43,6 +43,12 @@ async function loadStatement(append = false) {
   showSignedIn(s.account);
   $('balance').textContent = formatDollars(s.balance_microdollars);
   $('refundable').textContent = formatDollars(s.refundable_microdollars);
+  // Top-ups an agent browser started today (STATUS B7): say so, in case the person did not ask.
+  const agents = s.agent_topups ?? [];
+  $('agent-topups').hidden = !agents.length;
+  $('agent-topups').textContent = agents.length
+    ? `An agent browser started ${agents.length === 1 ? 'a top-up' : `${agents.length} top-ups`} in the last 24 hours (${agents.map(a => formatDollars(a.credit_microdollars)).join(', ')}). If you did not ask for ${agents.length === 1 ? 'it' : 'them'}, do not pay.`
+    : '';
   const holds = $('holds').tBodies[0]; holds.replaceChildren();
   for (const h of s.holds) {
     const row = document.createElement('tr');

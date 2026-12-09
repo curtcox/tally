@@ -374,7 +374,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 | Route | Purpose |
 |-------|---------|
 | `GET /v1/statement?cursor=` | `{ account, balance_microdollars, refundable_microdollars, holds: [{ service, held, leased, lease_expires_at, withdrawal_pending, rule }], history: [...], next_cursor }` |
-| `POST /v1/topups` `{ credit_microdollars, return_url }` | Checkout URL |
+| `POST /v1/topups` `{ credit_microdollars, return_url }` | Checkout URL. One an agent browser starts (Web Bot Auth headers or a Cloudflare verified bot) counts against `AGENT_TOPUP_DAILY_MICRODOLLARS` ($50) per 24 hours, started or paid; past it, `403 agent_topup_cap`. Its memo and the statement's `agent_topups` name the agent (STATUS B7) |
 | `POST /v1/allowances/{service}` `{ amount_microdollars }` | allocate |
 | `POST /v1/allowances/{service}/withdraw` `{ amount_microdollars }` | withdraw (lease-gated) |
 | `POST /v1/allowances/move` `{ from, to, amount_microdollars }` | move between one's own holds |

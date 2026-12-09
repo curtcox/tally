@@ -26,7 +26,8 @@ async function paidSession(env, session) {
   const booked = await ledger(env, 'topup', {
     principal: STRIPE, session_id: session.id, payment_intent: session.payment_intent ?? null,
     account: session.metadata.account, credit_microdollars: credit, card_cost_microdollars: paid - credit,
-    ...(session.metadata.allocate_service ? { allocate_service: session.metadata.allocate_service } : {})
+    ...(session.metadata.allocate_service ? { allocate_service: session.metadata.allocate_service } : {}),
+    ...(session.metadata.started_by ? { started_by: session.metadata.started_by } : {})
   });
   if (session.payment_intent) {
     const fee = await processorFee(env, session.payment_intent);
