@@ -9,7 +9,7 @@
  * hold configuration and state, never money. A balance changes only by appending entries.
  */
 
-const HISTORY = ['accounts', 'txns', 'entries', 'idempotency', 'payments', 'refunds'];
+const HISTORY = ['accounts', 'txns', 'entries', 'idempotency', 'payments', 'refunds', 'archives'];
 
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS accounts (
@@ -72,6 +72,11 @@ export const SCHEMA = [
      started_at INTEGER NOT NULL, PRIMARY KEY (account, key)
    ) WITHOUT ROWID`,
   'CREATE INDEX IF NOT EXISTS agent_topups_by_time ON agent_topups (account, started_at)',
+  // Monthly archive files in R2 (archive.js): the hash chain's links, append-only like the book.
+  `CREATE TABLE IF NOT EXISTS archives (
+     month TEXT PRIMARY KEY, first_seq INTEGER NOT NULL, last_seq INTEGER NOT NULL UNIQUE, txn_count INTEGER NOT NULL,
+     prev_sha256 TEXT, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, key TEXT NOT NULL, archived_at INTEGER NOT NULL
+   ) WITHOUT ROWID`,
   // Auto-recharge (recharge.js): saved cards, rules and the attempt log. Settings, not money.
   `CREATE TABLE IF NOT EXISTS saved_cards (
      account TEXT PRIMARY KEY, customer TEXT NOT NULL, saved_at INTEGER NOT NULL

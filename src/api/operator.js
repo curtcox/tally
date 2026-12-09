@@ -1,6 +1,7 @@
 /**
  * Operator routes: the owner's DBA credential plus the operator key (src/auth/principal.js).
  */
+import { archiveReport } from '../archive/r2.js';
 import { ledger, sha256Hex } from '../ledger-client.js';
 import { LedgerError, assert } from '../ledger/errors.js';
 import { MICRO_PER_CENT, floorDiv } from '../ledger/money.js';
@@ -24,6 +25,9 @@ export const txn = ({ env, principal, params }) => ledger(env, 'txn', { principa
  * One page of the book's export (STATUS B4): `?part=balances|journal`, then `cursor` from the
  * previous page. `limit` sets the page size; `as_of_seq` starts an export at an earlier point.
  */
+/** The monthly archive chain in R2 (STATUS B2); `?verify=1` reads every file back and checks it. */
+export const archives = ({ env, principal, url }) => archiveReport(env, principal, url.searchParams.get('verify') === '1');
+
 export function exportBook({ env, principal, url }) {
   const q = url.searchParams;
   const int = name => {

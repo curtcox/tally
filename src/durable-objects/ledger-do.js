@@ -23,6 +23,7 @@ import { limits } from '../config.js';
 import { startAgentTopup } from '../ledger/agent-topups.js';
 import { exportBook } from '../ledger/export.js';
 import { accountSummary } from '../ledger/summary.js';
+import { archivePage, listArchives, nextArchive, recordArchive } from '../ledger/archive.js';
 import { claimRecharges, clearRecharge, finishRecharge, rechargeAttempt, saveCard, savedCustomer, setRecharge } from '../ledger/recharge.js';
 
 /** Writes keyed by the caller's Idempotency-Key; `args` carry `idempotency_key` and `request_hash`. */
@@ -89,6 +90,11 @@ export const OPS = {
     finishRecharge(book, { id: attempt.id, status: 'succeeded' });
     return booked;
   },
+  // Monthly archive files (STATUS B2): the Worker's archive run (system:archive) and the operator.
+  archive_next: (book, a) => { system(a, 'archive'); return { next: nextArchive(book) }; },
+  archive_page: (book, a) => { system(a, 'archive'); return archivePage(book, a); },
+  archive_record: (book, a) => { system(a, 'archive'); return recordArchive(book, a); },
+  archives: (book, a) => { assert(a.principal?.type === 'operator' || (a.principal?.type === 'system' && a.principal.id === 'archive'), 403, 'forbidden', 'Operator only'); return { archives: listArchives(book) }; },
   recharge_failed: (book, a) => { system(a, 'stripe', 'recharge', 'local'); return finishRecharge(book, { id: a.recharge_id, status: 'failed', code: a.code }); },
 
   // Operator

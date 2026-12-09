@@ -32,7 +32,8 @@ src/ledger/               Pure ledger code: money.js (integer helpers), accounts
                           payments.js (top-ups, refunds, disputes), queries.js (statements, books)
 src/durable-objects/      LedgerDO: the one object that owns the book
 src/auth/                 DBA credentials, service keys, operator, local-dev principals, agent browsers
-src/payments/stripe.js    Stripe REST over fetch, webhook signatures
+src/payments/             stripe.js (Stripe REST over fetch, webhook signatures), recharge.js (auto-recharge run)
+src/archive/r2.js         Monthly archive files in R2, chained by SHA-256 (a copy; nothing is deleted)
 src/vendor/devicebasedauth/  Unmodified copy of @devicebasedauth/verify, pinned by hash (see its README)
 packages/client/          @tally/client: the meter services vendor into src/vendor/tally/
 test/                     End-to-end test (in process); scripts/e2e-local.mjs runs it against wrangler dev

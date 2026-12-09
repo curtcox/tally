@@ -7,8 +7,10 @@ routes = [{ pattern = "tally.devicebasedauth.org", custom_domain = true }]
 
 # Charges due auto-recharges from saved cards every minute (STATUS B1; src/payments/recharge.js).
 # A run with nothing due is one read of the book.
+# Writes each closed month to the ARCHIVE bucket once a day (STATUS B2; src/archive/r2.js). This
+# schedule must equal ARCHIVE_CRON in src/index.js.
 [triggers]
-crons = ["* * * * *"]
+crons = ["* * * * *", "17 3 * * *"]
 
 [assets]
 directory = "./frontend"
@@ -47,6 +49,11 @@ class_name = "DbaReplayCacheDO"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["LedgerDO", "DbaReplayCacheDO"]
+
+# Monthly archive files, chained by SHA-256 (STATUS B2). Private: they hold account ids.
+[[r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "tally-archive"
 
 [[ratelimits]]
 name = "PUBLIC_LIMITER"

@@ -8,6 +8,10 @@
  * with the right status. A balance refusal (402) also carries a `topup_url`.
  */
 import { runRecharges } from './payments/recharge.js';
+import { runArchive } from './archive/r2.js';
+
+/** The daily archive run's schedule; it must match wrangler.toml. */
+export const ARCHIVE_CRON = '17 3 * * *';
 import { LedgerError } from './ledger/errors.js';
 import { sha256Hex } from './ledger-client.js';
 import { ACCESS, authenticate } from './auth/principal.js';
@@ -63,6 +67,7 @@ export const API_ROUTES = [
   { method: 'GET', path: '/v1/admin/books', access: OPERATOR, handler: operator.books },
   { method: 'GET', path: '/v1/admin/txns/{id}', access: OPERATOR, handler: operator.txn },
   { method: 'GET', path: '/v1/admin/export', access: OPERATOR, handler: operator.exportBook },
+  { method: 'GET', path: '/v1/admin/archives', access: OPERATOR, handler: operator.archives },
 
   { method: 'POST', path: '/v1/dev/topups', access: LOCAL, handler: devTopup }
 ];
@@ -154,8 +159,10 @@ export default {
     if (env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) return env.ASSETS.fetch(request);
     return json({ error: 'Not found', code: 'not_found' }, 404);
   },
-  // The cron trigger (wrangler.toml): charge due auto-recharges (STATUS B1).
+  // The cron triggers (wrangler.toml): the daily one writes due archive months to R2 (STATUS B2);
+  // the every-minute one charges due auto-recharges (STATUS B1).
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runRecharges(env).catch(error => console.error('recharge run failed', error?.code ?? 'error')));
+    if (event.cron === ARCHIVE_CRON) ctx.waitUntil(runArchive(env).catch(error => console.error('archive run failed', error?.code ?? 'error')));
+    else ctx.waitUntil(runRecharges(env).catch(error => console.error('recharge run failed', error?.code ?? 'error')));
   }
 };

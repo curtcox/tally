@@ -413,7 +413,7 @@ and checks), `GET /v1/admin/txns/{id}`, and `GET /v1/admin/export?part=balances|
 the whole book in pages that make one snapshot (each page names `as_of_seq`, and its cursor keeps
 it). `balances` gives every account's balance as of that point; `journal` gives every transaction
 with its entries, oldest first. It holds every account id and balance: it goes to the operator
-only, never to git.
+only, never to git. `GET /v1/admin/archives?verify=1`: the R2 copies (T20).
 
 **Local only** (`ENVIRONMENT=local`): `POST /v1/dev/topups` credits the caller without Stripe.
 
@@ -501,8 +501,7 @@ With the defaults:
   above.
 - **Fixed overhead** ≤ 21 µ$ per active user and service per day, which is at most **$0.00063 a
   month** for each pair.
-- **Storage** is about 0.5 KB per settlement kept forever, ≈ 0.1 µ$ a month (§9 Q20 offers
-  archiving to R2).
+- **Storage** is about 0.5 KB per settlement kept forever, ≈ 0.1 µ$ a month (T20).
 - **Lower per-action cost:** today SubEtha's publisher charge and Cronly's per-run entry each write
   a ledger entry per action (SubEtha's comment estimates ~14 µ$). Moving those to the local meter
   *reduces* per-action cost.

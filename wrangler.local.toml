@@ -32,5 +32,10 @@ class_name = "DbaReplayCacheDO"
 tag = "v1"
 new_sqlite_classes = ["LedgerDO", "DbaReplayCacheDO"]
 
+# Monthly archive files (STATUS B2); wrangler dev keeps them on disk.
+[[r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "tally-archive-local"
+
 [dev]
 port = 8790
