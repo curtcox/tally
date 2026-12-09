@@ -1,0 +1,62 @@
+/**
+ * Operator routes: the owner's DBA credential plus the operator key (src/auth/principal.js).
+ */
+import { ledger, sha256Hex } from '../ledger-client.js';
+import { LedgerError, assert } from '../ledger/errors.js';
+import { MICRO_PER_CENT, floorDiv } from '../ledger/money.js';
+import { newServiceKey } from '../auth/principal.js';
+import { createStripeRefund } from '../payments/stripe.js';
+
+export const opening = ({ env, principal, body, idempotency }) =>
+  ledger(env, 'opening', { principal, service: body.service, account: body.account, amount_microdollars: body.amount_microdollars, memo: body.memo, local_ref: body.local_ref, ...idempotency });
+
+export const reversal = ({ env, principal, body, idempotency }) =>
+  ledger(env, 'reversal', { principal, txn_id: body.txn_id, memo: body.memo, ...idempotency });
+
+export const freeze = ({ env, principal, body, idempotency }) =>
+  ledger(env, 'freeze', { principal, account: body.account, frozen: body.frozen === true, reason: body.reason, ...idempotency });
+
+export const books = async ({ env, principal }) => ({ ...await ledger(env, 'trial_balance', { principal }), check: await ledger(env, 'check', { principal }) });
+
+export const txn = ({ env, principal, params }) => ledger(env, 'txn', { principal, txn_id: params.id });
+
+export const services = ({ env, principal }) => ledger(env, 'list_services', { principal });
+
+/**
+ * Registers a service or updates it. With `rotate_key: true` (or for a new service) a new key is
+ * made, only its hash is stored, and the key is returned this once. Not idempotent on purpose:
+ * a retry rotates again, which the operator sees in the response.
+ */
+export async function registerService({ env, principal, body }) {
+  const id = body.id;
+  const existing = (await ledger(env, 'list_services', { principal })).services.find(s => s.id === id);
+  const rotate = !existing || body.rotate_key === true;
+  const key = rotate && typeof id === 'string' ? newServiceKey(id) : null;
+  const service = await ledger(env, 'register_service', {
+    principal, id, name: body.name, status: body.status, settings: body.settings ?? {}, ...(key ? { keyHash: await sha256Hex(key) } : {})
+  });
+  return { service, ...(key ? { service_key: key, note: 'Store this key now; tally keeps only its hash.' } : {}) };
+}
+
+/**
+ * Refunds part of a payment to its original card (T6). tally posts the refund first, then asks
+ * Stripe, using the refund id as Stripe's idempotency key. If Stripe definitively refuses, the
+ * posting is reversed. If Stripe cannot be reached, retry with the same Idempotency-Key: the
+ * posting replays and the Stripe call is safe to repeat.
+ */
+export async function refund({ env, principal, body, idempotency }) {
+  const amount = body.amount_microdollars;
+  assert(Number.isSafeInteger(amount) && amount > 0 && amount % MICRO_PER_CENT === 0, 400, 'invalid_amount', 'amount_microdollars must be a positive whole number of cents');
+  const refundId = `tr_${(await sha256Hex(`${principal.id}:${idempotency.idempotency_key}`)).slice(0, 24)}`;
+  const posted = await ledger(env, 'refund_create', { principal, refund_id: refundId, payment_id: body.payment_id, amount_microdollars: amount, ...idempotency });
+  try {
+    const stripe = await createStripeRefund(env, { paymentIntent: posted.payment_intent, cents: floorDiv(amount, MICRO_PER_CENT), refundId });
+    return { ...posted, stripe_refund_id: stripe.id, stripe_status: stripe.status };
+  } catch (error) {
+    if (!(error instanceof LedgerError) || !error.details?.definitive) throw error;
+    try { await ledger(env, 'refund_failed', { principal, txn_id: posted.txn_id, refund_id: refundId }); } catch (again) {
+      if (again.code !== 'already_reversed') throw again;
+    }
+    throw new LedgerError(502, 'refund_refused', 'Stripe refused the refund; the posting was reversed', { stripe_code: error.details.stripe_code ?? null, txn_id: posted.txn_id });
+  }
+}

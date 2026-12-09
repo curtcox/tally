@@ -1,0 +1,77 @@
+/**
+ * devicebasedauth.org ("DBA") credentials for users and the operator. A request carries either
+ * `Authorization: DBA <credential>` + `DPoP: <proof>`, or `Authorization: Bearer <access token>`
+ * issued for tally's audience. The ledger owner is the credential's `acct` (PLAN §4.7).
+ *
+ * Verification uses the vendored @devicebasedauth/verify and is offline: DBA's JWKS, status lists
+ * and tally's action catalog are cached per isolate, and a failure to fetch any of them fails
+ * closed (503). Each route names the one `tally:` action it needs. Grants that would need an online
+ * decision (gates, step-up, use counts) are refused: tally does not call DBA per request.
+ */
+import { createVerifier, credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
+import { durableReplayCache } from '../vendor/devicebasedauth/replay-do.js';
+import { LedgerError } from '../ledger/errors.js';
+
+export const DBA_DEFAULT_ISSUER = 'https://devicebasedauth.org';
+/** The DBA actions tally's routes need (registered with DBA in the §8.0 PR). */
+export const ACTIONS = Object.freeze({
+  STATEMENT: 'tally:statement:read',
+  TOPUP: 'tally:topup',
+  ALLOWANCE: 'tally:allowance:write',
+  TRANSFER: 'tally:transfer:write',
+  ADMIN: 'tally:admin'
+});
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const FETCH_TIMEOUT_MS = 2000;
+
+/** The issuer this deployment trusts: an https origin, or http on localhost in local mode. */
+export function dbaIssuer(env) {
+  let url;
+  try { url = new URL(env?.DBA_ISSUER || DBA_DEFAULT_ISSUER); } catch { return null; }
+  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) return null;
+  const local = env?.ENVIRONMENT === 'local' && url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname);
+  return url.protocol === 'https:' || local ? url.origin : null;
+}
+
+// Kept for the life of the isolate so DBA's keys, status lists and catalog survive across requests.
+const verifiers = new Map();
+
+function verifier(env) {
+  const issuer = dbaIssuer(env);
+  if (!issuer || !env.TALLY_AUDIENCE) throw new LedgerError(503, 'dba_unavailable', 'devicebasedauth.org is not configured');
+  const key = `${issuer} ${env.TALLY_AUDIENCE} ${env.DBA_REPLAY ? 'shared' : 'isolate'}`;
+  if (!verifiers.has(key)) {
+    const base = env.DBA_FETCH ?? ((...args) => globalThis.fetch(...args));
+    verifiers.set(key, createVerifier({
+      audience: env.TALLY_AUDIENCE, issuer, catalog: true,
+      fetch: (input, init = {}) => base(input, { ...init, signal: init.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS) }),
+      ...(env.DBA_REPLAY ? { replay: durableReplayCache(env.DBA_REPLAY) } : {})
+    }));
+  }
+  return verifiers.get(key);
+}
+
+/** Does the request carry a DBA credential or access token? */
+export const hasDbaCredential = request => !!credentialFromRequest(request);
+
+/**
+ * Verifies the request's DBA credential and decides `action`. Returns `{ acct, credential_id }`.
+ * Throws 401 for a bad or revoked credential, 403 when the grants do not allow the action, and
+ * 503 when DBA's keys or status lists cannot be fetched.
+ */
+export async function authenticateDba(request, env, action) {
+  const v = verifier(env);
+  let auth;
+  try { auth = await v.authenticateRequest(request); } catch { throw new LedgerError(503, 'dba_unavailable', 'Could not verify the devicebasedauth.org credential'); }
+  if (!auth.ok) throw new LedgerError(auth.status ?? 401, auth.code ?? 'unauthenticated', auth.message ?? 'Invalid devicebasedauth.org credential');
+  // Service tokens (DBA's own joined views) and connector tokens are not tally users.
+  if (auth.payload.svc !== undefined) throw new LedgerError(403, 'invalid_credential', 'Service tokens cannot act on a ledger account');
+  const decision = v.decide(auth.payload, { action }, { request, proof: auth.proof, confirmation: auth.confirmation });
+  if (!decision.allow) {
+    throw new LedgerError(403, decision.online_required ? 'online_decision_required' : 'forbidden',
+      decision.online_required ? `Your grant for ${action} needs an online check, which tally does not make; grant it without gates` : `Your devicebasedauth.org grants do not allow ${action}`,
+      { action });
+  }
+  return { acct: auth.payload.acct, credential_id: auth.payload.cid };
+}

@@ -28,6 +28,8 @@ const needs = (args, type) => assert(args.principal?.type === type, 403, 'forbid
 export const OPS = {
   // Users
   statement: (book, a, env) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return statement(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit, limits: limits(env) }); },
+  // When the account opened: the first week's deposit cap (PLAN §4.5) counts from here.
+  topup_context: (book, a) => { needs(a, 'user'); return { account_created_at: book.ensureAccount(userAccount(a.principal.id)).created_at }; },
   allocate: once((book, a) => { needs(a, 'user'); return allocate(book, a.principal, a.principal.id, a.service, a.amount_microdollars); }),
   withdraw: once((book, a) => { needs(a, 'user'); return requestWithdrawal(book, a.principal, a.principal.id, a.service, a.amount_microdollars, 'balance'); }),
   move: once((book, a) => { needs(a, 'user'); return requestWithdrawal(book, a.principal, a.principal.id, a.from, a.amount_microdollars, a.to); }),
