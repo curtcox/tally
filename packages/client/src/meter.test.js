@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../../src/index.js';
 import { makeEnv } from '../../../test-utils/env.js';
-import { createMeter, memoryStorage } from './index.js';
+import { createMeter, localMeter, memoryStorage } from './index.js';
 
 let t; let key; let storage; let clock; let down; let ledgerCalls;
 const meter = (policy = {}) => createMeter({
@@ -24,7 +24,7 @@ beforeEach(async () => {
 describe('metering', () => {
   it('leases once, then meters locally with no ledger call per action', async () => {
     const m = meter({ leaseWant: 100_000 });
-    expect(await m.authorize('alice', 1_000)).toEqual({ ok: true, settle_due: false });
+    expect(await m.authorize('alice', 1_000)).toMatchObject({ ok: true, settle_due: false });
     expect(ledgerCalls).toEqual(['/v1/service/leases']);
     for (let i = 0; i < 3; i++) await m.authorize('alice', 1_000);
     expect(ledgerCalls).toHaveLength(1);
@@ -207,5 +207,47 @@ describe('withdrawals', () => {
     await m.flush('alice');
     expect(book().balance('revenue:cronly')).toBe(6_000);
     expect(book().balance('hold:alice:cronly')).toBe(0);
+  });
+});
+
+describe('local meter inside a transaction', () => {
+  it('reserves and commits without calling tally, and answers lease_short until ensure renews', async () => {
+    const m = meter({ leaseWant: 100_000 });
+    const local = localMeter({ storage, now: () => clock });
+    expect(await local.reserve('alice', 5_000, { id: 'run-1' })).toMatchObject({ ok: false, code: 'lease_short', required_microdollars: 5_000 });
+    expect(ledgerCalls).toEqual([]);
+    expect(await m.ensure('alice', 5_000)).toEqual({ ok: true, remaining_microdollars: 100_000 });
+    const r = await local.reserve('alice', 5_000, { id: 'run-1' });
+    expect(r).toEqual({ ok: true, id: 'run-1', account: 'alice', amount: 5_000 });
+    expect(await local.reserve('alice', 5_000, { id: 'run-1' })).toMatchObject({ duplicate: true, amount: 5_000 });
+    expect((await local.state('alice')).reserved_microdollars).toBe(5_000);
+    expect(await local.commit({ id: 'run-1', account: 'alice' }, 3_000)).toMatchObject({ ok: true, settle_due: false, flush_at: expect.any(Number) });
+    expect(await local.authorize('alice', 1_000)).toMatchObject({ ok: true });
+    expect(ledgerCalls).toEqual(['/v1/service/leases']);
+    expect((await m.flush(undefined, { all: true })).sent).toBe(1);
+    expect(book().balance('revenue:cronly')).toBe(4_000);
+  });
+
+  it('a rolled-back transaction leaves the lease untouched', async () => {
+    const m = meter();
+    await m.ensure('alice', 10_000);
+    const before = await m.state('alice');
+    const tx = { rows: new Map(), async get(k) { return this.rows.has(k) ? structuredClone(this.rows.get(k)) : storage.get(k); }, async put(k, v) { this.rows.set(k, structuredClone(v)); } };
+    expect((await localMeter({ storage: tx, now: () => clock }).authorize('alice', 7_000)).ok).toBe(true);
+    expect(await m.state('alice')).toEqual(before); // tx discarded
+  });
+
+  it('refuses work while a withdrawal waits, until ensure acknowledges it', async () => {
+    const m = meter();
+    await m.ensure('alice', 10_000);
+    await storage.put('tally:a:alice', { ...(await storage.get('tally:a:alice')), withdrawal_pending: true });
+    expect((await localMeter({ storage, now: () => clock }).authorize('alice', 1)).code).toBe('lease_short');
+  });
+
+  it('ensure reports refusals the way authorize does', async () => {
+    const m = meter();
+    expect(await m.ensure('alice', 5_000_000)).toMatchObject({ ok: false, code: 'allowance_exhausted' });
+    down = true;
+    expect(await m.ensure('bob', 1)).toMatchObject({ ok: false, code: 'ledger_unavailable' });
   });
 });

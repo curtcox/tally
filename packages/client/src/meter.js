@@ -11,18 +11,7 @@
  * anything with async `get`, `put`, `delete` and `list({ prefix })`).
  */
 
-const DEFAULT_POLICY = Object.freeze({
-  leaseWant: 50_000, // µ$ to ask for when the lease runs short (5¢)
-  // Settlements are retried until tally answers (they are never dropped), with capped backoff.
-  retry: Object.freeze({ baseMs: 200, maxMs: 15 * 60_000 }),
-  // Used until tally sends the service's own settings with the first lease.
-  settleCount: 1000, settleAmount: 10_000, settleMaxAgeMs: 24 * 3600_000
-});
-const STATE = 'tally:a:'; const PENDING = 'tally:s:';
-const EMPTY = Object.freeze({ leased: 0, expires_at: 0, withdrawal_pending: false, consumed: 0, count: 0, since: 0, reserved: 0, reservations: {}, inflight: 0, policy: null });
-
-const isMicro = v => Number.isSafeInteger(v) && v >= 0;
-const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
+import { PENDING, STATE, checkAmount, isMicro, leaseRules, localMeter, randomId, resolvePolicy } from './local.js';
 
 /**
  * Creates a meter.
@@ -37,7 +26,9 @@ const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => 
  */
 export function createMeter({ service, ledger, storage, policy = {}, now = () => Date.now(), jitter = ms => Math.floor(Math.random() * ms) }) {
   if (!service || !ledger?.fetch || !ledger?.key || !storage) throw new Error('createMeter needs service, ledger { fetch, key } and storage');
-  const opts = { ...DEFAULT_POLICY, ...policy, retry: { ...DEFAULT_POLICY.retry, ...(policy.retry ?? {}) } };
+  const opts = resolvePolicy(policy);
+  const rules = leaseRules(opts, now);
+  const local = localMeter({ storage, now, policy });
   const origin = ledger.origin ?? 'https://tally.devicebasedauth.org';
   const locks = new Map();
 
@@ -51,15 +42,9 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
     return run;
   }
 
-  const load = async (acct, store = storage) => ({ ...EMPTY, reservations: {}, ...((await store.get(STATE + acct)) ?? {}) });
-  const save = (acct, s, store = storage) => store.put(STATE + acct, s);
-  const available = s => (now() < s.expires_at ? s.leased - s.consumed - s.reserved - s.inflight : 0);
-  const settings = s => ({
-    count: s.policy?.settle_count ?? opts.settleCount,
-    amount: s.policy?.settle_amount_microdollars ?? opts.settleAmount,
-    age: s.policy?.settle_max_age_ms ?? opts.settleMaxAgeMs
-  });
-  const due = s => s.withdrawal_pending || (s.count > 0 && (s.count >= settings(s).count || s.consumed >= settings(s).amount || now() - s.since >= settings(s).age));
+  const load = acct => rules.load(storage, acct);
+  const save = (acct, s) => rules.save(storage, acct, s);
+  const { available, due } = rules;
 
   async function call(path, body, idempotencyKey) {
     const headers = { Authorization: `Service ${ledger.key}`, 'Content-Type': 'application/json' };
@@ -165,7 +150,6 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
     return { ok: false, code: 'allowance_exhausted', required_microdollars: amount, available_microdollars: Math.max(available(s), 0) };
   }
 
-  const checkAmount = (amount, name) => { if (!isMicro(amount)) throw new TypeError(`${name} must be a non-negative integer number of micro-dollars`); };
 
   return {
     /**
@@ -176,51 +160,42 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
       checkAmount(price, 'price');
       return locked(acct, async () => {
         const got = await ensure(acct, price);
-        if (!got.ok) return got;
-        const s = { ...got.s, consumed: got.s.consumed + price, count: got.s.count + 1, since: got.s.since || now() };
-        await save(acct, s);
-        return { ok: true, settle_due: due(s) };
+        return got.ok ? local.authorize(acct, price) : got;
       });
     },
 
-    /** Holds up to `max` µ$ for an action whose cost is known only afterwards. */
-    async reserve(acct, max) {
+    /** Holds up to `max` µ$ for an action whose cost is known only afterwards (`id` as in `localMeter`). */
+    async reserve(acct, max, options) {
       checkAmount(max, 'max');
       return locked(acct, async () => {
         const got = await ensure(acct, max);
-        if (!got.ok) return got;
-        const id = randomId();
-        const s = { ...got.s, reserved: got.s.reserved + max, reservations: { ...got.s.reservations, [id]: max } };
-        await save(acct, s);
-        return { ok: true, id, account: acct, amount: max };
+        return got.ok ? local.reserve(acct, max, options) : got;
       });
     },
 
     /** Charges `actual` (at most the reserved amount) and frees the rest. */
-    async commit(reservation, actual) {
+    commit(reservation, actual) {
       checkAmount(actual, 'actual');
-      return locked(reservation.account, async () => {
-        const s = await load(reservation.account);
-        const held = s.reservations[reservation.id];
-        if (held === undefined) return { ok: false, code: 'unknown_reservation' };
-        if (actual > held) throw new RangeError('commit cannot exceed the reserved amount');
-        const { [reservation.id]: _, ...rest } = s.reservations;
-        const next = { ...s, reserved: s.reserved - held, reservations: rest, consumed: s.consumed + actual, count: s.count + (actual > 0 ? 1 : 0), since: actual > 0 ? (s.since || now()) : s.since };
-        await save(reservation.account, next);
-        return { ok: true, settle_due: due(next) };
-      });
+      return locked(reservation.account, () => local.commit(reservation, actual));
     },
 
     /** Frees a reservation without charging anything. */
     release(reservation) { return this.commit(reservation, 0); },
 
     /** Local view: what is leased, consumed, reserved and settling, and what remains. */
-    async state(acct) {
-      const s = await load(acct);
-      return {
-        leased_microdollars: s.leased, consumed_microdollars: s.consumed, reserved_microdollars: s.reserved, settling_microdollars: s.inflight,
-        remaining_microdollars: Math.max(available(s), 0), expires_at: s.expires_at, withdrawal_pending: s.withdrawal_pending, settle_due: due(s)
-      };
+    state(acct) { return local.state(acct); },
+
+    /**
+     * Makes sure `amount` µ$ is available to `acct`, renewing the lease from tally if needed, and
+     * charges nothing. Call it outside any storage transaction after a local meter answered
+     * `lease_short`, then retry the transaction. Returns `{ ok: true }` or a refusal.
+     */
+    async ensure(acct, amount) {
+      checkAmount(amount, 'amount');
+      return locked(acct, async () => {
+        const got = await ensure(acct, amount);
+        return got.ok ? { ok: true, remaining_microdollars: Math.max(available(got.s), 0) } : got;
+      });
     },
 
     /**
@@ -252,8 +227,8 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
       const at = t => { next = next === null ? t : Math.min(next, t); };
       for (const p of (await storage.list({ prefix: PENDING })).values()) at(p.next_at);
       for (const s of (await storage.list({ prefix: STATE })).values()) {
-        if (s.withdrawal_pending) at(now());
-        else if (s.count > 0) at(s.since + (s.policy?.settle_max_age_ms ?? opts.settleMaxAgeMs));
+        const t = rules.flushAt({ ...s, reservations: s.reservations ?? {} });
+        if (t !== null) at(t);
       }
       return next;
     }

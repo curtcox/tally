@@ -416,12 +416,23 @@ const meter = createMeter({
   policy: { settleCount: 1000, settleAmount: 10_000, settleMaxAgeMs: 86_400_000,
             leaseWant: 50_000, retry: { attempts: 6, baseMs: 200 } } });
 
-await meter.authorize(acct, price, { tx })   // reserve+commit; one local write in the caller's tx
+await meter.authorize(acct, price)            // reserve+commit; one local write
 const r = await meter.reserve(acct, max)      // cronly/DBA "hold the maximum first"
 await meter.commit(r, actual); await meter.release(r)
 await meter.state(acct)                       // leased, consumed, remaining, expires_at
 await meter.flush(acct | undefined)           // settle; called from the DO alarm
+
+// Inside the service's own storage transaction: never calls tally.
+const local = localMeter({ storage: tx })
+const r = await local.reserve(acct, max, { id })   // or { ok: false, code: 'lease_short' }
+await local.commit(r, actual)                      // lands in the same commit as the action
+// On lease_short: leave the transaction, `await meter.ensure(acct, required)`, try again.
 ```
+
+- **Inside a transaction:** a service whose money code runs inside a storage transaction (Cronly's
+  `AccountDO`) uses `localMeter` on that transaction, so the charge and the action's own state
+  commit together. It never waits on the network inside a transaction. `reserve` takes an optional
+  `id`, so a replayed request finds its reservation instead of holding twice.
 
 - **Local metering:** an action writes the consumption in the same storage transaction as the
   action's own state. That is one local row, which replaces the balance write each service makes
