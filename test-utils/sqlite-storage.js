@@ -7,6 +7,8 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 
+const WRITE = /^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+["`]?(\w+)/i;
+
 class Cursor {
   constructor(rows) { this.rows = rows; }
   toArray() { return this.rows; }
@@ -21,14 +23,26 @@ export class SqliteStorage {
   constructor() {
     this.db = new DatabaseSync(':memory:');
     this.depth = 0; this.alarm = null;
+    /** Rows written as Cloudflare bills them: each changed row plus one per index on its table. */
+    this.rowsWritten = 0;
+    this.indexCounts = new Map();
     this.sql = {
       exec: (query, ...bindings) => {
         const statement = this.db.prepare(query);
         // node:sqlite returns plain objects with a null prototype; normalise for deep equality.
-        return new Cursor(statement.all(...bindings).map(row => ({ ...row })));
+        const rows = statement.all(...bindings).map(row => ({ ...row }));
+        const table = WRITE.exec(query)?.[1];
+        if (table) this.rowsWritten += this.db.prepare('SELECT changes() AS c').get().c * (1 + this.indexes(table));
+        return new Cursor(rows);
       },
       get databaseSize() { return 0; }
     };
+  }
+
+  /** Secondary indexes on `table` (UNIQUE and non-rowid primary keys included): worst case, every one changes. */
+  indexes(table) {
+    if (!this.indexCounts.has(table)) this.indexCounts.set(table, this.db.prepare(`PRAGMA index_list(${table})`).all().length);
+    return this.indexCounts.get(table);
   }
 
   /** Runs fn in a transaction (nested calls use savepoints), rolling back if it throws. */

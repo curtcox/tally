@@ -223,8 +223,8 @@ leases / withdrawals / allowance_rules / services     -- operational state (see 
 - **Disputes:** a dispute's unrecoverable shortfall and Stripe's dispute fee are booked to
   `stripe:fees` with their own entry kinds, so no further account is needed.
 - **Who has a revenue account:** only the services in the `services` table. Third-party developers
-  building on the services are ordinary `user:` accounts. There is no API that creates a revenue
-  account; the operator adds one by migration (`docs/ADDING_A_SERVICE.md`).
+  building on the services are ordinary `user:` accounts. Only the operator's
+  `POST /v1/admin/services` creates a revenue account ([`ADDING_A_SERVICE.md`](ADDING_A_SERVICE.md)).
 
 ### 4.3 Posting rules
 
@@ -460,23 +460,28 @@ paid once per settlement. That cost is either:
 - **(b) a fixed overhead per active (user, service) pair per `settle_max_age`,** for settlements
   that fire on age or withdrawal before reaching `settle_amount`.
 
-**Estimated cost of one settlement, S.** This is worst case per user in a batch, counted with
-DBA's rates and assuming one retry. Phase 1 replaces it with a measured `OPERATIONS` count, as the
-siblings do.
+**Cost of one settlement, S.** This is worst case per user in a batch, at DBA's rates, with one
+retry. The row count is measured (`src/costs.js`, checked by `src/costs.test.js` on the real
+schema): Cloudflare bills each changed row plus one per index on its table.
 
 | Component | µ$ |
 |-----------|---:|
 | tally Worker request (a service-binding call is counted at full price, to be safe) | 0.30 |
 | `LedgerDO` request | 0.15 |
-| Rows written: transaction, 2 entries, idempotency, their indexes (≈ 8) | 8 |
+| Rows written: transaction 4 (row and 3 indexes), 2 entries at 3, the lease row twice at 2, the settlement id 2 | 16 |
 | CPU ≈ 2 ms | 0.04 |
-| Service side: meter state and alarm (≈ 2 rows) | 2 |
-| **One attempt** | **≈ 10.5** |
-| **With one retry (S)** | **≈ 21** |
+| A retry after a lost answer: request, object and CPU only (the settlement id replays; 0 rows) | 0.47 |
+| Service side: meter state and the pending settlement id (2 rows) | 2 |
+| **S (rounded up)** | **19** |
+
+The estimate before measuring was 21 µ$, counting 8 rows and doubling the whole attempt for a
+retry. The services priced against 21, which still covers S, so the term below keeps 21 and
+leaves 2 µ$ of room. Other operations measured the same way: a lease that refills the hold from an
+auto-allowance rule writes 14 rows, and a `service_credit` 12.
 
 With the defaults:
 
-- **Proportional overhead** ≤ 21 / 10,000 = **0.21% of revenue**. Every price gets
+- **Proportional overhead** ≤ 21 / 10,000 = **0.21% of revenue** (measured S is 19). Every price gets
   `+ ceil(price × 0.0021)` in its worst-case cost, which is 0 µ$ for nearly every price listed
   above.
 - **Fixed overhead** ≤ 21 µ$ per active user and service per day, which is at most **$0.00063 a

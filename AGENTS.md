@@ -19,7 +19,7 @@ about a convention, do what those repos do.
 | What is done, what is left? | [`STATUS.md`](STATUS.md) |
 | Design, API, migration plan | [`docs/PLAN.md`](docs/PLAN.md) |
 | Why it was built this way | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
-| Putting a new service on the ledger | [`docs/ADDING_A_SERVICE.md`](docs/ADDING_A_SERVICE.md) (written at the end of Phase 2; until then PLAN §6 and §8) |
+| Putting a new service on the ledger | [`docs/ADDING_A_SERVICE.md`](docs/ADDING_A_SERVICE.md) |
 
 ## Repository map
 

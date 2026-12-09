@@ -54,7 +54,7 @@ backlog items. Reference them in commits.
 | End-to-end test | ✅ | In process (`test/e2e.test.js`) and against `wrangler dev` (`npm run test:e2e`) |
 | Statement page | 🟨 | `frontend/`; DBA sign-in needs L2 before it works against production DBA |
 | `/health`, `?deep=1`, `/.well-known/dba-site.json`, `/v1/config` | ✅ | |
-| Measured `OPERATIONS` count for breakeven (PLAN §7) | ⬜ | `code`; measure after the first service is on tally |
+| Measured `OPERATIONS` count for breakeven (PLAN §7) | ✅ | `src/costs.js`, checked exactly by `src/costs.test.js` (the test storage counts billed rows, indexes included). A settlement writes 16 rows and its replay 0, so S is 19 µ$, inside the 21 the services price against |
 
 ## Launch blockers
 
