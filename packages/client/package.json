@@ -1,0 +1,9 @@
+{
+  "name": "@tally/client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Meter for services on the tally ledger: local metering against a leased allowance, batched settlement, fail closed.",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts"
+}

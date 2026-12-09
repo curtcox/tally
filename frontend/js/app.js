@@ -1,0 +1,120 @@
+/**
+ * The statement page: balance, allowances, top-up, transfers and history. It signs in with a
+ * devicebasedauth.org device credential for tally's audience. The DBA browser SDK, served from
+ * this origin and pinned by hash, keeps the key in IndexedDB, and every API call is signed with it.
+ * In local mode a LocalDev account stands in.
+ */
+import { formatDollars, parseDollars } from './money.js';
+
+const $ = id => document.getElementById(id);
+const ACTIONS = ['tally:statement:read', 'tally:topup', 'tally:allowance:write', 'tally:transfer:write'];
+const LOCAL_KEY = 'tally-local-account';
+let config; let dba = null; let cursor = null;
+
+function notice(text, kind = 'info') {
+  const el = $('notice');
+  el.textContent = text; el.className = `notice ${kind}`; el.hidden = !text;
+}
+const text = (tag, value, cls) => { const el = document.createElement(tag); el.textContent = value; if (cls) el.className = cls; return el; };
+
+async function api(method, path, body) {
+  const init = { method, headers: {} };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    init.headers['Content-Type'] = 'application/json';
+    init.headers['Idempotency-Key'] = crypto.randomUUID();
+  }
+  const local = sessionStorage.getItem(LOCAL_KEY);
+  let res;
+  if (config.local && local) res = await fetch(path, { ...init, headers: { ...init.headers, Authorization: `LocalDev ${local}` } });
+  else res = await dba.fetch(new URL(path, location.origin).href, init);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { data });
+  return data;
+}
+
+function showSignedIn(acct) {
+  $('signin').hidden = true; $('account').hidden = false;
+  $('who').textContent = acct ? `Account ${acct}` : '';
+}
+
+async function loadStatement(append = false) {
+  const s = await api('GET', `/v1/statement${append && cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
+  showSignedIn(s.account);
+  $('balance').textContent = formatDollars(s.balance_microdollars);
+  $('refundable').textContent = formatDollars(s.refundable_microdollars);
+  const holds = $('holds').tBodies[0]; holds.replaceChildren();
+  for (const h of s.holds) {
+    const row = document.createElement('tr');
+    const rule = h.rule ? `to ${formatDollars(h.rule.refill_to)} below ${formatDollars(h.rule.when_below)}` : 'off';
+    row.append(text('td', h.service), text('td', formatDollars(h.held_microdollars), 'num'), text('td', formatDollars(h.leased_microdollars), 'num'), text('td', rule), text('td', h.withdrawal_pending ? 'withdrawal waiting for the service' : ''));
+    holds.append(row);
+  }
+  if (!s.holds.length) holds.append(Object.assign(text('td', 'No allowances yet.'), { colSpan: 5 }));
+  const history = $('history').tBodies[0];
+  if (!append) history.replaceChildren();
+  for (const e of s.history) {
+    const row = document.createElement('tr');
+    row.append(text('td', new Date(e.created_at).toLocaleString()), text('td', e.memo || e.kind), text('td', e.account), text('td', formatDollars(e.amount_microdollars), 'num'), text('td', formatDollars(e.balance_after_microdollars), 'num'));
+    history.append(row);
+  }
+  cursor = s.next_cursor; $('more').hidden = !cursor;
+}
+
+function amountOf(form, name = 'amount') {
+  const value = parseDollars(form.elements[name].value);
+  if (value === null) throw new Error(`Enter ${name.replace(/_/g, ' ')} in dollars, like 10.00`);
+  return value;
+}
+
+function on(id, handler) {
+  $(id).addEventListener('submit', async event => {
+    event.preventDefault();
+    try { await handler(event.target, event.submitter); notice(''); await loadStatement(); } catch (error) { notice(error.message, 'error'); }
+  });
+}
+
+async function start() {
+  config = await (await fetch('/v1/config')).json();
+  const params = new URLSearchParams(location.search);
+  if (params.get('topup') === 'done') notice('Payment received. Your balance updates once the card payment is confirmed.');
+  if (params.get('topup') === 'cancelled') notice('Payment cancelled; nothing was charged.');
+  if (params.get('topup') === '1') notice('Add credit to continue.');
+
+  if (config.local) {
+    $('local-signin').hidden = false;
+    $('local-signin').addEventListener('submit', event => { event.preventDefault(); sessionStorage.setItem(LOCAL_KEY, event.target.elements.acct.value.trim()); loadStatement().catch(e => notice(e.message, 'error')); });
+    if (sessionStorage.getItem(LOCAL_KEY)) { await loadStatement(); return wire(); }
+  }
+  const { DBA } = await import('/vendor/devicebasedauth.js');
+  dba = new DBA({ origin: config.dba_issuer, name: 'tally' });
+  wire();
+  if (await dba.ready()) { dba.autoRenew({ onError: () => {} }); await loadStatement(); return; }
+  $('signin').hidden = false;
+  $('signin-button').addEventListener('click', async () => {
+    try {
+      await dba.enroll({ aud: [config.audience], grants: [{ actions: ACTIONS }] }, { onApprovalUrl: url => notice(`Approve this browser at ${url}`) });
+      dba.autoRenew({ onError: () => {} });
+      await loadStatement();
+    } catch (error) { notice(error.message, 'error'); }
+  });
+}
+
+function wire() {
+  on('topup', async form => {
+    const r = await api('POST', '/v1/topups', { credit_microdollars: amountOf(form), return_url: `${location.origin}/` });
+    location.href = r.checkout_url;
+  });
+  on('allocate', async (form, button) => {
+    const service = form.elements.service.value.trim();
+    await api('POST', `/v1/allowances/${encodeURIComponent(service)}${button?.value === 'withdraw' ? '/withdraw' : ''}`, { amount_microdollars: amountOf(form) });
+  });
+  on('rule', form => api('PUT', `/v1/allowances/${encodeURIComponent(form.elements.service.value.trim())}/rule`, {
+    refill_to: amountOf(form, 'refill_to'), when_below: amountOf(form, 'when_below'), max_per_month: amountOf(form, 'max_per_month')
+  }));
+  on('transfer', form => api('POST', '/v1/transfers', { to: form.elements.to.value.trim(), amount_microdollars: amountOf(form), memo: form.elements.memo.value || undefined }));
+  $('more').addEventListener('click', () => loadStatement(true).catch(e => notice(e.message, 'error')));
+  $('signout').addEventListener('click', async () => { sessionStorage.removeItem(LOCAL_KEY); await dba?.forget(); location.reload(); });
+}
+
+start().catch(error => notice(error.message, 'error'));

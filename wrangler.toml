@@ -9,7 +9,7 @@ routes = [{ pattern = "tally.devicebasedauth.org", custom_domain = true }]
 directory = "./frontend"
 binding = "ASSETS"
 run_worker_first = true
-html_handling = "none"
+html_handling = "auto-trailing-slash"
 
 [vars]
 ENVIRONMENT = "production"

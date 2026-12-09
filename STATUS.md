@@ -1,0 +1,85 @@
+# tally Project Status
+
+**This file is the single source of truth for project status.** If another document disagrees
+with it, this file wins and the other document is stale.
+
+- **Last audited:** 2026-12-09
+- **Production:** not deployed. Deployment is gated on `TALLY_DEPLOY_ENABLED` (L1) and the DBA
+  audience registration (L2).
+- **Overall:** Phase 1 (the ledger, its API, the client library and the statement page) is built
+  and tested. Phase 2 (moving each service onto tally) has not started.
+
+Design: [`docs/PLAN.md`](docs/PLAN.md). Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+---
+
+## How this file works
+
+| Symbol | Meaning |
+|--------|---------|
+| ✅ | Done and verified |
+| 🚧 | In progress |
+| 🟨 | Implemented; live acceptance or an owner step remains (see notes) |
+| ⬜ | Not started |
+| ❓ | Needs a decision or information from the project owner |
+
+**Owner** says who can move an item forward:
+
+- `code`: can be done entirely in this repo (by a contributor or an agent)
+- `ops`: needs dashboard or credential access (Cloudflare, Stripe, DNS); project owner only
+- `dba`: needs a change in the device-based-auth repo
+
+IDs are stable. `T…` decisions are in `docs/DECISIONS.md`. `L…` are launch blockers and `B…` are
+backlog items. Reference them in commits.
+
+---
+
+## Phase 1: the ledger
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Double-entry, append-only book in one SQLite Durable Object (T1) | ✅ | `src/ledger/`, `src/durable-objects/ledger-do.js`; triggers refuse UPDATE and DELETE on history |
+| Posting rules, one unit test each | ✅ | `src/ledger/rules.js`, `book.test.js` |
+| Leases, withdrawals, auto-allowance rules (T8) | ✅ | A hold debit other than a settlement can never uncover a lease (found by the property tests) |
+| Transfers with limits and new top-up hold (T7) | ✅ | |
+| Payments: top-ups, fees, refunds, dashboard refunds, disputes (T3, T6, T16, T18) | ✅ | Fake Stripe in tests; live test-mode check is L4 |
+| Property tests (fast-check, T22) | ✅ | `src/ledger/properties.test.js` |
+| Concurrency tests | ✅ | `src/ledger/concurrency.test.js` (DO level); `scripts/e2e-local.mjs` (workerd) |
+| No-floats scan | ✅ | `src/ledger/no-floats.test.js` |
+| Worker routes, access table, idempotency at the edge | ✅ | `src/index.js` `API_ROUTES` |
+| DBA auth (vendored verifier 05818ee), service keys (T9), operator | ✅ | `src/auth/` |
+| Client library `@tally/client` (T19) | ✅ | `packages/client`; `npm run client:sync` |
+| End-to-end test | ✅ | In process (`test/e2e.test.js`) and against `wrangler dev` (`npm run test:e2e`) |
+| Statement page | 🟨 | `frontend/`; DBA sign-in needs L2 before it works against production DBA |
+| `/health`, `?deep=1`, `/.well-known/dba-site.json`, `/v1/config` | ✅ | |
+| Measured `OPERATIONS` count for breakeven (PLAN §7) | ⬜ | `code`; measure after the first service is on tally |
+
+## Launch blockers
+
+| ID | Item | Status | Owner | Notes |
+|----|------|--------|-------|-------|
+| L1 | Enable deployment | ⬜ | `ops` | Set the repository variable `TALLY_DEPLOY_ENABLED=true` and the secrets in `wrangler.toml` |
+| L2 | Register tally as a DBA first-party audience | ⬜ | `dba` | PLAN §8.0: audience `tally.devicebasedauth.org`, actions `tally:statement:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`, `tally:admin` |
+| L3 | Stripe products and webhook | ⬜ | `ops` | A "credit" product and a "card payment cost" product; webhook to `/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `refund.created`, `refund.updated`, `charge.dispute.created` |
+| L4 | Live test-mode check | ⬜ | `ops` | One top-up, refund and dispute in Stripe test mode against a deployed preview |
+| L5 | `LAUNCH_APPROVED=true` | ⬜ | `ops` | Owner approval opens top-ups |
+
+## Phase 2: services onto tally (PLAN §8)
+
+| Service | Status | Notes |
+|---------|--------|-------|
+| cronly | ⬜ | First (simplest) |
+| devicebasedauth.org | ⬜ | |
+| hashbin.org | ⬜ | Fixes its double-credit webhook gap by removing it |
+| subetha.us | ⬜ | TypeScript; uses the client's `.d.ts` |
+
+## Backlog
+
+| ID | Item | Owner | Notes |
+|----|------|-------|-------|
+| B1 | Saved-card auto-recharge (T12) | `code` | |
+| B2 | Archive old entries to R2 (T20) | `code` | |
+| B3 | Refunds Stripe fails *later* (`refund.failed` after `succeeded` was pending) | `code` | Today a definitive refusal at request time reverses the posting; an asynchronous failure needs the operator to post a reversal. Rare for card refunds |
+| B4 | `GET /v1/admin/export` | `code` | Listed in PLAN §5; the trial balance and per-transaction reads exist |
+| B5 | Joined-view summary for DBA (`summary_url`) | `code` | Discovery says `null` until then |
+| B6 | Recent sign-in for operator routes | `code` | PLAN §4.7: today the owner's DBA credential with `tally:admin` plus the operator key |

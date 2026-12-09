@@ -17,3 +17,10 @@ describe('vendored devicebasedauth verifier', () => {
     it(`${file} is unmodified`, () => expect(createHash('sha256').update(readFileSync(DIR + file)).digest('hex')).toBe(hash));
   }
 });
+
+describe('vendored devicebasedauth.org browser SDK', () => {
+  it('is identical to its v1.4.0 release (sha384 from DBA\'s /sdk/integrity.json)', () => {
+    const sdk = readFileSync(new URL('../../frontend/vendor/devicebasedauth.js', import.meta.url));
+    expect(`sha384-${createHash('sha384').update(sdk).digest('base64')}`).toBe('sha384-eXGylIi43P3d1n2HQcoqZ6aaqj0BzMs4UdwXhfMxwro2LrnZsJtc1OmB4eM+VV93');
+  });
+});

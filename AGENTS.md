@@ -19,7 +19,7 @@ about a convention, do what those repos do.
 | What is done, what is left? | [`STATUS.md`](STATUS.md) |
 | Design, API, migration plan | [`docs/PLAN.md`](docs/PLAN.md) |
 | Why it was built this way | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
-| Putting a new service on the ledger | [`docs/ADDING_A_SERVICE.md`](docs/ADDING_A_SERVICE.md) |
+| Putting a new service on the ledger | [`docs/ADDING_A_SERVICE.md`](docs/ADDING_A_SERVICE.md) (written at the end of Phase 2; until then PLAN §6 and §8) |
 
 ## Repository map
 
@@ -33,10 +33,11 @@ src/ledger/               Pure ledger code: money.js (integer helpers), accounts
 src/durable-objects/      LedgerDO: the one object that owns the book
 src/auth/                 DBA credentials, service keys, operator, local-dev principals
 src/payments/stripe.js    Stripe REST over fetch, webhook signatures
-src/vendor/devicebasedauth/  Unmodified copy of @devicebasedauth/verify (see its README)
+src/vendor/devicebasedauth/  Unmodified copy of @devicebasedauth/verify, pinned by hash (see its README)
 packages/client/          @tally/client: the meter services vendor into src/vendor/tally/
-test-utils/               node:sqlite storage adapter, fake Stripe, test environment
-frontend/                 Statement page (no framework, no bundler)
+test/                     End-to-end test (in process); scripts/e2e-local.mjs runs it against wrangler dev
+test-utils/               node:sqlite storage adapter, test LedgerDO and Worker env, fake Stripe, fake DBA issuer
+frontend/                 Statement page (no framework, no bundler); frontend/vendor/ holds DBA's browser SDK
 ```
 
 ## Commands

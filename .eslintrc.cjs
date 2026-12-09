@@ -1,5 +1,5 @@
 module.exports = {
-  root: true, env: { es2022: true, browser: true, node: true },
+  root: true, ignorePatterns: ['frontend/vendor/'], env: { es2022: true, browser: true, node: true },
   parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
   extends: ['eslint:recommended'],
   globals: { crypto: 'readonly', structuredClone: 'readonly' },

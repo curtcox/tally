@@ -15,7 +15,7 @@ import * as user from './api/user.js';
 import * as service from './api/service.js';
 import * as operator from './api/operator.js';
 import { stripeWebhook } from './api/stripe-webhook.js';
-import { devTopup, health } from './api/health.js';
+import { config, devTopup, health, siteDiscovery } from './api/health.js';
 
 export { LedgerDO } from './durable-objects/ledger-do.js';
 export { ReplayCacheDO as DbaReplayCacheDO } from './vendor/devicebasedauth/replay-do.js';
@@ -30,6 +30,8 @@ const MAX_BODY = 256 * 1024;
  */
 export const API_ROUTES = [
   { method: 'GET', path: '/health', access: PUBLIC, handler: health },
+  { method: 'GET', path: '/v1/config', access: PUBLIC, handler: config },
+  { method: 'GET', path: '/.well-known/dba-site.json', access: PUBLIC, handler: siteDiscovery },
   { method: 'POST', path: '/webhooks/stripe', access: PUBLIC, handler: stripeWebhook, idempotency: false, raw: true },
 
   { method: 'GET', path: '/v1/statement', access: USER, action: ACTIONS.STATEMENT, handler: user.statement },
@@ -92,7 +94,7 @@ function errorResponse(error, env) {
   return json({ error: 'Internal error', code: 'internal_error' }, 500);
 }
 
-const isApi = path => path === '/health' || path.startsWith('/v1/') || path.startsWith('/webhooks/');
+const isApi = path => path === '/health' || path === '/.well-known/dba-site.json' || path.startsWith('/v1/') || path.startsWith('/webhooks/');
 
 async function readBody(request) {
   const raw = await request.text();

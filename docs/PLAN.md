@@ -2,7 +2,8 @@
 
 **Status:** Phase 0 is done and reviewed (2026-12-09). The owner approved the SQLite Durable Object
 and accepted the recommendations for every other question; [DECISIONS.md](DECISIONS.md) records
-them as T1–T23. **Phase 1 (building tally) is in progress.** Phase 2 has not started.
+them as T1–T23. **Phase 1 (building tally) is built and tested;** what remains before launch is
+owner and DBA work ([STATUS.md](../STATUS.md) L1–L5). Phase 2 has not started.
 
 **Contents**
 
@@ -288,6 +289,10 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 5. **A settlement that arrives after expiry and after a withdrawal** finds a smaller hold, and only
    `min(amount, hold)` is accepted. The service absorbs the difference. It is bounded by the
    service's own outage, and the service is still never owed.
+6. **Only a settlement can spend leased funds.** Any other posting that debits a hold (a withdrawal,
+   a move, an operator reversal of an allocation) is refused with `409 hold_leased` if it would
+   leave the hold below the lease. The property tests found that a reversal could otherwise do
+   it.
 
 ### 4.5 Payments
 
@@ -326,15 +331,18 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
   access token for tally's audience), using the vendored `@devicebasedauth/verify` as the siblings
   do. The ledger owner is the credential's `acct`. tally becomes a DBA first-party audience with
   actions `tally:statement:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`
-  (§8.0).
+  and `tally:admin` (§8.0). Each route decides its one action offline; a grant that needs an online
+  decision (gates, step-up, use counts) is refused, because tally does not call DBA per request.
 - **Services** each get their own key, `tly_<service>_<random>`. Only its hash is stored, and it is
   rotatable. A key can only post `settle`, `withdraw` and `service_credit` on its own `hold:*:S`
   and `revenue:S`, and read lease state for its own holds. Services call tally over a Cloudflare
   **service binding**, so there is no public hop and no Worker request charge; the key still
   authenticates. A public HTTPS route exists for local development. Using DBA workload credentials
   instead would make tally depend on DBA being up for every settlement (§9 Q9).
-- **Operator** routes (opening balances, reversals, refunds, service registration) need the
-  operator's DBA identity with recent sign-in, plus a separate operator key.
+- **Operator** routes (opening balances, reversals, refunds, freezes, service registration) need
+  the operator's DBA credential (account `OPERATOR_ACCOUNT`, action `tally:admin`) *and* the
+  separate operator key in `X-Operator-Key`. A recent-sign-in requirement is not enforced yet
+  (STATUS B6).
 - **Secrets** never appear in logs or responses. Payment data stays with Stripe; services never see
   it.
 
@@ -358,6 +366,8 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 |-------|---------|
 | `GET /health` | `{ ok, version, sha }`; `?deep=1` (operator only) also checks that the books sum to zero and that every `balance_after` is consistent |
 | `POST /webhooks/stripe` | Stripe signature verified |
+| `GET /.well-known/dba-site.json` | discovery (DBA `spec/conventions.md`); `deposit_url` is the statement page |
+| `GET /v1/config` | DBA issuer and audience for the statement page |
 
 **User** (DBA credential)
 
@@ -378,13 +388,18 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 | `POST /v1/service/leases` `{ account, want_microdollars }` | sync: applies the auto rule if needed; returns hold, lease, `withdrawal_pending` |
 | `POST /v1/service/settlements` `[{ account, amount_microdollars, settlement_id, lease_want, ack_withdrawal }]` | **batch of users in one request**; per-user result |
 | `POST /v1/service/credits` `{ account, amount_microdollars, reason }` | `service_credit` |
-| `GET /v1/service/accounts/{acct}` | lease state; `topups_12mo_microdollars` only if §9 Q13 keeps SubEtha's tiers |
+| `GET /v1/service/accounts/{acct}` | lease state and `topups_12mo_microdollars` (T13) |
+
+Settlement batches need no `Idempotency-Key` header: each item's `settlement_id` is its key.
 
 **Operator**
 
 `POST /v1/admin/opening`, `POST /v1/admin/reversals`, `POST /v1/admin/refunds`,
-`POST /v1/admin/services` (register a service, rotate its key, set settlement defaults),
-`GET /v1/admin/books` (trial balance), `GET /v1/admin/export`.
+`POST /v1/admin/freeze`, `GET|POST /v1/admin/services` (list; register a service, rotate its key,
+suspend it, set settlement defaults; the key is shown once), `GET /v1/admin/books` (trial balance
+and checks), `GET /v1/admin/txns/{id}`. `GET /v1/admin/export` is backlog (STATUS B4).
+
+**Local only** (`ENVIRONMENT=local`): `POST /v1/dev/topups` credits the caller without Stripe.
 
 **Front end:** a small no-bundler page shows the statement, top-up, allowances and rules, with DBA
 sign-in through DBA's browser SDK. It is also Stripe Checkout's return page.
@@ -474,7 +489,8 @@ service's pricing doc and here.
 | 3 | **Hashbin** | Cents, many debit sites, alias escrow, donations, a second Worker |
 | 4 | **SubEtha** | TypeScript; auto-recharge, tiers, disputes, invites, organisations, nano-dollars |
 
-**Step 0 (prerequisite, a DBA PR):** register tally as a first-party audience with its actions.
+**Step 0 (prerequisite, a DBA PR):** register tally as a first-party audience with its actions
+(§4.7; STATUS L2).
 This changes no money code.
 
 **Every service goes through the same steps:**
@@ -624,7 +640,10 @@ questions are kept below for the reasoning behind each one.
 
 ## 10. Phase 1 work order (after review)
 
-Each step is a small commit or PR on this repo.
+**Done (2026-12-09)**, in this order with two departures. The concurrency tests against the real
+runtime are `scripts/e2e-local.mjs`, which drives `wrangler dev --local` (workerd and its SQLite
+Durable Object), rather than a separate workerd test pool. The measured `OPERATIONS` count (§7)
+waits for the first service on tally. Each step is a small commit on this repo.
 
 1. Scaffold: `package.json`, `wrangler.toml` and `wrangler.local.toml`, ESLint, Vitest, the
    file-size check and hook, CI and deploy workflows, `AGENTS.md`/`CLAUDE.md`, `STATUS.md`.
