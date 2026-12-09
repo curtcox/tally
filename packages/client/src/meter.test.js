@@ -255,6 +255,15 @@ describe('local meter inside a transaction', () => {
     expect((await m.refresh('alice')).code).toBe('ledger_unavailable');
   });
 
+  it('a refused renewal that changes nothing writes nothing locally', async () => {
+    const m = meter();
+    expect((await m.ensure('alice', 5_000_000)).code).toBe('allowance_exhausted'); // leases the whole hold
+    const puts = []; const put = storage.put.bind(storage); storage.put = async (k, v) => { puts.push(k); return put(k, v); };
+    clock += 1000;
+    expect((await m.ensure('alice', 5_000_000)).code).toBe('allowance_exhausted');
+    expect(puts).toEqual([]);
+  });
+
   it('ensure reports refusals the way authorize does', async () => {
     const m = meter();
     expect(await m.ensure('alice', 5_000_000)).toMatchObject({ ok: false, code: 'allowance_exhausted' });

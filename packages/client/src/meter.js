@@ -56,6 +56,9 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
     return { ok: res.ok && parsed !== null, status: res.status, body: parsed };
   }
 
+  const unchanged = (a, b) => a.leased === b.leased && a.allowance === b.allowance && a.withdrawal_pending === b.withdrawal_pending &&
+    JSON.stringify(a.policy) === JSON.stringify(b.policy) && a.expires_at > now() && a.expires_at <= b.expires_at;
+
   function applyView(s, view) {
     if (!view || !isMicro(view.leased_microdollars)) return s;
     return { ...s, allowance: isMicro(view.held_microdollars) ? view.held_microdollars : s.allowance, leased: view.leased_microdollars, expires_at: view.lease_expires_at ?? 0, withdrawal_pending: !!view.withdrawal_pending, policy: view.policy ?? s.policy };
@@ -133,8 +136,11 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
     }
     const r = await call('/v1/service/leases', { account: acct, want_microdollars: want }, `lease-${randomId()}`);
     if (!r.ok) return null;
-    const s = applyView(await load(acct), r.body);
-    await save(acct, s);
+    const before = await load(acct);
+    const s = applyView(before, r.body);
+    // A renewal that changes nothing but a later expiry is not written: a refused action stays
+    // write-free, and the stored (earlier) expiry only errs towards renewing sooner.
+    if (!unchanged(before, s)) await save(acct, s);
     return s;
   }
 
