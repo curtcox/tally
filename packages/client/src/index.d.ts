@@ -47,6 +47,8 @@ export interface MeterState {
   withdrawal_pending: boolean;
   settle_due: boolean;
   flush_at: number | null;
+  /** The user's hold for this service as tally last reported it, less unsettled use here. */
+  allowance_microdollars: number;
 }
 
 /** Operations that never call tally; `storage` may be a storage transaction. */

@@ -217,12 +217,14 @@ describe('local meter inside a transaction', () => {
     expect(await local.reserve('alice', 5_000, { id: 'run-1' })).toMatchObject({ ok: false, code: 'lease_short', required_microdollars: 5_000 });
     expect(ledgerCalls).toEqual([]);
     expect(await m.ensure('alice', 5_000)).toEqual({ ok: true, remaining_microdollars: 100_000 });
+    expect((await m.state('alice')).allowance_microdollars).toBe(2_000_000);
     const r = await local.reserve('alice', 5_000, { id: 'run-1' });
     expect(r).toEqual({ ok: true, id: 'run-1', account: 'alice', amount: 5_000 });
     expect(await local.reserve('alice', 5_000, { id: 'run-1' })).toMatchObject({ duplicate: true, amount: 5_000 });
     expect((await local.state('alice')).reserved_microdollars).toBe(5_000);
     expect(await local.commit({ id: 'run-1', account: 'alice' }, 3_000)).toMatchObject({ ok: true, settle_due: false, flush_at: expect.any(Number) });
     expect(await local.authorize('alice', 1_000)).toMatchObject({ ok: true });
+    expect((await local.state('alice')).allowance_microdollars).toBe(1_996_000);
     expect(ledgerCalls).toEqual(['/v1/service/leases']);
     expect((await m.flush(undefined, { all: true })).sent).toBe(1);
     expect(book().balance('revenue:cronly')).toBe(4_000);

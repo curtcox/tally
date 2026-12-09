@@ -25,7 +25,7 @@ export const DEFAULT_POLICY = Object.freeze({
   settleCount: 1000, settleAmount: 10_000, settleMaxAgeMs: 24 * 3600_000
 });
 
-const EMPTY = Object.freeze({ leased: 0, expires_at: 0, withdrawal_pending: false, consumed: 0, count: 0, since: 0, reserved: 0, reservations: {}, inflight: 0, policy: null });
+const EMPTY = Object.freeze({ allowance: 0, leased: 0, expires_at: 0, withdrawal_pending: false, consumed: 0, count: 0, since: 0, reserved: 0, reservations: {}, inflight: 0, policy: null });
 
 export const isMicro = v => Number.isSafeInteger(v) && v >= 0;
 export const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -123,6 +123,9 @@ export function localMeter({ storage, now = () => Date.now(), policy = {} }) {
       return {
         leased_microdollars: s.leased, consumed_microdollars: s.consumed, reserved_microdollars: s.reserved, settling_microdollars: s.inflight,
         remaining_microdollars: Math.max(rules.available(s), 0), expires_at: s.expires_at, withdrawal_pending: s.withdrawal_pending,
+        // The user's whole hold for this service as tally last reported it, less what is consumed
+        // here and not yet settled: what to show as the user's allowance, not what may be spent.
+        allowance_microdollars: Math.max(s.allowance - s.consumed - s.inflight - s.reserved, 0),
         settle_due: rules.due(s), flush_at: rules.flushAt(s)
       };
     }

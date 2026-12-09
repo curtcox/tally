@@ -58,7 +58,7 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
 
   function applyView(s, view) {
     if (!view || !isMicro(view.leased_microdollars)) return s;
-    return { ...s, leased: view.leased_microdollars, expires_at: view.lease_expires_at ?? 0, withdrawal_pending: !!view.withdrawal_pending, policy: view.policy ?? s.policy };
+    return { ...s, allowance: isMicro(view.held_microdollars) ? view.held_microdollars : s.allowance, leased: view.leased_microdollars, expires_at: view.lease_expires_at ?? 0, withdrawal_pending: !!view.withdrawal_pending, policy: view.policy ?? s.policy };
   }
 
   /**
