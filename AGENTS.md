@@ -116,8 +116,8 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 
 - **§4.2.2a** A top-up adds only the card cost (`src/ledger/money.js` `cardCostCents`, DECISIONS
   T3). There is no top-up fee for fixed costs, and tally's own fixed costs are not published. Plan:
-  publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost
-  (owner to decide the amount).
+  publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost,
+  set from those published fixed costs (§4.2.2a).
 - **§3.1.1** Users have no complete, documented export. `GET /v1/statement` returns only the latest
   20 payments (`src/ledger/queries.js`), and the full export, `GET /v1/admin/export`, is
   operator-only. Plan: a user `GET /v1/export` covering balance, holds, rules,
