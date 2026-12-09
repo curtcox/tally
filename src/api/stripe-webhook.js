@@ -45,6 +45,18 @@ async function externalRefund(env, refund, paymentIntent) {
   return ledger(env, 'external_refund', { principal: STRIPE, stripe_refund_id: refund.id, payment_intent: paymentIntent, amount_microdollars: centsToMicro(cents(refund.amount)) });
 }
 
+/** Refund statuses after which Stripe returns nothing to the card (STATUS B3). */
+const UNDONE = new Set(['failed', 'canceled']);
+
+/** A refund Stripe failed or cancelled: reverse its booking, if tally booked it. */
+async function failedRefund(env, refund) {
+  if (!refund?.id || !UNDONE.has(refund.status)) return { ignored: 'not_a_failed_refund' };
+  return ledger(env, 'failed_refund', { principal: STRIPE, tally_refund_id: refund.metadata?.tally_refund_id ?? null, stripe_refund_id: refund.id, status: refund.status });
+}
+
+/** Any refund event: a failed one is undone, a succeeded dashboard refund is booked. */
+const refundEvent = (env, refund, paymentIntent) => (UNDONE.has(refund?.status) ? failedRefund(env, refund) : externalRefund(env, refund, paymentIntent));
+
 async function dispute(env, d) {
   if (!d?.payment_intent) return { ignored: 'no_payment_intent' };
   const fees = (d.balance_transactions ?? []).reduce((total, t) => total + cents(t?.fee), 0);
@@ -65,12 +77,14 @@ export async function stripeWebhook({ request, env }) {
       result = await paidSession(env, object); break;
     case 'charge.refunded': {
       const results = [];
-      for (const refund of object?.refunds?.data ?? []) results.push(await externalRefund(env, refund, object.payment_intent));
+      for (const refund of object?.refunds?.data ?? []) results.push(await refundEvent(env, refund, object.payment_intent));
       result = { refunds: results }; break;
     }
     case 'refund.created':
     case 'refund.updated':
-      result = await externalRefund(env, object, object?.payment_intent); break;
+      result = await refundEvent(env, object, object?.payment_intent); break;
+    case 'refund.failed':
+      result = await failedRefund(env, object); break;
     case 'charge.dispute.created':
       result = await dispute(env, object); break;
     default:

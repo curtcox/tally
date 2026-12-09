@@ -35,6 +35,7 @@ const command = fc.oneof(
   fc.record({ t: fc.constant('refund'), pick: fc.nat(), amount }),
   fc.record({ t: fc.constant('external_refund'), pick: fc.nat(), amount }),
   fc.record({ t: fc.constant('dispute'), pick: fc.nat(), amount }),
+  fc.record({ t: fc.constant('failed_refund'), pick: fc.nat() }),
   fc.record({ t: fc.constant('opening'), acct, svc, amount }),
   fc.record({ t: fc.constant('reverse'), pick: fc.nat() }),
   fc.record({ t: fc.constant('unfreeze'), acct }),
@@ -79,6 +80,11 @@ function run(commands) {
         case 'rule': write('set_rule', { principal: user(c.acct), service: c.svc, refill_to: c.refill, when_below: Math.min(c.below, c.refill), max_per_month: c.cap }); break;
         case 'refund': if (payments.length) write('refund_create', { principal: OPERATOR, refund_id: `rf_${++n}`, payment_id: pickPayment(c.pick), amount_microdollars: c.amount }); break;
         case 'external_refund': if (payments.length) L.object.call('external_refund', { stripe_refund_id: `re_${++n}`, payment_intent: `pi_${pickPayment(c.pick)}`, amount_microdollars: c.amount }); break;
+        case 'failed_refund': { // Stripe fails a booked refund later (B3, T25); repeats post nothing
+          const ids = L.book.rows('SELECT id FROM refunds ORDER BY id').map(r => r.id);
+          if (ids.length) L.object.call('failed_refund', { principal: STRIPE, tally_refund_id: ids[c.pick % ids.length], status: 'failed' });
+          break;
+        }
         case 'dispute': if (payments.length) L.object.call('dispute', { dispute_id: `dp_${++n}`, payment_intent: `pi_${pickPayment(c.pick)}`, amount_microdollars: c.amount, fee_microdollars: 15_000_000 }); break;
         case 'opening': write('opening', { principal: OPERATOR, service: c.svc, account: c.acct, amount_microdollars: c.amount }); break;
         case 'reverse': { const max = L.book.row('SELECT MAX(seq) AS m FROM txns').m; if (max) write('reversal', { principal: OPERATOR, txn_id: `txn_${(c.pick % max) + 1}` }); break; }

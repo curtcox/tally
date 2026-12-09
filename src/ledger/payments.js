@@ -116,6 +116,25 @@ export function recordExternalRefund(book, { stripe_refund_id, payment_intent, a
 }
 
 /**
+ * A refund Stripe failed or cancelled after it was booked (STATUS B3, T25): `refund.failed`, or
+ * `refund.updated` with status `failed` or `canceled`. tally books its own refunds when it makes
+ * them and dashboard refunds once they succeed, so either may be booked and then fail. The booking
+ * is reversed once, which puts the money back in the user's balance (and takes back any loss
+ * booked for it). A refund tally never booked is ignored.
+ */
+export function recordFailedRefund(book, { tally_refund_id = null, stripe_refund_id = null, status = 'failed' }) {
+  const row = tally_refund_id
+    ? book.row('SELECT id, owner, txn_seq FROM refunds WHERE id = ?', String(tally_refund_id))
+    : stripe_refund_id ? book.row('SELECT id, owner, txn_seq FROM refunds WHERE stripe_refund_id = ?', String(stripe_refund_id)) : null;
+  if (!row) return { ignored: 'unknown_refund' };
+  const original = book.row('SELECT id FROM txns WHERE seq = ?', row.txn_seq).id;
+  const done = book.row('SELECT id FROM txns WHERE reverses = ?', original);
+  if (done) return { duplicate: true, refund_id: row.id, txn_id: done.id };
+  const reversed = book.reverse(original, STRIPE, `Stripe ${status === 'canceled' ? 'cancelled' : 'failed'} refund ${row.id}; the money is back in the balance`);
+  return { refund_id: row.id, reverses: original, txn_id: reversed.txn_id, balance_microdollars: book.balance(userAccount(row.owner)) };
+}
+
+/**
  * Books a chargeback (`charge.dispute.created`, T18), once per dispute id. Stripe takes the disputed
  * amount plus its fee. The user's free balance covers what it can, the rest is a loss, and the
  * account is frozen for transfers until the operator unfreezes it.

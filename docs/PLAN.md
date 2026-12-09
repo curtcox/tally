@@ -249,7 +249,7 @@ enforced here:**
 | `refund` | `user:A` → `stripe:clearing` | operator, or a `charge.refunded` webhook; ≤ A's balance and ≤ the payment's unrefunded credit |
 | `dispute` | `user:A` → `stripe:clearing`, plus the shortfall and dispute fee via `stripe:fees` | webhook only |
 | `opening` | `opening:S` → `user:A` | operator, during migration only |
-| `reversal` | exact negation of one earlier transaction | operator only, once per transaction, and only if no balance would go negative |
+| `reversal` | exact negation of one earlier transaction | operator only (and the Stripe webhook, for a `refund` Stripe failed later: T25), once per transaction, and only if no balance would go negative |
 
 Every posting checks the following in the same SQLite transaction:
 
@@ -305,7 +305,8 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 - **Refund:** tally posts the refund first (balance → clearing). It then calls Stripe's refund API
   with the tally refund id as Stripe's idempotency key. A definitive Stripe failure posts a
   `reversal`. Refunds made in the Stripe dashboard arrive as `charge.refunded` and are booked the
-  same way.
+  same way. A refund that fails *after* Stripe accepted it (`refund.failed`, or `refund.updated` to
+  `failed` or `canceled`) is reversed by the webhook, once (T25), whichever way it was booked.
 - **Disputes:** `charge.dispute.created` posts `dispute`.
 - **Keep from the siblings:** the existing limits ($5–$1,000; $20 per payment in an account's first
   week) and the `LAUNCH_APPROVED` gate.

@@ -208,6 +208,18 @@ describe('posting rules, one per kind', () => {
     const spent = topup('bob', 1000, 0); move('transfer', user('bob'), 'user:bob', 'user:alice', 1000);
     expect(() => book.reverse(spent.txn_id, OPERATOR)).toThrow(/Not enough funds/);
   });
+
+  it('reversal by Stripe: only of a refund, which puts the money back (T25)', () => {
+    topup();
+    const refund = move('refund', OPERATOR, 'user:alice', 'stripe:clearing', 1_000_000);
+    const t = move('transfer', user('alice'), 'user:alice', 'user:bob', 1_000_000);
+    expect(() => book.reverse(t.txn_id, STRIPE)).toThrow(/operator/);
+    expect(() => book.reverse(t.txn_id, AUTO)).toThrow(/operator/);
+    const before = book.balance('user:alice');
+    book.reverse(refund.txn_id, STRIPE, 'Stripe failed the refund');
+    expect(book.balance('user:alice')).toBe(before + 1_000_000);
+    expect(() => book.reverse(refund.txn_id, STRIPE)).toThrow(/already reversed/);
+  });
 });
 
 describe('Book.idempotent', () => {

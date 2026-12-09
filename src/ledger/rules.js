@@ -7,7 +7,8 @@
  *
  * - Only `refund` and `dispute` (and reversals of `topup` or `processor_fee`) move value from a
  *   user to `stripe:clearing`, and only the operator or the verified Stripe webhook may post
- *   them.
+ *   them. Reversals are the operator's, except that the webhook may reverse a `refund` Stripe
+ *   failed (T25), which only returns money to the user.
  * - No kind debits `revenue:` except `service_credit`, which can only pay a user: their balance,
  *   or their allowance for that same service (`hold:<acct>:<service>`).
  *
@@ -152,7 +153,9 @@ export const KINDS = Object.freeze([...Object.keys(RULES), 'reversal']);
  */
 export function checkPosting(kind, principal, legs, reversing) {
   if (kind === 'reversal') {
-    if (!OPERATOR(principal)) refuse('forbidden', 'Only the operator may post reversals');
+    // The verified Stripe webhook may reverse a refund Stripe failed after accepting it (T25): that
+    // only returns the money to the user's balance. Every other reversal is the operator's.
+    if (!OPERATOR(principal) && !(STRIPE(principal) && reversing === 'refund')) refuse('forbidden', 'Only the operator may post reversals');
     const original = RULES[reversing];
     if (!original) refuse('invalid_posting', 'Unknown kind to reverse');
     for (const leg of legs) {

@@ -142,6 +142,42 @@ describe('refunds and disputes', () => {
     expect((await statement('alice')).balance_microdollars).toBe(7_000_000);
   });
 
+  it('a refund of ours that Stripe fails later puts the money back, once (B3)', async () => {
+    const r = await t.operator('POST', '/v1/admin/refunds', { body: { payment_id: session, amount_microdollars: 4_000_000 } });
+    expect((await statement('alice')).balance_microdollars).toBe(6_000_000);
+    const failed = { id: 're_late', status: 'failed', amount: 400, payment_intent: `pi_${session}`, failure_reason: 'expired_or_canceled_card', metadata: { tally_refund_id: r.body.refund_id } };
+    const hook = await t.send(await t.stripe.webhook({ type: 'refund.failed', data: { object: failed } }));
+    expect(hook.body.result).toMatchObject({ refund_id: r.body.refund_id, reverses: r.body.txn_id });
+    // The same news again, as refund.updated and inside charge.refunded, posts nothing more.
+    await t.send(await t.stripe.webhook({ type: 'refund.updated', data: { object: failed } }));
+    await t.send(await t.stripe.webhook({ type: 'charge.refunded', data: { object: { payment_intent: `pi_${session}`, refunds: { data: [failed] } } } }));
+    const s = await statement('alice');
+    expect(s).toMatchObject({ balance_microdollars: 10_000_000, refundable_microdollars: 10_000_000 });
+    expect(s.history[0]).toMatchObject({ kind: 'reversal', amount_microdollars: 4_000_000 });
+    expect(t.ledger.call('check').ok).toBe(true);
+  });
+
+  it('a dashboard refund that fails after it was booked is undone, loss included', async () => {
+    await t.registerService('cronly');
+    expect((await t.user('alice', 'POST', '/v1/allowances/cronly', { body: { amount_microdollars: 9_000_000 } })).status).toBe(200);
+    const done = { id: 're_dash2', status: 'succeeded', amount: 300, payment_intent: `pi_${session}`, metadata: {} };
+    await t.send(await t.stripe.webhook({ type: 'refund.created', data: { object: done } }));
+    const fees = () => t.ledger.call('trial_balance', { principal: { type: 'operator', id: 'owner' } }).accounts.find(a => a.id === 'stripe:fees').balance;
+    const lossBooked = fees();
+    expect((await statement('alice')).balance_microdollars).toBe(0); // 1,000,000 recovered, 2,000,000 lost
+    await t.send(await t.stripe.webhook({ type: 'refund.updated', data: { object: { ...done, status: 'canceled' } } }));
+    expect(fees()).toBe(lossBooked + 2_000_000); // the loss booked to stripe:fees is taken back
+    expect((await statement('alice')).balance_microdollars).toBe(1_000_000); // and what was recovered
+    expect(t.ledger.call('check').ok).toBe(true);
+  });
+
+  it('ignores a failed refund tally never booked, and a status that is not a failure', async () => {
+    const pending = { id: 're_pend', status: 'failed', amount: 300, payment_intent: `pi_${session}`, metadata: {} };
+    expect((await t.send(await t.stripe.webhook({ type: 'refund.failed', data: { object: pending } }))).body.result).toEqual({ ignored: 'unknown_refund' });
+    expect((await t.send(await t.stripe.webhook({ type: 'refund.failed', data: { object: { ...pending, status: 'succeeded' } } }))).body.result).toEqual({ ignored: 'not_a_failed_refund' });
+    expect((await statement('alice')).balance_microdollars).toBe(10_000_000);
+  });
+
   it('books a dispute and freezes transfers', async () => {
     await t.send(await t.stripe.webhook({ type: 'charge.dispute.created', data: { object: { id: 'dp_1', amount: 1061, payment_intent: `pi_${session}`, balance_transactions: [{ fee: 1500 }] } } }));
     const s = await statement('alice');

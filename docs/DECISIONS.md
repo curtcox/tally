@@ -29,6 +29,7 @@ plan's recommendations for everything else.
 | T22 | Property-test library | `fast-check`, as a dev dependency only. No sibling has a property-test library. |
 | T23 | Durable Object test storage | Tests run the real SQL schema, including its triggers, on Node 22's built-in `node:sqlite` through an adapter that copies `ctx.storage.sql` and `transactionSync`. |
 | T24 | Service credit into an allowance | `service_credit` may pay `hold:<acct>:<service>` of the crediting service (`into: "allowance"`), as well as the user's balance. SubEtha's funded-invite credit must be spendable there at once. The money still only leaves `revenue:S` for the user, and only into S's own hold, so the closed loop holds. It is one posting, so it doesn't count against auto-allowance limits the way a `system:auto` allocation would. The owner chose this on 2026-12-09. |
+| T25 | Stripe may reverse a refund it failed | A refund can fail after Stripe accepted it (`refund.failed`, or `refund.updated` to `failed` or `canceled`). The verified webhook then reverses the refund's booking, once. That puts the money back in the user's balance, and for a dashboard refund it also takes back the loss booked to `stripe:fees`. Reversals are otherwise the operator's alone; this exception covers only `refund`, which can only return money to a user, so the closed loop holds. Built for STATUS B3, 2026-12-09. |
 
 ## T1 — why a SQLite Durable Object
 

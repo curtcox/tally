@@ -15,7 +15,7 @@ import { LedgerError, assert } from '../ledger/errors.js';
 import { registerService, serviceByKeyHash, listServices, getService } from '../ledger/services.js';
 import { allocate, lease, processDueWithdrawals, requestWithdrawal, setRule, settle } from '../ledger/allowances.js';
 import { transfer, setFrozen } from '../ledger/transfers.js';
-import { createRefund, recordDispute, recordExternalRefund, recordProcessorFee, recordTopup } from '../ledger/payments.js';
+import { createRefund, recordDispute, recordExternalRefund, recordFailedRefund, recordProcessorFee, recordTopup } from '../ledger/payments.js';
 import { checkBooks, serviceAccountView, statement, trialBalance } from '../ledger/queries.js';
 import { assertAcct, assertServiceId, holdAccount, openingAccount, userAccount, revenueAccount } from '../ledger/accounts.js';
 import { assertAmount } from '../ledger/money.js';
@@ -66,6 +66,7 @@ export const OPS = {
   topup: (book, a) => { assert(a.principal?.type === 'system', 403, 'forbidden', 'Top-ups come only from the payment processor'); return recordTopup(book, a, a.principal); },
   processor_fee: (book, a) => recordProcessorFee(book, a, a.principal),
   external_refund: (book, a) => recordExternalRefund(book, a),
+  failed_refund: (book, a) => { assert(a.principal?.type === 'system' && ['stripe', 'local'].includes(a.principal.id), 403, 'forbidden', 'Only Stripe reports failed refunds'); return recordFailedRefund(book, a); },
   dispute: (book, a) => recordDispute(book, a),
 
   // Operator
