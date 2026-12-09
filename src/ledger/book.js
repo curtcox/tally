@@ -93,6 +93,17 @@ export class Book {
           account: leg.id, required_microdollars: -leg.amount, available_microdollars: after - leg.amount
         });
       }
+      // Only a settlement may spend leased funds: it lowers the lease by what it takes. Anything
+      // else that debits a hold (a withdrawal, a move, an operator reversal of an allocation) must
+      // leave the service's lease covered, or the service could be owed money.
+      if (leg.amount < 0 && leg.account.type === 'hold' && kind !== 'settle') {
+        const leased = this.row('SELECT leased FROM leases WHERE account = ? AND service = ?', leg.account.owner, leg.account.service)?.leased ?? 0;
+        if (after < leased) {
+          throw new LedgerError(409, 'hold_leased', `${leg.id} is leased to ${leg.account.service}; withdraw it instead`, {
+            account: leg.id, leased_microdollars: leased, available_microdollars: Math.max(after - leg.amount - leased, 0)
+          });
+        }
+      }
       return after;
     });
 

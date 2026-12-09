@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { makeLedger, user, service } from '../../test-utils/ledger.js';
+import { makeLedger, user, service, OPERATOR } from '../../test-utils/ledger.js';
 
 const HOUR = 3600_000;
 let L;
@@ -63,6 +63,16 @@ describe('leases and settlement', () => {
     expect(again).toMatchObject({ accepted_microdollars: 100, replayed: true });
     expect(L.balance('revenue:cronly')).toBe(300);
     expect(settle([{ ...a, amount_microdollars: 101 }]).results[0]).toMatchObject({ code: 'idempotency_key_reused' });
+  });
+
+  it('no posting but a settlement can take leased funds, not even an operator reversal', () => {
+    const first = L.write('allocate', { principal: user('alice'), service: 'cronly', amount_microdollars: 1_000_000 });
+    lease(3_000_000); // hold 4M, leased 3M: 1M is free
+    expect(L.write('reversal', { principal: OPERATOR, txn_id: first.txn_id }).entries).toHaveLength(2);
+    const second = L.write('allocate', { principal: user('alice'), service: 'cronly', amount_microdollars: 1_000_000 });
+    lease(3_500_000); // hold 4M, leased 3.5M: only 0.5M is free
+    expect(() => L.write('reversal', { principal: OPERATOR, txn_id: second.txn_id })).toThrow(/is leased to cronly/);
+    expect(L.check().ok).toBe(true);
   });
 
   it('only the hold\'s own service can settle it', () => {
