@@ -100,3 +100,52 @@ Pushing to `main` deploys production once the repository variable `TALLY_DEPLOY_
 - STATUS rows have stable IDs: `T…` decisions (in `docs/DECISIONS.md`), `L…` launch blockers and
   `B…` backlog. Reference them in commits.
 - A change that finishes, starts or discovers an item updates its row in the same commit.
+
+## Ecosystem principles
+
+This repository is part of the 256t ecosystem and follows
+[PRINCIPLES.md](https://github.com/curtcox/Tools-for-pages-with-state-in-URL-fragments/blob/main/PRINCIPLES.md).
+Where these instructions and the principles disagree, the principles win unless a deviation below
+says otherwise. Do not add an undeclared deviation: if a task needs one, ask the owner, and record
+it here once approved (PRINCIPLES.md §13).
+
+### Deviations
+
+From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
+this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
+
+- **§4.2.2a** A top-up adds only the card cost (`src/ledger/money.js` `cardCostCents`, DECISIONS
+  T3). There is no top-up fee for fixed costs, and tally's own fixed costs are not published. Plan:
+  publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost
+  (owner to decide the amount).
+- **§3.1.1** Users have no complete, documented export. `GET /v1/statement` returns only the latest
+  20 payments (`src/ledger/queries.js`), and the full export, `GET /v1/admin/export`, is
+  operator-only. Plan: a user `GET /v1/export` covering balance, holds, rules,
+  leases, payments, refunds, transfers and history, with a documented schema.
+- **§4.3.1, §4.3.2** No loss budget or provider alerts are documented. Fee shortfalls and refund or
+  dispute shortfalls are booked to `stripe:fees`, which may go negative without bound
+  (`src/ledger/accounts.js`, `src/ledger/payments.js`). Plan: state a loss budget, add Stripe and
+  Cloudflare alerts, and refuse or alert when `stripe:fees` passes it.
+- **§3.3.2** Stripe is not behind a payment-provider adapter. `src/api/user.js` calls Stripe
+  directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`,
+  `system:stripe`). Plan: add a payments provider interface with provider-neutral account names
+  (owner to decide).
+- **§3.3.1** The ledger API and the lease/settlement protocol have no written spec and no
+  conformance vectors; they exist only as tables in `docs/PLAN.md`. Plan: a `spec/` directory with
+  vectors that `@tally/client` and the service tests both run.
+- **§3.3.3, §2.3** There is no self-hosting guide or runbook for running a tally of your own
+  (`docs/ADDING_A_SERVICE.md` covers moving a service onto this one). Local mode conforms. Plan:
+  write the guide.
+- **§4.1.6, §4.2.4** There is no machine-readable prices endpoint. The card-cost rule is
+  hard-coded, not generated from a cost file. Plan: add a cost file and a labeled prices endpoint.
+- **§4.1.7** Nothing reconciles meters against the invoice. The per-operation costs, settlement
+  included, are measured into `src/costs.js` by row counts on the real schema, but have not been
+  checked against a bill. Plan: schedule monthly reconciliation against the Cloudflare invoice.
+- **§4.3.3, §4.3.4, §4.3.5** There is no reserve target and no review log. Books exist only on the
+  operator-only `GET /v1/admin/books`. Plan: a reserve model (excluding user balances), published
+  aggregate books and a review log.
+- **§10.1, §10.4** There is no privacy or disclosure page. The statement page does not say that
+  Stripe receives the account id, or that services can read a user's 12-month top-up total.
+  Retention ("every entry kept") appears only in DECISIONS.md. Plan: add a disclosure.
+
+Not yet audited: §2.2, §2.4, §3.1.1a, §8.3.2 (versioning of `@tally/client`), §9.3, §10.2.
