@@ -7,8 +7,8 @@ with it, this file wins and the other document is stale.
 - **Production:** not deployed. Deployment is gated on `TALLY_DEPLOY_ENABLED` (L1) and the DBA
   audience registration (L2).
 - **Overall:** Phase 1 (the ledger, its API, the client library and the statement page) is built
-  and tested. Phase 2 is under way: cronly (282c137) and devicebasedauth.org (1d47082) run on
-  tally, pushed to their main branches. Until tally is deployed, their paid work fails closed in
+  and tested. Phase 2 is under way: cronly (282c137), devicebasedauth.org (1d47082) and hashbin.org
+  (874f87a) run on tally, pushed to their main branches. Until tally is deployed, their paid work fails closed in
   production, as the owner accepted.
 
 Design: [`docs/PLAN.md`](docs/PLAN.md). Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md).
@@ -72,7 +72,7 @@ backlog items. Reference them in commits.
 |---------|--------|-------|
 | cronly | 🟨 | Code done on cronly main (282c137, owner chose main over a PR; no real balances, so no freeze, drain or openings). Charges run through `localMeter` inside cronly's storage transactions; `meter.ensure` renews outside them. Stripe, deposits and the transactions API are gone. New prices are in PLAN §7. cronly's local acceptance (`npm run test:local`) passed against `wrangler dev` of tally: trial balance zero, `revenue:cronly` settled. Remaining (owner): deploy tally (L1), register cronly, store its key as cronly's `TALLY_KEY` secret, then a live settlement. |
 | devicebasedauth.org | 🟨 | Code done on DBA main (1d47082, owner chose main). Charges run through `localMeter` in the account's storage transaction; a short lease leaves it, renews and runs it again; the alarm settles. Stripe Checkout, the webhook and the `stripe` dependency are gone. Paid sign-up uses T14 (`POST /v1/service/signups`). Only the owner's account held a balance: it shows as `pre_tally_balance_microdollars` for an opening entry. New prices are in PLAN §7. **Left (owner)**: register `dba` with `settle_max_age_ms` 7 days and `lease_ttl_ms` 30 days, set `DBA_TALLY_KEY`, add `https://devicebasedauth.org` to `RETURN_ORIGINS`, post the opening entry (DBA `docs/ops/deployment.md` §4) |
-| hashbin.org | ⬜ | Fixes its double-credit webhook gap by removing it |
+| hashbin.org | 🟨 | Code done on hashbin main (5611b97, 34397ad, 874f87a; owner chose main). The UserProfile meters every charge (debits, the download float, personal aliases, site events) against the user's hashbin allowance, keyed by the linked DBA account (T10); `meter.refund` (new in the client) returns unsettled use, and settled money comes back by `service_credit`. Alias purchases settle at once so sale proceeds come from `revenue:hashbin`. The webhook and its double-credit gap are gone with Stripe; deposits and donations answer 410 with the top-up URL (T11). Prices unchanged (PLAN §7). Only the owner's balance is real: it shows as `pre_tally_balance_cents` for an opening entry. Owner steps: register `hashbin` (weekly settlement, 30-day leases), set the GitHub secret `HASHBIN_TALLY_KEY` (hashbin's deploy preflight fails until it exists, so production stays on the Stripe build), post the opening entry, retire the Stripe secrets and webhook (hashbin STATUS L24). |
 | subetha.us | ⬜ | TypeScript; uses the client's `.d.ts` |
 
 ## Backlog
@@ -86,3 +86,4 @@ backlog items. Reference them in commits.
 | B5 | Joined-view summary for DBA (`summary_url`) | `code` | Discovery says `null` until then |
 | B6 | Recent sign-in for operator routes | `code` | PLAN §4.7: today the owner's DBA credential with `tally:admin` plus the operator key |
 | B7 | Cap top-ups an agent browser starts | `code` | DBA capped agent-started deposits at $50 a day and told the owner's browsers (DBA OA §13.3); the cap went with DBA's Checkout and belongs on `POST /v1/topups` now |
+| B8 | Check hashbin's prices against the breakeven floor (PLAN §7) | `code` | Hashbin kept its cent prices when it moved onto tally; measure each charge's cost with the meter's row write and raise any price below `p × 0.92 ≥ 1.5 × (ceil(cost) + ceil(p × 21 / 10,000))`. |

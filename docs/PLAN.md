@@ -503,6 +503,10 @@ service's pricing doc and here.
   89), renew 27 (25), decision 18 (15), read 12 (9), token 12 (9), login 18 (15), gate 25 (22),
   address list 245 (242), and the others 2–4 µ$ higher. Details are in DBA's
   `docs/business/pricing.md`.
+- **hashbin (2026-12-09):** prices unchanged, and not yet re-checked against the floor (backlog).
+  Hashbin charges whole cents (1¢ = 10,000 µ$), against which the meter's extra row write (about
+  1 µ$) and the 0.21% proportional share are small; downloads go through a float that charges the
+  ledger one whole cent at a time. Hashbin registers like DBA: weekly settlement and 30-day leases.
 
 ## 8. Migration plan
 
