@@ -186,6 +186,19 @@ export function createMeter({ service, ledger, storage, policy = {}, now = () =>
     state(acct) { return local.state(acct); },
 
     /**
+     * Re-reads `acct`'s hold and lease from tally without asking for more (for example after the
+     * user added money). Returns the local state, or a refusal if tally cannot be reached.
+     */
+    async refresh(acct) {
+      return locked(acct, async () => {
+        const r = await call('/v1/service/leases', { account: acct, want_microdollars: 0 }, `lease-${randomId()}`);
+        if (!r.ok) return { ok: false, code: 'ledger_unavailable', required_microdollars: 0 };
+        await save(acct, applyView(await load(acct), r.body));
+        return { ok: true, ...(await local.state(acct)) };
+      });
+    },
+
+    /**
      * Makes sure `amount` µ$ is available to `acct`, renewing the lease from tally if needed, and
      * charges nothing. Call it outside any storage transaction after a local meter answered
      * `lease_short`, then retry the transaction. Returns `{ ok: true }` or a refusal.

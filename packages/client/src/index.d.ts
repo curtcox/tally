@@ -61,6 +61,8 @@ export interface LocalMeter {
 }
 
 export interface Meter extends LocalMeter {
+  /** Re-reads the user's hold and lease from tally without asking for more. */
+  refresh(account: string): Promise<({ ok: true } & MeterState) | Refusal>;
   /** Renews the lease if needed so `amount` is available; charges nothing. Outside transactions only. */
   ensure(account: string, amountMicrodollars: number): Promise<{ ok: true; remaining_microdollars: number } | Refusal>;
   flush(account?: string, options?: { all?: boolean }): Promise<{ sent: number; failed: number; next_at: number | null }>;

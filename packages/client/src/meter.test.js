@@ -246,6 +246,15 @@ describe('local meter inside a transaction', () => {
     expect((await localMeter({ storage, now: () => clock }).authorize('alice', 1)).code).toBe('lease_short');
   });
 
+  it('refresh re-reads the hold without growing the lease', async () => {
+    const m = meter({ leaseWant: 100_000 });
+    await m.ensure('alice', 1_000);
+    await t.user('alice', 'POST', '/v1/allowances/cronly', { body: { amount_microdollars: 500_000 } });
+    expect(await m.refresh('alice')).toMatchObject({ ok: true, leased_microdollars: 100_000, allowance_microdollars: 2_500_000 });
+    down = true;
+    expect((await m.refresh('alice')).code).toBe('ledger_unavailable');
+  });
+
   it('ensure reports refusals the way authorize does', async () => {
     const m = meter();
     expect(await m.ensure('alice', 5_000_000)).toMatchObject({ ok: false, code: 'allowance_exhausted' });
