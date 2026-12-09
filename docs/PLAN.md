@@ -1,17 +1,651 @@
-# tally — shared ledger for the pay-as-you-go services: plan
+# tally — one ledger for the pay-as-you-go services: plan
 
-Status: **Phase 0 (investigation) done; waiting for the owner's review of this plan.** Nothing in
-Phase 1 or 2 has started. Open questions are in §9; the ones marked **blocking** must be answered
-before Phase 1 starts.
+**Status:** Phase 0 (investigation) is done. Phases 1 and 2 have not started; Phase 1 starts once
+the owner has reviewed this plan and answered the **blocking** questions in §9.
 
-Repos read (shallow clones of `main`, 2026-12-09):
+**Contents**
 
-| Service | Repo | Domain |
-|---------|------|--------|
-| DBA (device-based authentication, identity provider) | [curtcox/device-based-auth](https://github.com/curtcox/device-based-auth) | devicebasedauth.org |
-| Hashbin | [curtcox/hashbin.org](https://github.com/curtcox/hashbin.org) | hashbin.org |
+1. Repos
+2. Findings, per service
+3. What the findings change
+4. Ledger design
+5. API
+6. Client library
+7. Breakeven and overhead
+8. Migration plan
+9. Open questions
+10. Phase 1 work order
+
+All amounts are integer micro-dollars (µ$; $1 = 1,000,000 µ$) unless they say otherwise.
+
+## 1. Repos
+
+I read shallow clones of each repo's `main` on 2026-12-09.
+
+| Service | Repo | Production |
+|---------|------|-----------|
+| DBA, the device-based authentication service and identity provider | [curtcox/device-based-auth](https://github.com/curtcox/device-based-auth) | devicebasedauth.org |
+| Hashbin | [curtcox/hashbin.org](https://github.com/curtcox/hashbin.org) | hashbin.org (also the 256t.us content Worker) |
 | Cronly | [curtcox/cronly](https://github.com/curtcox/cronly) | cronly.org |
-| SubEtha (messaging) | [curtcox/subetha](https://github.com/curtcox/subetha) | subetha.us |
-| (related) DBA GitHub Actions | [curtcox/dba-actions](https://github.com/curtcox/dba-actions) | — |
+| SubEtha, messaging | [curtcox/subetha](https://github.com/curtcox/subetha) | subetha.us |
+| Related: DBA's GitHub Actions | [curtcox/dba-actions](https://github.com/curtcox/dba-actions) | — |
 
-<!-- FINDINGS -->
+DBA's `todo/joined_accounts.md` is the existing cross-site design. It covers a joined balance view,
+a planned two-phase transfer protocol (J4) and shared conventions. Its open decisions D5 ("separate
+balances per site") and D19 ("transfers") are what tally replaces (§9 Q13).
+
+## 2. Findings
+
+### 2.1 Stack and deploy
+
+All four services follow one stack. Three of them use the same conventions word for word in their
+`AGENTS.md` files.
+
+| | DBA | Hashbin | Cronly | SubEtha |
+|-|-----|---------|--------|---------|
+| Language | JS (ES modules), Node ≥ 22 | JS (ES modules) | JS (ES modules) | TypeScript, pnpm monorepo (+ Rust SDK) |
+| Router | hand-written `API_ROUTES` table with per-route `access` | same | same | Hono |
+| Runtime | Cloudflare Workers, SQLite-backed Durable Objects (key-value API), R2 | Workers, 18 SQLite DOs, R2 | Workers, SQLite DOs, Queues | Workers, SQLite DOs (SQL API), D1, KV, R2, Queues |
+| Tests | Vitest (DOs built over an in-memory storage stub), Playwright | Vitest, Playwright, shell checks | Vitest, Playwright | Vitest 4 + `@cloudflare/vitest-plugin` (workerd) |
+| Property tests | none | none | none (parameterised loops) | one seeded random-sequence test (`test/ledger.test.ts:72`) |
+| Lint | ESLint 8 | ESLint 8 | ESLint 8 | `tsc` only |
+| Deploy | push to `main` → `deploy.yml` (gated by `DBA_DEPLOY_ENABLED`) | push to `main` → `deploy.yml` | push to `main` (gated by `CRONLY_DEPLOY_ENABLED`) or manual | push to `main` → staging → production |
+| Stripe | `stripe` 14.25.0 SDK | `stripe` ^14 SDK | `stripe` 14.25.0 SDK | raw `fetch` to the REST API |
+
+These shared conventions also bind tally:
+
+- **Money:** integer µ$. Rates live only in `cost-policy.js` and prices only in `pricing.js`. Round
+  up. Reserve the maximum before doing billable work.
+- **Price floor:** every price must pass the price-floor test.
+- **Routes:** every route declares its access, and a test fails on any undeclared route.
+- **Errors:** JSON `{ error, code }`, with `402` for balance refusals.
+- **File sizes:** per-type limits (source 32 KiB, prose 48 KiB, …) with a ratchet baseline that may
+  not grow, enforced by a pre-push hook.
+- **Status:** a `STATUS.md` with stable row IDs that commits reference.
+- **Frontend:** no framework and no bundler.
+- **Discovery:** cross-site conventions are in DBA `spec/conventions.md`: `*_microdollars` fields,
+  `Idempotency-Key` on billable POSTs, `?dry_run=1`, cursors, and `/.well-known/dba-site.json`.
+
+The four sites run on one Cloudflare account and one legal entity (DBA D8 says so for DBA, Hashbin
+and Cronly). Hashbin, Cronly and SubEtha already share one Stripe merchant account: each filters
+webhook events by `metadata.product` or `account_id` (cronly `src/api/payments.js:47`, subetha
+`app.ts:467-475`).
+
+### 2.2 Identity
+
+| | Primary account key | DBA's role |
+|-|---------------------|------------|
+| DBA | Clerk `user_…`, or `acct_` + 26 Crockford characters for accounts made by paying | It *is* the identity. The account id is the credential's `acct` and the OIDC `sub` (`src/api/oidc.js:178`), and it is the same at every site. |
+| Hashbin | Clerk user id (`src/auth/middleware.js:112`) | Optional 1:1 link after Clerk sign-in. It can be re-linked or removed (`user-profile-dba.js:237-291`). |
+| Cronly | Clerk `sub` (`src/auth/middleware.js:44-50`) | Optional 1:1 link through `DbaLinkDO`. It can be re-linked or removed (`dba-account.js:51-66`). |
+| SubEtha | `acct_<ulid>` in D1 | DBA sign-in creates and links an account (`dba-signin.ts`). Clerk-only accounts also exist, including **Clerk organisation (shared) accounts** (`app.ts:275-283`). |
+
+Sites verify DBA credentials offline with the vendored `@devicebasedauth/verify`, using
+`Authorization: DBA` + DPoP, or a ≤ 10-minute bearer access token for one audience. DBA lists
+first-party sites in `FIRST_PARTY` (`src/services/first-party.js:42-104`). An `OPERATOR_ACCOUNT`
+(a Clerk user id) owns their audiences and pays their DBA decisions and logins.
+
+**Consequence:** "owners are DBA identities" means the DBA account id (`acct`) is the ledger's owner
+key everywhere. Hashbin and Cronly users must link DBA before they can pay (§9 Q10).
+
+### 2.3 Money today
+
+| | DBA | Hashbin | Cronly | SubEtha |
+|-|-----|---------|--------|---------|
+| Where | `AccountDO` key `balance` (+ `ledger:`, `receipt:`, `deposit:` keys) | `UserProfile` DO `profile.balance_cents`; history in a `PaymentRecord` DO | `AccountDO` key `balance`, a packed object of up to 128 KiB that includes holds and recent entries | `AccountDO` SQL tables `kv`, `entries`, `reservations`, `refs`, `spend`; journal copied to D1 |
+| Unit | µ$ | **cents** (downloads in micro-cents) | µ$ | µ$ (rent accrues in **nano-dollars**) |
+| Entry model | single-entry, balance stored | single-entry | single-entry | single-entry, mutable `kv` balances |
+| Revenue account | none | none (counters in `PlatformStats`) | none | none (Analytics Engine metric) |
+| Per-action ledger write | yes, except small charges, which are summed into the balance row and flushed as one row per kind per day (`ledger.js:27-30`) | yes: each 1¢ debit plus a history row; downloads are batched through leases | yes: hold → settle → one entry per run, read or change (`ledger.js:43-105`) | yes for publishers (`chargeCaller`, ref `pub:`) and deliveries; owner side batched through 1¢ credit leases (`topic.ts:441-475`) |
+| Holds | broker holds (15 min, then charged in full) | alias-offer escrow; download float | reserve the maximum, settle `min(hold, actual)`; expired holds charged in full | reserve/settle; leases; stale reservations settled in full after a day |
+| Idempotency | by charge id / `receipt:` | **gap:** the Stripe webhook can credit twice if it crashes between deposit and record (`payments.js:310-374`); upload debits have no request id | by hold/charge id; receipts | `refs` table; HTTP `Idempotency-Key` kept 24 h in D1 |
+| Spend caps | per-credential grant `spend_usd_per_month`; app budgets | per-credential monthly caps (`credential-spend.js`) | per-job, per-key and per-credential day/month budgets | per-token, per-account and per-topic caps; DBA-credential monthly caps |
+| Transfers | none (J4 waits on D19) | alias sales (buyer → seller, 10% fee, `alias-record.js:169-181`) | none | funded chat invites (inviter → joiners; not atomic) |
+| Refunds | none in code; Terms: "refundable on request, less the card cost" | **Terms: no refunds**; Stripe refunds only for unusable donations | none in code (done by hand in Stripe) | webhook `charge.refunded` deducts from the balance; no refund API |
+| Disputes | not handled | alert only | not handled | deducts the amount + $15, clamped at 0, loss audited |
+| Auto top-up | none | none | none | yes: saved card, off-session PaymentIntent, at most 3 a day |
+| Other money flows | sites pay DBA for event tokens and receipts (10 µ$); audiences pay for online decisions (D3) | anonymous **donations** paid by card straight to a content id's retention | pays DBA for decisions and events | volume **tiers** from 12-month top-up totals; pays DBA for events |
+
+**Prices** (each service's `pricing.js` or `pricing/generated/report.md`):
+
+- **DBA:** read 9, token 9, decision 15, login 15, issue 89, renew 25, notice 200 … (about 40
+  prices, all in µ$).
+- **Hashbin:** retention `ceil(GB × months × 3¢)` with a 1¢ minimum; most other actions 1¢ (10,000
+  µ$); global alias $1 a year.
+- **Cronly:** HTTP run 79, change 100, read 21 + 2 per job, JS run 79 + CPU + subrequests, prose
+  `ceil(1.64 × tokens) + 500`.
+- **SubEtha:** publish 6, live delivery 2, push 6, webhook 10, email 443, US SMS 16,600 per segment,
+  device-day 2, API request 3, …
+
+### 2.4 Payments today
+
+All four use **Stripe Checkout Sessions** (`mode: payment`, card).
+
+| | Fee model | Webhook events credited |
+|-|-----------|------------------------|
+| DBA, Cronly, Hashbin | Card cost **added on top** as a separate non-refundable line item: `grossUp = ceil((credit¢ + 30) / 0.971)` | `checkout.session.completed` (+ `async_payment_succeeded` for DBA and Cronly) |
+| SubEtha | **Withheld** from the top-up: 4.5% + $0.35, which it books as its own revenue | `checkout.session.completed`, `payment_intent.*` (auto-recharge), `charge.refunded`, `charge.dispute.created` |
+
+Each uses its own fake transport in tests: `env.STRIPE_FETCH` in DBA, a stubbed `fetch` in SubEtha,
+and local-only `dev-deposit` routes elsewhere.
+
+Other payment details:
+
+- **Deposit limits:** a minimum of $5 ($1 on Hashbin) and a maximum of $1,000. New accounts may pay
+  at most $20 per payment in their first week (30 days on Hashbin).
+- **Floats:** `grossUp` uses floating-point division today. tally will not (§4.8).
+
+### 2.5 Pricing rules today
+
+- **DBA, Cronly, Hashbin:** `price × 0.92 ≥ 1.5 × ceil(worst-case marginal cost)`. Here 0.92 is the
+  revenue kept after refunds and disputes, and 1.5 is the minimum margin. Fixed costs are named
+  separately: Hashbin $7.01 a month, DBA about $0.92 a month, Cronly not quantified.
+- **SubEtha:** `price = cost × (1 + markup × tier) + floor`, with at least a 15% margin at every
+  tier. Fixed costs are $55.65 a month, and its break-even counts top-up fee income.
+- **Cloudflare rates** used by every cost model (µ$): Worker request 0.30, DO request 0.15, row
+  written 1, row read 0.001, CPU-ms 0.02, KB-month 0.2.
+- **What a ledger row costs:** SubEtha's own comment says "a ledger charge writes ~14 rows (~14
+  µ$)", which is more than its 6 µ$ publish price (`rent-period.ts:1-2`). DBA's pricing doc says a
+  ledger row per read "would cost 1 µ$ each — as much as the operation". Your no-per-action-write
+  rule matches what the repos have already found.
+
+## 3. What the findings change in the brief
+
+1. **Storage:** "plain Postgres" becomes **plain SQL tables in a SQLite-backed Durable Object**.
+   Every service runs on Cloudflare with no external database. Postgres would add a hosted provider
+   and a network hop to every settlement. The append-only, double-entry SQL design is the same
+   (§4.1, §9 Q1).
+2. **Revenue already arrives in batches in places.** SubEtha's owner-side leases, Hashbin's download
+   leases and DBA's daily aggregates all prove the allowance model. The client library generalises
+   them: reserve and commit locally against a lease, and settle in batches.
+3. **Allowances need lease semantics.** "A service can never spend beyond what is held" fails if
+   the user can pull funds out of a hold that the service has already spent locally and not yet
+   settled. Holds therefore carry a **lease** (§4.4).
+4. **The operator is also a payer.** First-party sites pay DBA for event tokens and decisions. On
+   tally the operator is an ordinary DBA user, funded from revenue by an internal `service_credit`
+   posting. Revenue is never cashed out (§4.3).
+5. **Account balances are private, and all these repos are public.** Recorded opening balances go
+   into tally's own ledger as `opening` transactions with an operator-only export. They are never
+   committed to git (§8).
+
+## 4. Ledger design
+
+### 4.1 Storage
+
+- One Worker, `tally`, and one **`LedgerDO`** (SQLite-backed, SQL API) holding the whole book.
+- A Durable Object runs one request at a time, so every posting is serialisable with no locks.
+  `ctx.storage.transactionSync` makes each posting atomic.
+- **Capacity:** a single object handles hundreds of small transactions per second. With batched
+  settlement that is years of headroom.
+- **Sharding later** (not built now): shard by user, with cross-shard transfers through a clearing
+  account per shard.
+
+Tables:
+
+```
+accounts(id TEXT PK, type TEXT, owner TEXT NULL, service TEXT NULL, created_at INT)
+txns(id TEXT PK, seq INT UNIQUE, kind TEXT, principal TEXT, idempotency_key TEXT,
+     reverses TEXT NULL UNIQUE, memo TEXT, meta TEXT, created_at INT)
+entries(txn_id TEXT, account_id TEXT, amount INT, balance_after INT, seq INT,
+        PRIMARY KEY (account_id, seq))               -- seq is global and monotonic
+idempotency(principal TEXT, key TEXT, request_hash TEXT, txn_id TEXT, response TEXT,
+            created_at INT, PRIMARY KEY (principal, key))
+payments(id TEXT PK, owner TEXT, processor_ref TEXT UNIQUE, gross INT, credit INT, created_at INT)
+leases / withdrawals / allowance_rules / services     -- operational state (see below)
+```
+
+- **Append-only:** `BEFORE UPDATE` and `BEFORE DELETE` triggers on `txns`, `entries`, `idempotency`
+  and `payments` raise an error, so no code path can edit history.
+- **Fast balances:** each entry stores the account's running `balance_after`, so a balance is one
+  indexed read of the latest row. There is no mutable balance table to drift. An invariant check
+  recomputes the `SUM`s (tests, and `GET /health?deep=1`).
+- **Mutable state:** leases, withdrawal requests, allowance rules and service records are
+  configuration and state, not money. They are ordinary tables, and changing one never changes a
+  balance.
+
+### 4.2 Accounts
+
+| Type | Id | Owner | May go negative? |
+|------|----|-------|------------------|
+| User balance | `user:<acct>` | DBA identity | no |
+| User allowance hold, one per service | `hold:<acct>:<service>` | DBA identity | no |
+| Service revenue, one per service | `revenue:<service>` | first-party service | no |
+| Processor clearing | `stripe:clearing` | system | yes (negative = money collected) |
+| Processor fees | `stripe:fees` | system | yes |
+| Opening balance, one per service (**added**) | `opening:<service>` | system | yes |
+
+- **Every transaction sums to zero.** A user's spendable credit is positive. The clearing account
+  shows what came in from cards as a negative number. Revenue grows as holds settle.
+- **Why the extra account:** `opening:<service>` is the contra account that migration needs
+  (§9 Q16).
+- **Disputes:** a dispute's unrecoverable shortfall and Stripe's dispute fee are booked to
+  `stripe:fees` with their own entry kinds, so no further account is needed.
+- **Who has a revenue account:** only the services in the `services` table. Third-party developers
+  building on the services are ordinary `user:` accounts. There is no API that creates a revenue
+  account; the operator adds one by migration (`docs/ADDING_A_SERVICE.md`).
+
+### 4.3 Posting rules
+
+Every write is one of these kinds, checked in one function (`post()`) before anything is written.
+Unknown kinds, other account pairings and other principals are refused. **The closed loop is
+enforced here:**
+
+- Only `refund` and `dispute` move value from a user to `stripe:clearing`, and only against that
+  user's own recorded payment.
+- No kind moves value from `revenue:` to clearing.
+
+| Kind | Moves | Who may post |
+|------|-------|--------------|
+| `topup` | `stripe:clearing` → `user:A` (credit) + `stripe:fees` (card cost charged on top) | tally's verified Stripe webhook only |
+| `processor_fee` | `stripe:fees` → `stripe:clearing` (Stripe's actual fee) | webhook only |
+| `allocate` | `user:A` → `hold:A:S` | A, or A's auto-allowance rule when S asks for a lease |
+| `withdraw` | `hold:A:S` → `user:A` | A (lease-gated, §4.4) or S |
+| `hold_move` | `hold:A:S1` → `hold:A:S2` | A (lease-gated on S1) |
+| `settle` | `hold:A:S` → `revenue:S` | S only, ≤ the hold's balance |
+| `service_credit` | `revenue:S` → `user:B` (goodwill, corrections, alias-sale proceeds, funding the operator's own payer balance) | S or the operator, ≤ `revenue:S` |
+| `transfer` | `user:A` → `user:B`, A ≠ B | A only; limits in §9 Q7 |
+| `refund` | `user:A` → `stripe:clearing` | operator, or a `charge.refunded` webhook; ≤ A's balance and ≤ the payment's unrefunded credit |
+| `dispute` | `user:A` → `stripe:clearing`, plus the shortfall and dispute fee via `stripe:fees` | webhook only |
+| `opening` | `opening:S` → `user:A` | operator, during migration only |
+| `reversal` | exact negation of one earlier transaction | operator only, once per transaction, and only if no balance would go negative |
+
+Every posting checks the following in the same SQLite transaction:
+
+- non-negative balances;
+- integer and safe amounts (`Number.isSafeInteger`, > 0);
+- that every account exists and has the right type and owner;
+- that the transaction sums to zero.
+
+### 4.4 Allowances and leases
+
+```
+user tops up ─► user:A ──allocate──► hold:A:S ──settle (batched)──► revenue:S
+                                  ▲          │
+                  auto-allowance rule        └── lease: (amount L, expires_at) granted to S
+```
+
+1. **Hold.** A user, or the user's **auto-allowance rule** for S (`refill_to`, `when_below`,
+   `max_per_month`), moves funds into `hold:A:S`. A service can never pull funds itself. It can
+   only *ask* for a lease, and the ledger applies the user's rule.
+2. **Lease.** The service's client asks for a lease of up to L µ$ (default: a few settlement
+   thresholds). The ledger records `leased = min(L, hold)` and `expires_at` (default 24 h; §9 Q8).
+   The client then meters locally against `leased`. It never meters past `leased` or after
+   `expires_at`.
+3. **Settle.** The client settles what it has consumed in batches. A settlement triggers when any
+   one of these is reached:
+   - `settle_count` actions (default 1,000);
+   - `settle_amount` µ$ (default 10,000 = 1¢);
+   - `settle_max_age` (default 24 h).
+
+   A settlement is also triggered at once by a pending withdrawal or by lease expiry. One call
+   settles and renews the lease, and posts `settle` with the client-generated settlement id as its
+   idempotency key. A settlement can never exceed the hold, so the service is never owed money.
+4. **Withdrawals and moves out of a hold.** The unleased part (`hold − leased`) moves at once. The
+   leased part waits until the service settles and acknowledges, which the client does at its next
+   settle or sync when it sees `withdrawal_pending`, or until the lease expires, whichever comes
+   first. Then the ledger moves `min(requested, hold)`.
+5. **A settlement that arrives after expiry and after a withdrawal** finds a smaller hold, and only
+   `min(amount, hold)` is accepted. The service absorbs the difference. It is bounded by the
+   service's own outage, and the service is still never owed.
+
+### 4.5 Payments
+
+- **Only tally talks to Stripe.** It uses its own restricted key, one webhook endpoint, one "credit"
+  product and one "card payment cost" product.
+- **Top-up:** `POST /v1/topups` creates a Checkout Session with credit plus card cost. The
+  `checkout.session.completed` and `async_payment_succeeded` events post `topup`, keyed by
+  session id, and record a `payments` row. The fee from the charge's balance transaction posts
+  `processor_fee`.
+- **Refund:** tally posts the refund first (balance → clearing). It then calls Stripe's refund API
+  with the tally refund id as Stripe's idempotency key. A definitive Stripe failure posts a
+  `reversal`. Refunds made in the Stripe dashboard arrive as `charge.refunded` and are booked the
+  same way.
+- **Disputes:** `charge.dispute.created` posts `dispute`.
+- **Keep from the siblings:** the existing limits ($5–$1,000; $20 per payment in an account's first
+  week) and the `LAUNCH_APPROVED` gate.
+- **Tests:** a fake Stripe transport (`env.STRIPE_FETCH`, as DBA does) and signed webhook payloads.
+  A live-mode check uses Stripe test mode keys.
+
+### 4.6 Idempotency
+
+- **Every write requires an `Idempotency-Key` header**; without it the request gets `400
+  idempotency_key_required`.
+- The key is scoped to the principal (the user, the service or the operator), and the stored
+  request hash travels with it.
+- **Replay** of the same key with the same body returns the stored response and posts nothing. The
+  same key with a different body gets `409 idempotency_key_reused`, matching DBA
+  `spec/conventions.md`.
+- **Webhooks** use Stripe's object ids (session, refund, dispute) as keys.
+- **Settlement keys** come from the client and are persisted locally before the first attempt, so
+  retries reuse them.
+
+### 4.7 Security
+
+- **Users** authenticate with DBA credentials only (`Authorization: DBA` + DPoP, or a DBA bearer
+  access token for tally's audience), using the vendored `@devicebasedauth/verify` as the siblings
+  do. The ledger owner is the credential's `acct`. tally becomes a DBA first-party audience with
+  actions `tally:statement:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`
+  (§8.0).
+- **Services** each get their own key, `tly_<service>_<random>`. Only its hash is stored, and it is
+  rotatable. A key can only post `settle`, `withdraw` and `service_credit` on its own `hold:*:S`
+  and `revenue:S`, and read lease state for its own holds. Services call tally over a Cloudflare
+  **service binding**, so there is no public hop and no Worker request charge; the key still
+  authenticates. A public HTTPS route exists for local development. Using DBA workload credentials
+  instead would make tally depend on DBA being up for every settlement (§9 Q9).
+- **Operator** routes (opening balances, reversals, refunds, service registration) need the
+  operator's DBA identity with recent sign-in, plus a separate operator key.
+- **Secrets** never appear in logs or responses. Payment data stays with Stripe; services never see
+  it.
+
+### 4.8 No floats
+
+- All arithmetic is integer.
+- Card cost is `ceilDiv((credit¢ + 30) × 1000, 971) − credit¢` in integers, replacing the current
+  floating-point `grossUp`.
+- A lint rule and a test refuse `parseFloat`, `toFixed`, `Math.round` and bare `/` on money values
+  in `src/ledger/`.
+
+## 5. API (v1)
+
+**Conventions** (DBA `spec/conventions.md`): `*_microdollars` fields, `{ error, code }` errors,
+`402` with `required_microdollars` and a top-up link, opaque `cursor`/`next_cursor`,
+`Idempotency-Key` on every write, and `/.well-known/dba-site.json`.
+
+**Public**
+
+| Route | Purpose |
+|-------|---------|
+| `GET /health` | `{ ok, version, sha }`; `?deep=1` (operator only) also checks that the books sum to zero and that every `balance_after` is consistent |
+| `POST /webhooks/stripe` | Stripe signature verified |
+
+**User** (DBA credential)
+
+| Route | Purpose |
+|-------|---------|
+| `GET /v1/statement?cursor=` | `{ account, balance_microdollars, refundable_microdollars, holds: [{ service, held, leased, lease_expires_at, withdrawal_pending, rule }], history: [...], next_cursor }` |
+| `POST /v1/topups` `{ credit_microdollars, return_url }` | Checkout URL |
+| `POST /v1/allowances/{service}` `{ amount_microdollars }` | allocate |
+| `POST /v1/allowances/{service}/withdraw` `{ amount_microdollars }` | withdraw (lease-gated) |
+| `POST /v1/allowances/move` `{ from, to, amount_microdollars }` | move between one's own holds |
+| `PUT /v1/allowances/{service}/rule` `{ refill_to, when_below, max_per_month }` | auto-allowance rule |
+| `POST /v1/transfers` `{ to, amount_microdollars, memo }` | user → user |
+
+**Service** (service key)
+
+| Route | Purpose |
+|-------|---------|
+| `POST /v1/service/leases` `{ account, want_microdollars }` | sync: applies the auto rule if needed; returns hold, lease, `withdrawal_pending` |
+| `POST /v1/service/settlements` `[{ account, amount_microdollars, settlement_id, lease_want, ack_withdrawal }]` | **batch of users in one request**; per-user result |
+| `POST /v1/service/credits` `{ account, amount_microdollars, reason }` | `service_credit` |
+| `GET /v1/service/accounts/{acct}` | lease state; `topups_12mo_microdollars` only if §9 Q13 keeps SubEtha's tiers |
+
+**Operator**
+
+`POST /v1/admin/opening`, `POST /v1/admin/reversals`, `POST /v1/admin/refunds`,
+`POST /v1/admin/services` (register a service, rotate its key, set settlement defaults),
+`GET /v1/admin/books` (trial balance), `GET /v1/admin/export`.
+
+**Front end:** a small no-bundler page shows the statement, top-up, allowances and rules, with DBA
+sign-in through DBA's browser SDK. It is also Stripe Checkout's return page.
+
+## 6. Client library (`packages/client`, vendored by each service)
+
+The library is plain JS with JSDoc and a `.d.ts` for SubEtha. Siblings vendor it unmodified into
+`src/vendor/tally/` with a sync script, as they already vendor DBA's verifier.
+
+```js
+const meter = createMeter({
+  service: 'cronly', ledger: { fetch: env.TALLY.fetch, key: env.TALLY_KEY },
+  storage,           // adapter over the service's own account DO storage (KV or SQL)
+  policy: { settleCount: 1000, settleAmount: 10_000, settleMaxAgeMs: 86_400_000,
+            leaseWant: 50_000, retry: { attempts: 6, baseMs: 200 } } });
+
+await meter.authorize(acct, price, { tx })   // reserve+commit; one local write in the caller's tx
+const r = await meter.reserve(acct, max)      // cronly/DBA "hold the maximum first"
+await meter.commit(r, actual); await meter.release(r)
+await meter.state(acct)                       // leased, consumed, remaining, expires_at
+await meter.flush(acct | undefined)           // settle; called from the DO alarm
+```
+
+- **Local metering:** an action writes the consumption in the same storage transaction as the
+  action's own state. That is one local row, which replaces the balance write each service makes
+  today. No ledger call happens per action.
+- **Fail closed:** `authorize` and `reserve` succeed only if
+  `consumed + reserved + price ≤ leased` and `now < expires_at`. Otherwise the library tries one
+  settle-and-renew. If the ledger cannot be reached, or the user's hold and rule cannot cover the
+  price, the call returns `{ ok: false, code: 'allowance_exhausted' | 'ledger_unavailable',
+  required_microdollars }`. The service answers 402 or 503 and **does not serve**.
+- **Retries:** settlement ids are persisted before the first attempt. Retries use exponential
+  backoff with jitter, from the DO alarm. Settlement batches many users into one request.
+- **Withdrawals:** when the ledger reports `withdrawal_pending`, the client settles at once and
+  acknowledges.
+- **Units:** sub-µ$ accrual (SubEtha's nano-dollars) and Hashbin's cents stay inside each service.
+  The meter takes integer µ$ only.
+
+## 7. Breakeven and overhead
+
+**Interpretation** (§9 Q4 asks you to confirm it): the ledger adds no per-action cost. Its cost is
+paid once per settlement. That cost is either:
+
+- **(a) proportional:** at most `S / settle_amount` of revenue, which goes into each action's
+  worst-case cost; or
+- **(b) a fixed overhead per active (user, service) pair per `settle_max_age`,** for settlements
+  that fire on age or withdrawal before reaching `settle_amount`.
+
+**Estimated cost of one settlement, S.** This is worst case per user in a batch, counted with
+DBA's rates and assuming one retry. Phase 1 replaces it with a measured `OPERATIONS` count, as the
+siblings do.
+
+| Component | µ$ |
+|-----------|---:|
+| tally Worker request (a service-binding call is counted at full price, to be safe) | 0.30 |
+| `LedgerDO` request | 0.15 |
+| Rows written: transaction, 2 entries, idempotency, their indexes (≈ 8) | 8 |
+| CPU ≈ 2 ms | 0.04 |
+| Service side: meter state and alarm (≈ 2 rows) | 2 |
+| **One attempt** | **≈ 10.5** |
+| **With one retry (S)** | **≈ 21** |
+
+With the defaults:
+
+- **Proportional overhead** ≤ 21 / 10,000 = **0.21% of revenue**. Every price gets
+  `+ ceil(price × 0.0021)` in its worst-case cost, which is 0 µ$ for nearly every price listed
+  above.
+- **Fixed overhead** ≤ 21 µ$ per active user and service per day, which is at most **$0.00063 a
+  month** for each pair.
+- **Storage** is about 0.5 KB per settlement kept forever, ≈ 0.1 µ$ a month (§9 Q20 offers
+  archiving to R2).
+- **Lower per-action cost:** today SubEtha's publisher charge and Cronly's per-run entry each write
+  a ledger entry per action (SubEtha's comment estimates ~14 µ$). Moving those to the local meter
+  *reduces* per-action cost.
+
+Phase 2 recomputes each service's floor test with this term and records the figures in that
+service's pricing doc and here.
+
+## 8. Migration plan
+
+**Order and why**
+
+| Step | Service | Why here |
+|------|---------|----------|
+| 1 | **Cronly** | Simplest: µ$ already, hold/settle already, one Stripe flow, no transfers, refunds or auto top-up |
+| 2 | **DBA** | Already in µ$ and aggregated; its joined view can then read balances from tally |
+| 3 | **Hashbin** | Cents, many debit sites, alias escrow, donations, a second Worker |
+| 4 | **SubEtha** | TypeScript; auto-recharge, tiers, disputes, invites, organisations, nano-dollars |
+
+**Step 0 (prerequisite, a DBA PR):** register tally as a first-party audience with its actions.
+This changes no money code.
+
+**Every service goes through the same steps:**
+
+1. **Freeze and drain.** Pause new deposits. Let holds settle or expire.
+2. **Record balances.** Use an admin export of every account's balance and in-flight holds, mapped
+   to DBA `acct` through the service's DBA link table. The export goes to the operator only, never
+   to git. Accounts with no DBA link are listed for the owner to decide on (§9 Q5, Q10).
+3. **Post opening entries.** Post `opening:S → user:acct` with the service's balance, keyed
+   `opening:S:<local id>` so a rerun posts nothing. Reconcile: the sum of the openings equals the
+   service's total, and the trial balance sums to zero.
+4. **Switch over.**
+   - Bind `TALLY` and `TALLY_KEY`.
+   - Replace balance checks, debits and holds with `meter.authorize` / `reserve` / `commit`.
+   - Replace deposit links with tally's top-up page.
+   - Have the service's `dba-summary` read meter state.
+   - The 402 body points to tally.
+5. **Delete.** Remove:
+   - the balance fields, ledger and history storage;
+   - deposit, checkout and webhook routes;
+   - local `dev-deposit` (tally provides one);
+   - Stripe secrets and the `stripe` dependency;
+   - billing UI.
+
+   Retire storage with a DO or D1 migration.
+6. **Breakeven.** Re-run the floor test with the §7 term. Document the price and overhead figures.
+7. **Test.** Run the service's own tests. Then run an end-to-end check against a local tally
+   (`wrangler dev` for both): top up → allowance → actions → settlement → statement.
+8. **Ship.** Open a separate branch and PR in that repo. Never push to `main`; each repo's `main`
+   deploys production.
+
+**Per-service specifics**
+
+- **Cronly**
+  - **Mapping:** `reserve` and `settle` in `ledger.js` map to `meter.reserve` / `commit` /
+    `release`. Expired local holds are committed in full, as today.
+  - **Moves into meter commits:** the JS daily-activation charge, prose holds and DBA online-check
+    holds.
+  - **Stays local:** job, key and credential budgets and the spend summaries. They are
+    authorisation and analytics, not balances. They feed the cost monitor.
+  - **Removed:** `payments.js`, deposit receipts, `ledger-history.js`, and the money part of
+    `account-money.js`.
+  - **Account closure:** no longer needs a zero balance. A Cronly account holds no money; at most
+    the user withdraws the hold.
+- **DBA**
+  - **Mapping:** daily aggregates become meter commits. Broker or operator-payer holds become
+    `meter.reserve` with the same 15-minute charge-in-full expiry.
+  - **Third-party payers:** audiences that pay for decisions are their owners' `hold:acct:dba`.
+  - **Operator payer:** `OPERATOR_ACCOUNT` (and the sites' own DBA fees) is funded by
+    `service_credit` from revenue.
+  - **Joined view:** J1–J3 balances are replaced by one tally statement call. J4 transfers are
+    replaced by tally transfers, so D5 and D19 close as superseded.
+  - **Paid sign-up** (`kind: signup` payments create an `acct_` account) needs a new flow
+    (§9 Q14).
+- **Hashbin**
+  - **Units:** keep cents internally and convert at the meter boundary (× 10,000).
+  - **Mapping:** all `debitBalance` call sites, personal aliases' direct balance writes and the
+    download float become meter calls.
+  - **Alias escrow** becomes a meter reservation. A sale is `settle(price)` then
+    `service_credit(price − fee)` to the seller.
+  - **Compensating "deposits"** (`undoDebit`) become `meter.release`.
+  - **Donations** need a decision (§9 Q11).
+  - **Fixes on the way:** the webhook double-credit gap disappears with the webhook.
+  - **Terms:** they say no refunds and no transfers, and need changing (§9 Q6).
+- **SubEtha**
+  - **Mapping:** the `Ledger` and `AccountDO` money become the meter. Topic leases draw from the
+    meter.
+  - **Removed:** `stripe.ts`, `payments.ts`, auto-recharge, dispute handling, the D1
+    `ledger_journal`, `stripe_events`, `stripe_payments` and the nightly reconcile.
+  - **Funded invites:** become `settle` (inviter) + `service_credit` (joiner), and the unclaimed
+    part is returned by `service_credit`.
+  - **Still to decide:** tiers (§9 Q13), auto-recharge (§9 Q12) and organisation accounts
+    (§9 Q10).
+  - **Fee model:** the withheld top-up fee disappears (§9 Q3).
+
+## 9. Open questions
+
+**Blocking:** Q1–Q5 must be answered before Phase 1 starts. Q9 and Q12 change the Phase 1 build, so
+I would like those early too.
+
+1. **Storage engine (blocking).** May I use plain SQL append-only tables in a SQLite Durable Object
+   instead of Postgres?
+   - **Why:** it is the same design on the stack every service already uses.
+   - **Rejected options** (detail goes in `docs/DECISIONS.md`):
+     - TigerBeetle needs its own replicated servers, and its client cannot run in Workers.
+     - Formance and Blnk are Go services that need Postgres (and Redis for Blnk) hosted off
+       Cloudflare.
+     - Postgres itself would mean a hosted provider plus Hyperdrive.
+2. **Domain (blocking).** Where does tally live? For example `tally.devicebasedauth.org`, or its
+   own domain. It becomes a DBA audience name and a Stripe return URL.
+3. **Top-up fee model (blocking).** Should the card cost be added on top as a non-refundable line,
+   as DBA, Cronly and Hashbin do now? SubEtha instead withholds 4.5% + $0.35 and counts it as
+   revenue toward its fixed costs.
+   - **Recommendation:** add it on top.
+   - **Consequence:** SubEtha's break-even must then come from its action prices alone.
+4. **Breakeven rule (blocking).** Is §7 the right reading of "at least breakeven minus a fixed
+   overhead"? Should the existing floors stay as they are, adding only the ledger term? Those floors
+   are `price × 0.92 ≥ 1.5 × cost` in three repos and a 15% margin in SubEtha.
+   - **Recommendation:** yes, and keep the existing floors.
+5. **"I'm the only user" (blocking).** DBA's `AGENTS.md` says "Production has real customers and
+   money", and payments are open on DBA. Are there other users' balances on any service?
+   - **If yes:** the plan migrates them the same way if they have a DBA link. Unlinked ones need a
+     decision.
+6. **Refunds.** Who may start one: the operator only (admin route, plus Stripe-dashboard refunds
+   picked up by the webhook), or users through a self-service route?
+   - Hashbin's Terms promise no refunds; DBA's and Cronly's promise refunds on request less the
+     card cost.
+   - **Recommendation:** operator only for now, with Terms aligned later (legal).
+7. **Transfers.** Your brief says user to user. DBA's D19 proposed same-person only, a 7-day hold on
+   new deposits, and $1 minimum / $500 per day.
+   - **Recommendation:** user to user, a configurable new-deposit hold (default 7 days) and a daily
+     limit (default $500).
+   - **Which balance:** transfers come from the balance, not from holds.
+8. **Lease defaults.**
+   - Proposed: lease TTL 24 h; settle triggers of 1,000 actions, 1¢, or 24 h.
+   - **Trade-off:** a ledger outage longer than the TTL stops service for that user. A withdrawal
+     from an active service's hold can wait until its next settlement.
+9. **Service credentials.** Per-service secret keys over service bindings (recommended), or DBA
+   workload credentials? The latter makes every settlement depend on DBA being up.
+10. **DBA identity required to pay.** Hashbin and Cronly users are Clerk-first, so paying would
+    require a DBA link. SubEtha's Clerk **organisation** accounts cannot own ledger accounts:
+    should they be dropped, or should an individual DBA identity pay?
+11. **Hashbin donations** are anonymous card payments for someone else's content. Drop them, or
+    require the donor to be a DBA user, who allocates to a Hashbin hold like any other spend?
+12. **SubEtha auto-recharge** (a saved card, charged off-session). Keep it as a tally feature
+    (saved payment methods, at most 3 a day), or drop it?
+    - **Note:** the auto-*allowance* rule (balance → hold) is separate and is in scope either way.
+13. **SubEtha volume tiers and the earlier DBA decisions.**
+    - **Tiers** are based on 12-month top-up totals. Should tally expose `topups_12mo` to services,
+      or should the tiers go?
+    - **D5 and D19:** confirm that tally supersedes DBA D5 (separate balances) and D19
+      (transfers).
+14. **DBA paid sign-up.** Proposed: DBA reserves the `acct_` id and sends the payer to tally's
+    checkout for that identity. The account activates when its DBA hold is funded.
+15. **Stripe.** One tally webhook and products in the shared account, then the old per-site
+    products are archived. Is that OK?
+16. **Opening balances.** Are they refundable? They have no linked payment.
+    - **Recommendation:** non-refundable `opening` credit.
+17. **GitHub access for Phase 2.** This session can push only to `curtcox/tally`. The service PRs
+    need push access to the other four repos, which I will request when Phase 2 starts.
+18. **Chargeback shortfall.** It is booked to `stripe:fees` as a loss, and the account is frozen
+    for transfers and refunds until it is repaid by top-up. Is that OK?
+19. **Client distribution.** The plan vendors the client into each repo, as the DBA verifier is.
+    Would you rather publish it as an npm package?
+20. **Retention.** Keep every entry forever in the DO, or archive entries older than 13 months to
+    R2 as signed monthly files, keeping balances and the hash chain in the DO?
+
+## 10. Phase 1 work order (after review)
+
+Each step is a small commit or PR on this repo.
+
+1. Scaffold: `package.json`, `wrangler.toml` and `wrangler.local.toml`, ESLint, Vitest, the
+   file-size check and hook, CI and deploy workflows, `AGENTS.md`/`CLAUDE.md`, `STATUS.md`.
+2. `docs/DECISIONS.md`: the engine choice (Q1) and the other answers.
+3. Money primitives: integer helpers and `ceilDiv`. Write the posting rules as pure functions with a
+   unit test per rule.
+4. `LedgerDO` schema and append-only triggers. Write a node:sqlite storage adapter for tests;
+   Node 22's built-in SQLite works here.
+5. Property tests with **fast-check** (a new dev dependency; no sibling has a property library). On
+   random sequences they check:
+   - the books always sum to zero;
+   - no constrained balance goes negative;
+   - `balance_after` always equals `SUM`;
+   - replaying any request with the same key changes nothing.
+6. Idempotency, auth (the vendored DBA verifier and service keys) and the API routes with their
+   access table.
+7. Leases, withdrawals and auto-allowance rules. Concurrency tests: concurrent settlements,
+   withdrawals and transfers on one hold or account, at the DO level, plus a workerd-pool test
+   against the real runtime.
+8. Stripe: Checkout, webhook, refunds, disputes, with a fake transport and test-mode keys.
+9. The client library, with its own tests: fail closed, retries, batching and withdrawal
+   acknowledgement.
+10. End-to-end: top up → allowance → local metering → settlement → statement, against
+    `wrangler dev`.
+11. Statement page, `/health`, discovery document. Update this plan.
