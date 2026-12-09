@@ -1,7 +1,8 @@
 # tally — one ledger for the pay-as-you-go services: plan
 
-**Status:** Phase 0 (investigation) is done. Phases 1 and 2 have not started; Phase 1 starts once
-the owner has reviewed this plan and answered the **blocking** questions in §9.
+**Status:** Phase 0 is done and reviewed (2026-12-09). The owner approved the SQLite Durable Object
+and accepted the recommendations for every other question; [DECISIONS.md](DECISIONS.md) records
+them as T1–T23. **Phase 1 (building tally) is in progress.** Phase 2 has not started.
 
 **Contents**
 
@@ -551,8 +552,8 @@ This changes no money code.
 
 ## 9. Open questions
 
-**Blocking:** Q1–Q5 must be answered before Phase 1 starts. Q9 and Q12 change the Phase 1 build, so
-I would like those early too.
+**All answered (2026-12-09):** the decisions are T1–T23 in [DECISIONS.md](DECISIONS.md). The
+questions are kept below for the reasoning behind each one.
 
 1. **Storage engine (blocking).** May I use plain SQL append-only tables in a SQLite Durable Object
    instead of Postgres?
