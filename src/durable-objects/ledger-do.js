@@ -17,7 +17,7 @@ import { allocate, lease, processDueWithdrawals, requestWithdrawal, setRule, set
 import { transfer, setFrozen } from '../ledger/transfers.js';
 import { createRefund, recordDispute, recordExternalRefund, recordProcessorFee, recordTopup } from '../ledger/payments.js';
 import { checkBooks, serviceAccountView, statement, trialBalance } from '../ledger/queries.js';
-import { assertAcct, assertServiceId, openingAccount, userAccount, revenueAccount } from '../ledger/accounts.js';
+import { assertAcct, assertServiceId, holdAccount, openingAccount, userAccount, revenueAccount } from '../ledger/accounts.js';
 import { assertAmount } from '../ledger/money.js';
 import { limits } from '../config.js';
 
@@ -41,10 +41,14 @@ export const OPS = {
   lease: once((book, a) => { needs(a, 'service'); return lease(book, { id: a.principal.id }, a.account, a.want_microdollars ?? 0); }),
   // Each settlement in a batch is its own transaction (see settleBatch), so no outer one.
   settle: Object.assign((book, a) => { needs(a, 'service'); return settleBatch(book, a); }, { ownTransactions: true }),
+  // `into: 'allowance'` pays the user's allowance for this service instead of their balance.
   service_credit: once((book, a) => {
     needs(a, 'service'); assertAcct(a.account); assertAmount(a.amount_microdollars);
+    assert(a.into === undefined || a.into === 'balance' || a.into === 'allowance', 400, 'invalid_request', 'into is balance or allowance');
     book.ensureAccount(userAccount(a.account));
-    const posted = book.post({ kind: 'service_credit', principal: a.principal, memo: a.reason, legs: [{ account: revenueAccount(a.principal.id), amount: -a.amount_microdollars }, { account: userAccount(a.account), amount: a.amount_microdollars }] });
+    const to = a.into === 'allowance' ? holdAccount(a.account, a.principal.id) : userAccount(a.account);
+    if (a.into === 'allowance') book.ensureAccount(to);
+    const posted = book.post({ kind: 'service_credit', principal: a.principal, memo: a.reason, legs: [{ account: revenueAccount(a.principal.id), amount: -a.amount_microdollars }, { account: to, amount: a.amount_microdollars }] });
     return { txn_id: posted.txn_id };
   }),
   account_view: (book, a) => { needs(a, 'service'); return serviceAccountView(book, a.principal.id, a.account); },

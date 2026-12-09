@@ -8,7 +8,8 @@
  * - Only `refund` and `dispute` (and reversals of `topup` or `processor_fee`) move value from a
  *   user to `stripe:clearing`, and only the operator or the verified Stripe webhook may post
  *   them.
- * - No kind debits `revenue:` except `service_credit`, which can only pay a user.
+ * - No kind debits `revenue:` except `service_credit`, which can only pay a user: their balance,
+ *   or their allowance for that same service (`hold:<acct>:<service>`).
  *
  * Revenue never leaves the ledger.
  */
@@ -95,11 +96,14 @@ export const RULES = Object.freeze({
     }
   },
   service_credit: {
-    debit: ['revenue'], credit: ['user'],
+    debit: ['revenue'], credit: ['user', 'hold'],
     allowed: p => p.type === 'service' || OPERATOR(p),
     check(legs, principal) {
-      const { from } = pair(legs, 'revenue', 'user');
+      const into = legs.find(l => l.amount > 0)?.account.type === 'hold' ? 'hold' : 'user';
+      const { from, to } = pair(legs, 'revenue', into);
       if (principal.type === 'service' && principal.id !== from.service) refuse('wrong_service', 'A service can only credit users from its own revenue');
+      // Credit paid into an allowance stays with the service that gave it (a funded invite).
+      if (into === 'hold' && to.service !== from.service) refuse('wrong_service', 'A service can only credit its own allowances');
     }
   },
   transfer: {

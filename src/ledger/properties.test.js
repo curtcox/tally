@@ -30,7 +30,7 @@ const command = fc.oneof(
   fc.record({ t: fc.constant('withdraw'), acct, svc, amount }),
   fc.record({ t: fc.constant('move'), acct, from: svc, to: svc, amount }),
   fc.record({ t: fc.constant('transfer'), acct, to: acct, amount }),
-  fc.record({ t: fc.constant('credit'), acct, svc, amount }),
+  fc.record({ t: fc.constant('credit'), acct, svc, amount, into: fc.constantFrom(undefined, 'balance', 'allowance') }),
   fc.record({ t: fc.constant('rule'), acct, svc, refill: amount, below: fc.integer({ min: 0, max: 100 }), cap: amount }),
   fc.record({ t: fc.constant('refund'), pick: fc.nat(), amount }),
   fc.record({ t: fc.constant('external_refund'), pick: fc.nat(), amount }),
@@ -75,7 +75,7 @@ function run(commands) {
         case 'withdraw': write('withdraw', { principal: user(c.acct), service: c.svc, amount_microdollars: c.amount }); break;
         case 'move': write('move', { principal: user(c.acct), from: c.from, to: c.to, amount_microdollars: c.amount }); break;
         case 'transfer': write('transfer', { principal: user(c.acct), to: c.to, amount_microdollars: c.amount }); break;
-        case 'credit': write('service_credit', { principal: service(c.svc), account: c.acct, amount_microdollars: c.amount }); break;
+        case 'credit': write('service_credit', { principal: service(c.svc), account: c.acct, amount_microdollars: c.amount, into: c.into }); break;
         case 'rule': write('set_rule', { principal: user(c.acct), service: c.svc, refill_to: c.refill, when_below: Math.min(c.below, c.refill), max_per_month: c.cap }); break;
         case 'refund': if (payments.length) write('refund_create', { principal: OPERATOR, refund_id: `rf_${++n}`, payment_id: pickPayment(c.pick), amount_microdollars: c.amount }); break;
         case 'external_refund': if (payments.length) L.object.call('external_refund', { stripe_refund_id: `re_${++n}`, payment_intent: `pi_${pickPayment(c.pick)}`, amount_microdollars: c.amount }); break;

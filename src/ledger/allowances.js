@@ -83,7 +83,8 @@ export function allocate(book, principal, acct, service, amount) {
  * Sets (or with `refill_to: 0` removes) the auto-allowance rule for (acct, service). When the
  * service asks for a lease and the hold's free part is below `when_below` (or below what the
  * service asks for), the ledger tops the hold up to `refill_to` from the user's balance, at most
- * `max_per_month` per UTC month. A service can never move money into a hold any other way.
+ * `max_per_month` per UTC month. A service never moves the user's balance into a hold any other
+ * way; it can only pay a hold of its own from its own revenue (`service_credit` into the allowance).
  */
 export function setRule(book, acct, service, { refill_to, when_below, max_per_month }) {
   activeService(book, service); assertAcct(acct);

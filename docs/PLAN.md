@@ -244,7 +244,7 @@ enforced here:**
 | `withdraw` | `hold:A:S` → `user:A` | A (lease-gated, §4.4) or S |
 | `hold_move` | `hold:A:S1` → `hold:A:S2` | A (lease-gated on S1) |
 | `settle` | `hold:A:S` → `revenue:S` | S only, ≤ the hold's balance |
-| `service_credit` | `revenue:S` → `user:B` (goodwill, corrections, alias-sale proceeds, funding the operator's own payer balance) | S or the operator, ≤ `revenue:S` |
+| `service_credit` | `revenue:S` → `user:B` (goodwill, corrections, alias-sale proceeds, funding the operator's own payer balance), or with `into: allowance` → `hold:B:S` (SubEtha's funded-invite credit, spendable there at once; never another service's hold) | S or the operator, ≤ `revenue:S` |
 | `transfer` | `user:A` → `user:B`, A ≠ B | A only; limits in §9 Q7 |
 | `refund` | `user:A` → `stripe:clearing` | operator, or a `charge.refunded` webhook; ≤ A's balance and ≤ the payment's unrefunded credit |
 | `dispute` | `user:A` → `stripe:clearing`, plus the shortfall and dispute fee via `stripe:fees` | webhook only |
@@ -387,7 +387,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 |-------|---------|
 | `POST /v1/service/leases` `{ account, want_microdollars }` | sync: applies the auto rule if needed; returns hold, lease, `withdrawal_pending` |
 | `POST /v1/service/settlements` `[{ account, amount_microdollars, settlement_id, lease_want, ack_withdrawal }]` | **batch of users in one request**; per-user result |
-| `POST /v1/service/credits` `{ account, amount_microdollars, reason }` | `service_credit` |
+| `POST /v1/service/credits` `{ account, amount_microdollars, reason, into? }` | `service_credit`; `into: "allowance"` pays `hold:<account>:<service>` instead of the balance |
 | `GET /v1/service/accounts/{acct}` | lease state and `topups_12mo_microdollars` (T13) |
 | `POST /v1/service/signups` `{ account, credit_microdollars, return_url }` | Paid sign-up (T14): a Checkout for an account tally has never seen; the webhook books the top-up and moves the whole credit into `hold:<account>:<service>` in the same transaction |
 
@@ -503,6 +503,13 @@ service's pricing doc and here.
   89), renew 27 (25), decision 18 (15), read 12 (9), token 12 (9), login 18 (15), gate 25 (22),
   address list 245 (242), and the others 2–4 µ$ higher. Details are in DBA's
   `docs/business/pricing.md`.
+- **SubEtha (2026-12-09):** SubEtha keeps its own floor (every SKU at least a 15% margin at every
+  tier), with tally's term added: every SKU passes after the 0.21% proportional share. A direct
+  account charge (`site_event`) also writes four rows when it draws on the meter: the pool entry,
+  its balance and ref rows, and the meter state. That put it at 7%, so it went from 44 to 49 µ$.
+  Publishes and deliveries draw through topic leases and reservations, and pay the meter's row
+  writes once per lease or reservation. The 4.5% + $0.35 top-up fee is gone (Q3). Details are in
+  SubEtha's `pricing/costs.yaml` and `docs/pricing.md`.
 - **hashbin (2026-12-09):** prices unchanged, and not yet re-checked against the floor (backlog).
   Hashbin charges whole cents (1¢ = 10,000 µ$), against which the meter's extra row write (about
   1 µ$) and the 0.21% proportional share are small; downloads go through a float that charges the

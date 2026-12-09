@@ -28,6 +28,7 @@ plan's recommendations for everything else.
 | T21 | Stripe client | Raw `fetch` to Stripe's REST API, with `env.STRIPE_FETCH` replaceable in tests, as SubEtha does. tally doesn't depend on the `stripe` SDK. Webhooks are verified with WebCrypto HMAC-SHA256 and a 300-second tolerance. |
 | T22 | Property-test library | `fast-check`, as a dev dependency only. No sibling has a property-test library. |
 | T23 | Durable Object test storage | Tests run the real SQL schema, including its triggers, on Node 22's built-in `node:sqlite` through an adapter that copies `ctx.storage.sql` and `transactionSync`. |
+| T24 | Service credit into an allowance | `service_credit` may pay `hold:<acct>:<service>` of the crediting service (`into: "allowance"`), as well as the user's balance. SubEtha's funded-invite credit must be spendable there at once. The money still only leaves `revenue:S` for the user, and only into S's own hold, so the closed loop holds. It is one posting, so it doesn't count against auto-allowance limits the way a `system:auto` allocation would. The owner chose this on 2026-12-09. |
 
 ## T1 — why a SQLite Durable Object
 

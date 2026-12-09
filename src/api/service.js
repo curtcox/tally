@@ -23,7 +23,7 @@ export function settlements({ env, principal, body }) {
 }
 
 export const credit = ({ env, principal, body, idempotency }) =>
-  ledger(env, 'service_credit', { principal, account: body.account, amount_microdollars: body.amount_microdollars, reason: typeof body.reason === 'string' ? body.reason : undefined, ...idempotency });
+  ledger(env, 'service_credit', { principal, account: body.account, amount_microdollars: body.amount_microdollars, reason: typeof body.reason === 'string' ? body.reason : undefined, into: body.into, ...idempotency });
 
 export const account = ({ env, principal, params }) => ledger(env, 'account_view', { principal, account: params.account });
 

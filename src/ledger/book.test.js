@@ -152,6 +152,15 @@ describe('posting rules, one per kind', () => {
     expect(() => move('service_credit', service('cronly'), 'revenue:cronly', 'user:bob', 701)).toThrow(/Not enough funds/);
   });
 
+  it('service_credit: into the same service\'s allowance, never another\'s', () => {
+    topup(); move('allocate', user('alice'), 'user:alice', 'hold:alice:cronly', 1000);
+    move('settle', service('cronly'), 'hold:alice:cronly', 'revenue:cronly', 1000);
+    move('service_credit', service('cronly'), 'revenue:cronly', 'hold:bob:cronly', 400);
+    expect(book.balance('hold:bob:cronly')).toBe(400);
+    expect(() => move('service_credit', service('cronly'), 'revenue:cronly', 'hold:bob:hashbin', 1)).toThrow(/its own allowances/);
+    expect(() => move('service_credit', OPERATOR, 'revenue:cronly', 'hold:bob:hashbin', 1)).toThrow(/its own allowances/);
+  });
+
   it('transfer: user to a different user, by the sender', () => {
     topup();
     move('transfer', user('alice'), 'user:alice', 'user:bob', 2_000_000);

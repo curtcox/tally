@@ -176,6 +176,15 @@ describe('services (keys)', () => {
     expect((await t.service(key, 'POST', '/v1/service/credits', { body: { account: 'alice', amount_microdollars: 200_000, reason: 'outage' } })).status).toBe(200);
     expect((await t.service(key, 'POST', '/v1/service/credits', { body: { account: 'alice', amount_microdollars: 400_000 } })).status).toBe(402);
   });
+
+  it('credits into the user\'s allowance for this service with into: allowance', async () => {
+    await t.service(key, 'POST', '/v1/service/leases', { body: { account: 'alice', want_microdollars: 1_000_000 } });
+    await t.service(key, 'POST', '/v1/service/settlements', { body: { items: [{ settlement_id: 's1', account: 'alice', amount_microdollars: 500_000 }] } });
+    const before = (await t.service(key, 'GET', '/v1/service/accounts/bob')).body.held_microdollars;
+    expect((await t.service(key, 'POST', '/v1/service/credits', { body: { account: 'bob', amount_microdollars: 300_000, reason: 'invite', into: 'allowance' } })).status).toBe(200);
+    expect((await t.service(key, 'GET', '/v1/service/accounts/bob')).body.held_microdollars).toBe(before + 300_000);
+    expect((await t.service(key, 'POST', '/v1/service/credits', { body: { account: 'bob', amount_microdollars: 1, into: 'elsewhere' } })).status).toBe(400);
+  });
 });
 
 describe('operator', () => {
