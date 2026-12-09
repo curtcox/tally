@@ -57,6 +57,7 @@ backlog items. Reference them in commits.
 | Agent-started top-up cap (was B7) | ✅ | `src/auth/agents.js`, `src/ledger/agent-topups.js`: a top-up an agent browser starts counts against $50 per account per 24 hours (`AGENT_TOPUP_DAILY_MICRODOLLARS`), paid or not, keyed by its Idempotency-Key; past it `403 agent_topup_cap`. The booked top-up's memo says which agent, and the statement page warns. It replaces DBA's cap (DBA OA §13.3), which went with DBA's Checkout. Tests: `src/api/agent-topups.test.js`. DBA's live check 1.2(c) now happens at tally |
 | Operator export (was B4) | ✅ | `GET /v1/admin/export?part=balances\|journal` (`src/ledger/export.js`): the whole book in pages that make one snapshot at `as_of_seq`, even while postings arrive. Balances sum to zero, and the journal replays to them (`src/ledger/export.test.js`) |
 | Refunds Stripe fails later (was B3) | ✅ | `refund.failed`, or `refund.updated` to `failed` or `canceled`: the webhook reverses the refund's booking once, whether tally made the refund or it came from the dashboard. The money goes back to the user's balance, and a dashboard refund's loss comes back off `stripe:fees` (T25, `recordFailedRefund` in `src/ledger/payments.js`). Tests: `src/payments/stripe.test.js` and a property-test command |
+| Recent sign-in for operator routes (was B6) | ✅ | Operator routes also need a `DBA-Confirmation` approved within `OPERATOR_RECENT_SECONDS` (900) and not by timeout, checked offline (`requireRecentSignIn` in `src/auth/principal.js`). Bearer access tokens can't carry one, so the owner uses a device credential issued with `confirm` (DBA spec/credential.md §9) and confirms it before an operator session. LocalDev is unchanged. Tests: `src/index.test.js` |
 | Measured `OPERATIONS` count for breakeven (PLAN §7) | ✅ | `src/costs.js`, checked exactly by `src/costs.test.js` (the test storage counts billed rows, indexes included). A settlement writes 16 rows and its replay 0, so S is 19 µ$, inside the 21 the services price against |
 
 ## Launch blockers
@@ -64,7 +65,7 @@ backlog items. Reference them in commits.
 | ID | Item | Status | Owner | Notes |
 |----|------|--------|-------|-------|
 | L1 | Enable deployment | ⬜ | `ops` | Set the repository variable `TALLY_DEPLOY_ENABLED=true` and the secrets in `wrangler.toml` |
-| L2 | Register tally as a DBA first-party audience | ⬜ | `dba` | PLAN §8.0: audience `tally.devicebasedauth.org`, actions `tally:statement:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`, `tally:admin` |
+| L2 | Register tally as a DBA first-party audience | ⬜ | `dba` | PLAN §8.0: audience `tally.devicebasedauth.org`, actions `tally:statement:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`, `tally:admin`. The owner's credential with `tally:admin` must carry `confirm` (gates and `every_s`), because operator routes need a recent confirmation (was B6) |
 | L3 | Stripe products and webhook | ⬜ | `ops` | A "credit" product and a "card payment cost" product; webhook to `/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created` |
 | L4 | Live test-mode check | ⬜ | `ops` | One top-up, refund and dispute in Stripe test mode against a deployed preview |
 | L5 | `LAUNCH_APPROVED=true` | ⬜ | `ops` | Owner approval opens top-ups |
@@ -85,4 +86,3 @@ backlog items. Reference them in commits.
 | B1 | Saved-card auto-recharge (T12) | `code` | |
 | B2 | Archive old entries to R2 (T20) | `code` | |
 | B5 | Joined-view summary for DBA (`summary_url`) | `code` | Discovery says `null` until then |
-| B6 | Recent sign-in for operator routes | `code` | PLAN §4.7: today the owner's DBA credential with `tally:admin` plus the operator key |

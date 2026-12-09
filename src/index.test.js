@@ -201,6 +201,27 @@ describe('operator', () => {
     expect((await t.operator('GET', '/v1/admin/books')).status).toBe(200);
   });
 
+  it('needs a recent sign-in: a confirmation from the last 15 minutes that someone answered (B6)', async () => {
+    const books = options => t.operator('GET', '/v1/admin/books', options);
+    expect((await books({ confirmation: { ago: 60 } })).status).toBe(200);
+    expect((await books({ confirmation: { ago: 890 } })).status).toBe(200);
+    for (const confirmation of [false, { ago: 1000 }, { by_timeout: true }, { ago: -600 }]) {
+      const r = await books({ confirmation });
+      expect(r.status).toBe(403);
+      expect(r.body).toMatchObject({ code: 'recent_sign_in_required', max_age_s: 900 });
+    }
+    // A confirmation for another audience, or another credential, does not verify at all.
+    expect((await books({ confirmation: { aud: ['hashbin.org'] } })).body.code).toBe('confirmation_wrong_audience');
+    const other = await t.dba.device({ acct: 'owner' });
+    expect((await books({ headers: { 'DBA-Confirmation': await other.confirmation() } })).body.code).toBe('confirmation_wrong_credential');
+    // A bearer access token cannot carry one, so it never reaches operator routes.
+    const token = (await t.dba.accessToken({ acct: 'owner' })).token;
+    expect((await t.call('GET', '/v1/admin/books', { headers: { Authorization: `Bearer ${token}`, 'X-Operator-Key': OPERATOR_KEY } })).body.code).toBe('recent_sign_in_required');
+    // The window is a setting.
+    t.env.OPERATOR_RECENT_SECONDS = '300';
+    expect((await books({ confirmation: { ago: 400 } })).body.code).toBe('recent_sign_in_required');
+  });
+
   it('is closed when the operator key is missing or short', async () => {
     t.env.OPERATOR_KEY = 'short';
     expect((await t.operator('GET', '/v1/admin/books')).status).toBe(503);

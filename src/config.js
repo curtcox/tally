@@ -12,7 +12,9 @@ const DEFAULTS = Object.freeze({
   NEW_ACCOUNT_DEPOSIT_CAP_CENTS: 2_000,
   NEW_ACCOUNT_DAYS: 7,
   // Credit an agent browser may start per account in any 24 hours (STATUS B7; DBA OA §13.3: $50).
-  AGENT_TOPUP_DAILY_MICRODOLLARS: 50_000_000
+  AGENT_TOPUP_DAILY_MICRODOLLARS: 50_000_000,
+  // How recent the operator's sign-in must be: a DBA confirmation issued this many seconds ago at most (STATUS B6).
+  OPERATOR_RECENT_SECONDS: 900
 });
 
 /** The effective limits for this deployment: defaults, overridden by integer env variables. */

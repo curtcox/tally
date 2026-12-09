@@ -56,7 +56,9 @@ function verifier(env) {
 export const hasDbaCredential = request => !!credentialFromRequest(request);
 
 /**
- * Verifies the request's DBA credential and decides `action`. Returns `{ acct, credential_id }`.
+ * Verifies the request's DBA credential and decides `action`. Returns `{ acct, credential_id, kind,
+ * confirmation }`: `kind` is `device` or `access`, and `confirmation` the verified payload of a
+ * `DBA-Confirmation` header (signature and binding checked, not its time), or null.
  * Throws 401 for a bad or revoked credential, 403 when the grants do not allow the action, and
  * 503 when DBA's keys or status lists cannot be fetched.
  */
@@ -73,5 +75,5 @@ export async function authenticateDba(request, env, action) {
       decision.online_required ? `Your grant for ${action} needs an online check, which tally does not make; grant it without gates` : `Your devicebasedauth.org grants do not allow ${action}`,
       { action });
   }
-  return { acct: auth.payload.acct, credential_id: auth.payload.cid };
+  return { acct: auth.payload.acct, credential_id: auth.payload.cid, kind: auth.kind, confirmation: auth.confirmation ?? null };
 }

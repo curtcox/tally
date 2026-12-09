@@ -342,8 +342,12 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
   instead would make tally depend on DBA being up for every settlement (§9 Q9).
 - **Operator** routes (opening balances, reversals, refunds, freezes, service registration) need
   the operator's DBA credential (account `OPERATOR_ACCOUNT`, action `tally:admin`) *and* the
-  separate operator key in `X-Operator-Key`. A recent-sign-in requirement is not enforced yet
-  (STATUS B6).
+  separate operator key in `X-Operator-Key`, *and* a recent sign-in: a DBA confirmation
+  (`DBA-Confirmation`, DBA spec/credential.md §9) that the owner's gates approved within
+  `OPERATOR_RECENT_SECONDS` (15 minutes), not by timeout. tally checks it offline. So the owner's
+  admin credential is a device credential issued with `confirm` (bearer access tokens cannot carry
+  a confirmation). Before an operator session, its device asks DBA to confirm it
+  (`POST /api/v1/credentials/{cid}/confirm`).
 - **Secrets** never appear in logs or responses. Payment data stays with Stripe; services never see
   it.
 

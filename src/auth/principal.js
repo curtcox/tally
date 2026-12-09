@@ -5,8 +5,10 @@
  * - `USER`: a DBA credential allowing the route's action. The principal is the credential's account.
  * - `SERVICE`: `Authorization: Service tly_<service>_<secret>`. Only the key's SHA-256 is stored
  *   (T9). The key alone decides which service is asking; a request body never does.
- * - `OPERATOR`: the owner's DBA credential (account `OPERATOR_ACCOUNT`, action `tally:admin`) *and*
- *   `X-Operator-Key: OPERATOR_KEY`. One stolen factor is not enough to post reversals or refunds.
+ * - `OPERATOR`: the owner's DBA device credential (account `OPERATOR_ACCOUNT`, action `tally:admin`)
+ *   *and* `X-Operator-Key: OPERATOR_KEY`, *and* a recent sign-in: a `DBA-Confirmation` the owner's
+ *   gates approved within `OPERATOR_RECENT_SECONDS` (STATUS B6). One stolen factor is not enough to
+ *   post reversals or refunds, and a stolen device is not enough for long.
  * - `LOCAL`: local development only (`ENVIRONMENT=local`).
  *
  * In local mode `Authorization: LocalDev <acct>` stands in for a DBA credential, and
@@ -17,6 +19,7 @@ import { isAcct, isService } from '../ledger/accounts.js';
 import { ledger, sha256Hex } from '../ledger-client.js';
 import { safeEqual } from '../payments/stripe.js';
 import { ACTIONS, authenticateDba } from './dba.js';
+import { limits } from '../config.js';
 
 export const ACCESS = Object.freeze({ PUBLIC: 'PUBLIC', USER: 'USER', SERVICE: 'SERVICE', OPERATOR: 'OPERATOR', LOCAL: 'LOCAL' });
 
@@ -69,11 +72,35 @@ async function operatorPrincipal(request, env) {
   if (!env.OPERATOR_ACCOUNT || typeof expected !== 'string' || (expected.length < 32 && !isLocal(env))) {
     throw new LedgerError(503, 'operator_unconfigured', 'Operator access is not configured');
   }
-  const acct = await userAccount(request, env, ACTIONS.ADMIN);
-  if (acct !== env.OPERATOR_ACCOUNT || !safeEqual(request.headers.get('X-Operator-Key') ?? '', expected)) {
+  const local = scheme(request).name === 'LocalDev';
+  const auth = local ? { acct: await userAccount(request, env, ACTIONS.ADMIN) } : await authenticateDba(request, env, ACTIONS.ADMIN);
+  if (auth.acct !== env.OPERATOR_ACCOUNT || !safeEqual(request.headers.get('X-Operator-Key') ?? '', expected)) {
     throw new LedgerError(403, 'forbidden', 'Operator access only');
   }
-  return { type: 'operator', id: acct };
+  if (!local) requireRecentSignIn(auth, env);
+  return { type: 'operator', id: auth.acct };
+}
+
+const CLOCK_SKEW_S = 60;
+
+/**
+ * A recent sign-in, checked offline (STATUS B6): DBA confirmations (DBA spec/credential.md §9) are
+ * signed by DBA after the credential's `confirm.gates` approved the device, so one issued minutes
+ * ago shows the owner just approved. The verifier has checked its signature and that it belongs to
+ * this credential and device key; its time is checked here. One that passed because nobody
+ * answered (`by_timeout`) does not count. Access tokens cannot carry one.
+ */
+function requireRecentSignIn(auth, env) {
+  const maxAge = limits(env).OPERATOR_RECENT_SECONDS;
+  const now = Math.floor(Date.now() / 1000);
+  const c = auth.confirmation;
+  const recent = auth.kind === 'device' && c && c.by_timeout === false &&
+    c.iat <= now + CLOCK_SKEW_S && c.iat >= now - maxAge - CLOCK_SKEW_S && c.exp > now - CLOCK_SKEW_S;
+  if (!recent) {
+    throw new LedgerError(403, 'recent_sign_in_required',
+      `Operator routes need a recent sign-in: confirm this device on devicebasedauth.org (POST /api/v1/credentials/{cid}/confirm) and send the confirmation as DBA-Confirmation; it counts for ${maxAge} seconds`,
+      { max_age_s: maxAge });
+  }
 }
 
 /**

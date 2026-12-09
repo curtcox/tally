@@ -21,7 +21,8 @@ DBA_ISSUER = "https://devicebasedauth.org"
 # Required secrets, uploaded by CI before deployment:
 # STRIPE_SECRET_KEY (restricted: Checkout Sessions write, PaymentIntents read, Refunds write),
 # STRIPE_WEBHOOK_SECRET, OPERATOR_KEY (32+ random characters; operator routes also need
-# OPERATOR_ACCOUNT's DBA credential).
+# OPERATOR_ACCOUNT's DBA device credential and a DBA confirmation from the last
+# OPERATOR_RECENT_SECONDS, default 900).
 # Required vars: OPERATOR_ACCOUNT (the owner's DBA account id), STRIPE_CREDIT_PRODUCT_ID,
 # STRIPE_CARD_COST_PRODUCT_ID. LAUNCH_APPROVED=true opens top-ups.
 # Optional vars (defaults in src/config.js): TRANSFER_MIN_MICRODOLLARS, TRANSFER_DAILY_MICRODOLLARS,

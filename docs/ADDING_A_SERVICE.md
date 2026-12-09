@@ -47,7 +47,8 @@ the cached payer. subetha's `payerChanged(before)` shows the order.
 
 ```bash
 curl -X POST https://tally.devicebasedauth.org/v1/admin/services \
-  -H "Authorization: DBA <owner credential with tally:admin>" -H "X-Operator-Key: $OPERATOR_KEY" \
+  -H "Authorization: DBA <owner credential with tally:admin>" -H "DPoP: <proof>" \
+  -H "DBA-Confirmation: <confirmation from the last 15 minutes>" -H "X-Operator-Key: $OPERATOR_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"id":"<service>","name":"<service>.org","settings":{"settle_max_age_ms":604800000,"lease_ttl_ms":2592000000}}'
 ```

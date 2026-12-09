@@ -66,8 +66,14 @@ export async function makeEnv(overrides = {}) {
     async user(acct, method, path, options = {}) {
       return t.call(method, path, { ...options, headers: { ...(await t.as(acct, method, path, options.grants)), ...(options.headers ?? {}) } });
     },
+    /**
+     * A request as the operator: the owner's device credential, the operator key and, unless
+     * `confirmation` is false, a confirmation issued `confirmation.ago` seconds back (STATUS B6).
+     */
     async operator(method, path, options = {}) {
-      return t.user(env.OPERATOR_ACCOUNT, method, path, { ...options, headers: { 'X-Operator-Key': OPERATOR_KEY, ...(options.headers ?? {}) } });
+      const device = await dba.device({ acct: env.OPERATOR_ACCOUNT });
+      const confirm = options.confirmation === false ? {} : { 'DBA-Confirmation': await device.confirmation(options.confirmation ?? {}) };
+      return t.call(method, path, { ...options, headers: { ...(await device.headers(method, `${ORIGIN}${path}`)), 'X-Operator-Key': OPERATOR_KEY, ...confirm, ...(options.headers ?? {}) } });
     },
     /** Registers a service through the operator route and returns its key. */
     async registerService(id, settings = {}) {

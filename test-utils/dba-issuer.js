@@ -5,8 +5,8 @@
  * has its own issuer URL, so the per-isolate verifier cache never mixes keys between tests.
  */
 import { issuerSigner, jwksFor, signCredential, signAccessToken, signStatusList } from '../src/vendor/devicebasedauth/issuer.js';
-import { createProof } from '../src/vendor/devicebasedauth/credential.js';
-import { generateKeyPair, exportPublicJwk, jwkThumbprint } from '../src/vendor/devicebasedauth/jose.js';
+import { createProof, CONFIRMATION_TYP } from '../src/vendor/devicebasedauth/credential.js';
+import { generateKeyPair, exportPublicJwk, jwkThumbprint, signJws } from '../src/vendor/devicebasedauth/jose.js';
 import { setBit } from '../src/vendor/devicebasedauth/status-list.js';
 
 export const AUDIENCE = 'tally.devicebasedauth.org';
@@ -39,6 +39,12 @@ export async function fakeDbaIssuer() {
         credential, payload,
         async headers(method, url) {
           return { Authorization: `DBA ${credential}`, DPoP: await createProof({ privateKey: keys.privateKey, publicJwk, method, url, credential }) };
+        },
+        /** A confirmation for this credential (DBA spec/credential.md §9), issued `ago` seconds back. */
+        confirmation({ ago = 0, by_timeout = false, every = 3600, aud: confirmedFor = payload.aud } = {}) {
+          const iat = Math.floor(Date.now() / 1000) - ago;
+          return signJws({ typ: CONFIRMATION_TYP, kid: signer.kid }, { iss: issuer, sub: payload.sub, aud: confirmedFor, cid: payload.cid, cnf: payload.cnf, iat, exp: iat + every,
+            gates: [{ kind: 'dba-device', by: by_timeout ? 'timeout' : 'answer' }], by_timeout }, signer.key);
         }
       };
     },
