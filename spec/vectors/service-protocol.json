@@ -1,0 +1,960 @@
+{
+ "version": 1,
+ "vectors": [
+  {
+   "id": "lease-within-hold",
+   "says": "A lease is the smaller of what is asked for and the hold.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 1000000,
+       "leased_microdollars": 400000
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 5000000
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "leased_microdollars": 1000000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "lease-never-shrinks",
+   "says": "Asking for less leaves the outstanding lease alone.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 0
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "leased_microdollars": 400000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "lease-no-hold",
+   "says": "An account with no allowance gets a lease of 0, not an error.",
+   "steps": [
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 0,
+       "leased_microdollars": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "settle-accepts-leased",
+   "says": "A settlement moves consumed money and reduces the lease and hold.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 150000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "accepted_microdollars": 150000,
+         "rejected_microdollars": 0,
+         "held_microdollars": 850000,
+         "leased_microdollars": 250000
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "settle-capped-by-lease",
+   "says": "More than the lease is rejected, never owed.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 500000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "accepted_microdollars": 400000,
+         "rejected_microdollars": 100000,
+         "held_microdollars": 600000,
+         "leased_microdollars": 0
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "settle-replay",
+   "says": "The same settlement_id and item replays the first answer and posts nothing.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 150000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "accepted_microdollars": 150000
+        }
+       ]
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 150000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "accepted_microdollars": 150000,
+         "held_microdollars": 850000
+        }
+       ]
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "GET",
+     "path": "/v1/service/accounts/$u",
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 850000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "settle-reused-id",
+   "says": "The same settlement_id with another amount is refused, and nothing moves.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 150000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "accepted_microdollars": 150000
+        }
+       ]
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 200000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "status": 409
+        }
+       ]
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "GET",
+     "path": "/v1/service/accounts/$u",
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 850000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "settle-renews-lease",
+   "says": "lease_want_microdollars renews the lease in the same call.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 300000,
+        "lease_want_microdollars": 400000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "accepted_microdollars": 300000,
+         "held_microdollars": 700000,
+         "leased_microdollars": 400000
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "settle-items-independent",
+   "says": "One refused item does not undo the others.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": -1
+       },
+       {
+        "settlement_id": "$s2",
+        "account": "$u",
+        "amount_microdollars": 1000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "status": 400,
+         "code": "invalid_amount"
+        },
+        {
+         "accepted_microdollars": 1000
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "withdrawal-waits-for-lease",
+   "says": "A withdrawal takes the unleased part now; the leased part waits for the service to acknowledge.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc/withdraw",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "moved_microdollars": 600000,
+       "pending_microdollars": 400000
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 400000,
+       "withdrawal_pending": true
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 100000,
+        "ack_withdrawal": true
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "accepted_microdollars": 100000,
+         "held_microdollars": 0,
+         "leased_microdollars": 0,
+         "withdrawal_pending": false
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "credit-to-allowance",
+   "says": "A service may return settled money to the user's allowance for it.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 400000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$s1",
+        "account": "$u",
+        "amount_microdollars": 300000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "results": [
+        {
+         "accepted_microdollars": 300000
+        }
+       ]
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/credits",
+     "body": {
+      "account": "$u",
+      "amount_microdollars": 100000,
+      "into": "allowance"
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "GET",
+     "path": "/v1/service/accounts/$u",
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 800000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "credit-only-own-revenue",
+   "says": "A service cannot give away more than it has earned.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/credits",
+     "body": {
+      "account": "$u",
+      "amount_microdollars": 1
+     },
+     "expect": {
+      "status": 402
+     }
+    }
+   ]
+  },
+  {
+   "id": "idempotency-key",
+   "says": "A key with another body is refused; without a key a write is refused.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 1000
+     },
+     "key": "$k1",
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 1000
+     },
+     "key": "$k1",
+     "expect": {
+      "status": 200,
+      "body": {
+       "leased_microdollars": 1000
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 2000
+     },
+     "key": "$k1",
+     "expect": {
+      "status": 409,
+      "body": {
+       "code": "idempotency_key_reused"
+      }
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 1000
+     },
+     "expect": {
+      "status": 400,
+      "body": {
+       "code": "idempotency_key_required"
+      }
+     },
+     "key": ""
+    }
+   ]
+  },
+  {
+   "id": "service-auth",
+   "says": "Service routes take a service key, not a user's credential.",
+   "steps": [
+    {
+     "as": "none",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 1
+     },
+     "expect": {
+      "status": 401
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 1
+     },
+     "expect": {
+      "status": 401
+     }
+    }
+   ]
+  }
+ ]
+}

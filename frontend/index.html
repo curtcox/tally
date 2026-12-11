@@ -15,6 +15,7 @@
     <section id="signin" hidden>
       <p>tally holds your balance for devicebasedauth.org, hashbin.org, cronly.org and subetha.us. It is
         service credit: you spend it on those services, and refunds go back to the card you paid with.</p>
+      <p class="hint">Signing in gives tally your account id. Ledger entries are permanent. <a href="/privacy">What tally records, and who sees it</a></p>
       <button id="signin-button">Sign in with devicebasedauth.org</button>
       <form id="local-signin" hidden><label>Local account <input name="acct" value="local-user"></label> <button>Use</button></form>
     </section>
@@ -31,7 +32,8 @@
         <label>Amount (USD) <input name="amount" inputmode="decimal" value="10.00" required></label>
         <label><input type="checkbox" name="save_card"> Save this card for auto-recharge</label>
         <button>Pay with card</button>
-        <p class="hint">The card payment cost is added on top, so the whole amount becomes credit.</p>
+        <p class="hint">The card payment cost is added on top, so the whole amount becomes credit. Stripe takes the payment and
+          is told your account id; the services can see your total top-ups. <a href="/privacy">Details</a></p>
       </form>
 
       <h2>Auto-recharge</h2>
@@ -68,13 +70,18 @@
         <label>Amount <input name="amount" inputmode="decimal" required></label>
         <label>Note <input name="memo" maxlength="200"></label>
         <button>Send</button>
+        <p class="hint">The recipient sees the amount and your note.</p>
       </form>
 
       <h2>History</h2>
       <table id="history"><thead><tr><th>When</th><th>What</th><th>Account</th><th class="num">Amount</th><th class="num">After</th></tr></thead><tbody></tbody></table>
       <button id="more" hidden>Older</button>
+      <h2>Your data</h2>
+      <p class="hint">Everything tally holds for your account, as a JSON file.</p>
+      <button id="export" class="secondary">Download my data</button>
       <p><button id="signout" class="secondary">Sign out</button></p>
     </section>
   </main>
+  <footer><a href="/privacy">Your information: what tally records and who sees it</a></footer>
 </body>
 </html>

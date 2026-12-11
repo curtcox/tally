@@ -4,6 +4,7 @@
  * this origin and pinned by hash, keeps the key in IndexedDB, and every API call is signed with it.
  * In local mode a LocalDev account stands in.
  */
+import { collectExport } from './export.js';
 import { formatDollars, parseDollars } from './money.js';
 
 const $ = id => document.getElementById(id);
@@ -130,6 +131,16 @@ function wire() {
   $('recharge-off').addEventListener('click', () => api('DELETE', '/v1/recharge').then(() => loadStatement()).catch(e => notice(e.message, 'error')));
   on('transfer', form => api('POST', '/v1/transfers', { to: form.elements.to.value.trim(), amount_microdollars: amountOf(form), memo: form.elements.memo.value || undefined }));
   $('more').addEventListener('click', () => loadStatement(true).catch(e => notice(e.message, 'error')));
+  $('export').addEventListener('click', async () => {
+    $('export').disabled = true;
+    try {
+      const data = await collectExport(at => api('GET', `/v1/export${at ? `?cursor=${encodeURIComponent(at)}` : ''}`));
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const link = Object.assign(document.createElement('a'), { href: url, download: `tally-export-${data.exported_at.slice(0, 10)}.json` });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (error) { notice(error.message, 'error'); } finally { $('export').disabled = false; }
+  });
   $('signout').addEventListener('click', async () => { sessionStorage.removeItem(LOCAL_KEY); await dba?.forget(); location.reload(); });
 }
 

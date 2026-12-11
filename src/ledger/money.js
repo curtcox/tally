@@ -5,6 +5,7 @@
  * src/ledger/no-floats.test.js scans for them.
  */
 import { assert } from './errors.js';
+import { CARD_COST } from '../prices.js';
 
 export const MICRO_PER_CENT = 10_000;
 export const MICRO_PER_DOLLAR = 1_000_000;
@@ -70,5 +71,5 @@ export function centsToMicro(cents) {
  */
 export function cardCostCents(creditCents) {
   assert(Number.isSafeInteger(creditCents) && creditCents > 0, 400, 'invalid_amount', 'credit must be a positive number of cents');
-  return ceilDiv((creditCents + 30) * 1000, 971) - creditCents;
+  return ceilDiv((creditCents + CARD_COST.fixed_cents) * 1000, 1000 - CARD_COST.per_mille) - creditCents;
 }

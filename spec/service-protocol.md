@@ -1,0 +1,84 @@
+# The service protocol, version 1
+
+How a service spends a user's prepaid money through a ledger. Any ledger and any service that
+follow this document work together. [`vectors/service-protocol.json`](vectors/service-protocol.json)
+holds the conformance tests; where this text and the vectors disagree, it is a bug in one of them.
+
+MUST, MUST NOT and MAY have their usual meanings (RFC 2119).
+
+## Terms
+
+- **Account**: a user, named by their devicebasedauth.org account id.
+- **Hold** (an allowance): money a user set aside for one service.
+- **Lease**: the part of a hold the service may spend without asking again.
+- **Settlement**: the service reporting what it spent, which moves that much to its revenue.
+
+Amounts are integers in micro-dollars (1 USD = 1,000,000). A ledger MUST refuse anything else with
+`400 invalid_amount`.
+
+## Requests
+
+Service requests carry `Authorization: Service <key>`. The key names the service; a request body
+never does. A missing or wrong key is `401`.
+
+Writes other than settlements carry an `Idempotency-Key` of 1–255 characters. The ledger MUST
+answer the same key and body with its first answer, and the same key with another body with `409`.
+Without a key it answers `400 idempotency_key_required`.
+
+Errors are `{ error, code, ... }`. Receivers MUST ignore fields they do not know.
+
+## `POST /v1/service/leases`
+
+`{ account, want_microdollars }` gives the account state:
+
+```json
+{ "account": "…", "held_microdollars": 0, "leased_microdollars": 0, "lease_expires_at": 0,
+  "withdrawal_pending": false,
+  "policy": { "settle_count": 1000, "settle_amount_microdollars": 10000, "settle_max_age_ms": 86400000 } }
+```
+
+- The lease becomes the larger of the current lease and `want`, and never more than the hold less
+  what the user is waiting to withdraw.
+- An account with no hold gets a lease of 0, not an error.
+- `lease_expires_at` is in milliseconds since 1970. After it a service MUST NOT spend against the
+  lease until it has renewed it. It may still settle what it spent before.
+- A service SHOULD settle when it reaches any limit in `policy`.
+
+## `POST /v1/service/settlements`
+
+`{ items: [{ settlement_id, account, amount_microdollars, lease_want_microdollars?, ack_withdrawal? }] }`,
+1–500 items, gives `{ results }` in the same order. Each item stands alone: a refused one carries
+`status` and `code` and does not affect the others.
+
+- `settlement_id` is the item's idempotency key. A service MUST store it before sending, and send
+  the same item again after a lost answer. An id reused for a different item gets status 409.
+- The ledger accepts at most the lease. `accepted_microdollars` moved; `rejected_microdollars` did
+  not, and the user never owes it.
+- `lease_want_microdollars` renews the lease as above, after settling.
+- `ack_withdrawal: true` says the service has settled everything it spent. The ledger then ends
+  the lease and lets waiting withdrawals run. A service SHOULD send it when it sees
+  `withdrawal_pending`.
+
+## `POST /v1/service/credits`
+
+`{ account, amount_microdollars, reason?, into? }` pays a user from the service's own revenue, into
+their balance or, with `into: "allowance"`, their hold for this service. More than the service has
+earned is `402`.
+
+## `GET /v1/service/accounts/{account}`
+
+The hold, lease and pending withdrawal for this service's own user.
+
+## Not covered yet
+
+Paid sign-ups (`POST /v1/service/signups`) depend on a payment processor, so they have no vectors.
+Neither does the client library's behavior between requests.
+
+## Running the vectors
+
+Each vector is a list of requests and what must come back; `expect.body` lists fields that must
+match, and others are ignored. Names starting with `$` are placeholders: the runner replaces each
+with a fresh value per vector. `as` is `user:<account>`, `service:<id>` or `none`.
+
+`test/conformance.test.js` runs them in `npm test`. `npm run test:e2e` runs the same file against a
+real local Worker.

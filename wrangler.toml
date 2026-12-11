@@ -8,7 +8,7 @@ routes = [{ pattern = "tally.devicebasedauth.org", custom_domain = true }]
 # Charges due auto-recharges from saved cards every minute (STATUS B1; src/payments/recharge.js).
 # A run with nothing due is one read of the book.
 # Writes each closed month to the ARCHIVE bucket once a day (STATUS B2; src/archive/r2.js). This
-# schedule must equal ARCHIVE_CRON in src/index.js.
+# schedule must equal ARCHIVE_CRON in src/archive/r2.js.
 [triggers]
 crons = ["* * * * *", "17 3 * * *"]
 
@@ -24,6 +24,8 @@ APP_ORIGIN = "https://tally.devicebasedauth.org"
 # The DBA audience (site name) users' credentials must carry (STATUS T2).
 TALLY_AUDIENCE = "tally.devicebasedauth.org"
 DBA_ISSUER = "https://devicebasedauth.org"
+# Where a top-up may send the payer back to, besides tally itself.
+RETURN_ORIGINS = "https://devicebasedauth.org,https://hashbin.org,https://cronly.org,https://subetha.us"
 
 # Required secrets, uploaded by CI before deployment:
 # STRIPE_SECRET_KEY (restricted: Checkout Sessions write, PaymentIntents write, PaymentMethods
@@ -34,7 +36,7 @@ DBA_ISSUER = "https://devicebasedauth.org"
 # Required vars: OPERATOR_ACCOUNT (the owner's DBA account id), STRIPE_CREDIT_PRODUCT_ID,
 # STRIPE_CARD_COST_PRODUCT_ID. LAUNCH_APPROVED=true opens top-ups.
 # Optional vars (defaults in src/config.js): TRANSFER_MIN_MICRODOLLARS, TRANSFER_DAILY_MICRODOLLARS,
-# TRANSFER_HOLD_DAYS, DISPUTE_FEE_MICRODOLLARS.
+# TRANSFER_HOLD_DAYS, DISPUTE_FEE_MICRODOLLARS, LOSS_BUDGET_MICRODOLLARS.
 
 # The whole book lives in one object (docs/DECISIONS.md T1).
 [[durable_objects.bindings]]

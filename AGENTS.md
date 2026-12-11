@@ -20,6 +20,12 @@ about a convention, do what those repos do.
 | Design, API, migration plan | [`docs/PLAN.md`](docs/PLAN.md) |
 | Why it was built this way | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 | Putting a new service on the ledger | [`docs/ADDING_A_SERVICE.md`](docs/ADDING_A_SERVICE.md) |
+| What a user's export holds | [`docs/EXPORT.md`](docs/EXPORT.md) |
+| Bringing production up, in order | [`docs/LAUNCH.md`](docs/LAUNCH.md) |
+| Running your own | [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) |
+| What only a person can do, for lack of REST or MCP | [`docs/GAPS.md`](docs/GAPS.md) |
+| The service protocol, with conformance vectors | [`spec/`](spec/service-protocol.md) |
+| What users are told about their data | [`frontend/privacy.html`](frontend/privacy.html); change it with any change to what is stored, shared or kept |
 
 ## Repository map
 
@@ -29,7 +35,10 @@ src/api/                  Route handlers (user, service, operator, Stripe webhoo
 src/ledger/               Pure ledger code: money.js (integer helpers), accounts.js (ids and types),
                           rules.js (posting rules), schema.js (SQL and append-only triggers),
                           book.js (posting engine), allowances.js (leases, withdrawals, auto rules),
-                          payments.js (top-ups, refunds, disputes), queries.js (statements, books)
+                          payments.js (top-ups, refunds, disputes), loss-budget.js, queries.js (statements, books),
+                          user-export.js (a user's own data)
+src/prices.js             The card cost rule; GET /v1/prices publishes it
+spec/                     The service protocol and its vectors (test/conformance.test.js runs them)
 src/durable-objects/      LedgerDO: the one object that owns the book
 src/auth/                 DBA credentials, service keys, operator, local-dev principals, agent browsers
 src/payments/             stripe.js (Stripe REST over fetch, webhook signatures), recharge.js (auto-recharge run)
@@ -118,34 +127,25 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   T3). There is no top-up fee for fixed costs, and tally's own fixed costs are not published. Plan:
   publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost,
   set from those published fixed costs (§4.2.2a).
-- **§3.1.1** Users have no complete, documented export. `GET /v1/statement` returns only the latest
-  20 payments (`src/ledger/queries.js`), and the full export, `GET /v1/admin/export`, is
-  operator-only. Plan: a user `GET /v1/export` covering balance, holds, rules,
-  leases, payments, refunds, transfers and history, with a documented schema.
-- **§4.3.1, §4.3.2** No loss budget or provider alerts are documented. Fee shortfalls and refund or
-  dispute shortfalls are booked to `stripe:fees`, which may go negative without bound
-  (`src/ledger/accounts.js`, `src/ledger/payments.js`). Plan: state a loss budget, add Stripe and
-  Cloudflare alerts, and refuse or alert when `stripe:fees` passes it.
+- **§4.3.1, §4.3.2** The loss budget (`LOSS_BUDGET_MICRODOLLARS`, B11) stops new money at $500, a
+  provisional figure. No Stripe or Cloudflare alert exists. Plan: the owner confirms the figure and
+  sets the alerts.
 - **§3.3.2** Stripe is not behind a payment-provider adapter. `src/api/user.js` calls Stripe
   directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`,
   `system:stripe`). Plan: add a payments provider interface with provider-neutral account names
   (owner to decide).
-- **§3.3.1** The ledger API and the lease/settlement protocol have no written spec and no
-  conformance vectors; they exist only as tables in `docs/PLAN.md`. Plan: a `spec/` directory with
-  vectors that `@tally/client` and the service tests both run.
-- **§3.3.3, §2.3** There is no self-hosting guide or runbook for running a tally of your own
-  (`docs/ADDING_A_SERVICE.md` covers moving a service onto this one). Local mode conforms. Plan:
-  write the guide.
-- **§4.1.6, §4.2.4** There is no machine-readable prices endpoint. The card-cost rule is
-  hard-coded, not generated from a cost file. Plan: add a cost file and a labeled prices endpoint.
+- **§3.3.1** The service protocol has a spec and vectors (`spec/`, B13), which the ledger passes.
+  `@tally/client`'s own behavior, the user routes and paid sign-ups have none. Plan: add vectors for
+  the client's meter.
 - **§4.1.7** Nothing reconciles meters against the invoice. The per-operation costs, settlement
   included, are measured into `src/costs.js` by row counts on the real schema, but have not been
   checked against a bill. Plan: schedule monthly reconciliation against the Cloudflare invoice.
 - **§4.3.3, §4.3.4, §4.3.5** There is no reserve target and no review log. Books exist only on the
   operator-only `GET /v1/admin/books`. Plan: a reserve model (excluding user balances), published
   aggregate books and a review log.
-- **§10.1, §10.4** There is no privacy or disclosure page. The statement page does not say that
-  Stripe receives the account id, or that services can read a user's 12-month top-up total.
-  Retention ("every entry kept") appears only in DECISIONS.md. Plan: add a disclosure.
 
-Not yet audited: §2.2, §2.4, §3.1.1a, §8.3.2 (versioning of `@tally/client`), §9.3, §10.2.
+- **§8.3.2** `@tally/client` is vendored by copy at 0.1.0, with no tagged releases. Plan: tag a
+  release each time `npm run client:sync` output changes.
+- **§10.2** Every service may read `topups_12mo_microdollars` for its user (T13), and the user can't
+  revoke that. Plan: answer it only while the user has an allowance for that service (owner to
+  decide).

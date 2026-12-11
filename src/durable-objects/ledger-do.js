@@ -20,8 +20,10 @@ import { checkBooks, serviceAccountView, statement, trialBalance } from '../ledg
 import { assertAcct, assertServiceId, holdAccount, openingAccount, userAccount, revenueAccount } from '../ledger/accounts.js';
 import { assertAmount } from '../ledger/money.js';
 import { limits } from '../config.js';
+import { assertWithinBudget, lossBudget } from '../ledger/loss-budget.js';
 import { startAgentTopup } from '../ledger/agent-topups.js';
 import { exportBook } from '../ledger/export.js';
+import { exportAccount } from '../ledger/user-export.js';
 import { accountSummary } from '../ledger/summary.js';
 import { archivePage, listArchives, nextArchive, recordArchive } from '../ledger/archive.js';
 import { claimRecharges, clearRecharge, finishRecharge, rechargeAttempt, saveCard, savedCustomer, setRecharge } from '../ledger/recharge.js';
@@ -34,8 +36,10 @@ const needs = (args, type) => assert(args.principal?.type === type, 403, 'forbid
 export const OPS = {
   // Users
   statement: (book, a, env) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return statement(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit, limits: limits(env) }); },
+  // Everything tally holds for the user (STATUS B9).
+  export_account: (book, a) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return exportAccount(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit }); },
   // When the account opened: the first week's deposit cap (PLAN §4.5) counts from here.
-  topup_context: (book, a) => { needs(a, 'user'); return { account_created_at: book.ensureAccount(userAccount(a.principal.id)).created_at, saved_customer: savedCustomer(book, a.principal.id) }; },
+  topup_context: (book, a, env) => { needs(a, 'user'); assertWithinBudget(book, limits(env)); return { account_created_at: book.ensureAccount(userAccount(a.principal.id)).created_at, saved_customer: savedCustomer(book, a.principal.id) }; },
   // Auto-recharge (STATUS B1). Clearing returns the forgotten Stripe customer for the Worker to delete.
   set_recharge: once((book, a, env) => { needs(a, 'user'); return setRecharge(book, a.principal.id, a, limits(env)); }),
   clear_recharge: once((book, a) => { needs(a, 'user'); return clearRecharge(book, a.principal.id); }),
@@ -64,8 +68,8 @@ export const OPS = {
   }),
   account_view: (book, a) => { needs(a, 'service'); return serviceAccountView(book, a.principal.id, a.account); },
   // A paid sign-up (T14) is only for an account tally has never seen.
-  signup_context: (book, a) => {
-    needs(a, 'service'); assertAcct(a.account);
+  signup_context: (book, a, env) => {
+    needs(a, 'service'); assertAcct(a.account); assertWithinBudget(book, limits(env));
     assert(!book.account(userAccount(a.account)), 409, 'account_exists', 'That account already exists; it adds money with a top-up');
     return { ok: true };
   },
@@ -113,7 +117,7 @@ export const OPS = {
   // A refund Stripe definitively refused: reverse the posting (no idempotency key; once per txn).
   refund_failed: (book, a) => { needs(a, 'operator'); return book.reverse(a.txn_id, a.principal, `Stripe refused refund ${a.refund_id}`); },
   freeze: once((book, a) => { needs(a, 'operator'); setFrozen(book, a.account, a.frozen, a.reason ?? null); return { account: a.account, frozen: !!a.frozen }; }),
-  trial_balance: (book, a) => { needs(a, 'operator'); return trialBalance(book); },
+  trial_balance: (book, a, env) => { needs(a, 'operator'); return { ...trialBalance(book), loss_budget: lossBudget(book, limits(env)) }; },
   export_book: (book, a) => { needs(a, 'operator'); return exportBook(book, a); },
   check: book => checkBooks(book),
   txn: (book, a) => { needs(a, 'operator'); return book.txn(a.txn_id) ?? (() => { throw new LedgerError(404, 'unknown_transaction', 'No such transaction'); })(); }

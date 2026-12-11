@@ -2,8 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeEnv } from '../../test-utils/env.js';
 import { fakeR2 } from '../../test-utils/fake-r2.js';
-import { ARCHIVE_FORMAT, runArchive } from './r2.js';
-import { ARCHIVE_CRON } from '../index.js';
+import { ARCHIVE_CRON, ARCHIVE_FORMAT, runArchive } from './r2.js';
 import { readFileSync } from 'node:fs';
 
 const ARCHIVE = { type: 'system', id: 'archive' };

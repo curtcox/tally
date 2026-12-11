@@ -24,6 +24,14 @@ export function statement({ env, principal, url }) {
   return ledger(env, 'statement', { principal, cursor: url.searchParams.get('cursor'), limit: limit === null ? undefined : Number(limit) });
 }
 
+/** One page of the caller's own export (STATUS B9, docs/EXPORT.md). */
+export function exportAccount({ env, principal, url }) {
+  const limit = url.searchParams.get('limit');
+  // Checked here: NaN would reach the ledger as null, which means "not given".
+  assert(limit === null || Number.isSafeInteger(Number(limit)), 400, 'invalid_limit', 'limit must be an integer');
+  return ledger(env, 'export_account', { principal, cursor: url.searchParams.get('cursor'), limit: limit === null ? undefined : Number(limit) });
+}
+
 /**
  * Starts a top-up: a Stripe Checkout Session for the credit plus the card cost on top (T3). The
  * balance moves only when Stripe's webhook confirms the payment. One an agent browser starts is

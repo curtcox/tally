@@ -3,7 +3,11 @@
  * src/index.js) also checks the books: they sum to zero, every running balance is consistent, no
  * constrained balance is negative and no lease exceeds its hold.
  */
+import { limits } from '../config.js';
+import { settlementCost } from '../costs.js';
 import { ledger } from '../ledger-client.js';
+import { cardCostCents, centsToMicro } from '../ledger/money.js';
+import { CARD_COST } from '../prices.js';
 
 export const VERSION = '0.1.0';
 
@@ -32,6 +36,28 @@ export function siteDiscovery({ env }) {
 /** `GET /v1/config`: what the statement page needs to sign in. Nothing secret. */
 export function config({ env }) {
   return { dba_issuer: env.DBA_ISSUER ?? null, audience: env.TALLY_AUDIENCE ?? null, local: env.ENVIRONMENT === 'local', topups_open: env.LAUNCH_APPROVED === 'true' };
+}
+
+/**
+ * `GET /v1/prices`: what tally charges and what it costs to run, for programs (PRINCIPLES §4.2.4).
+ * The operator and platform label the numbers: another deployment's may differ. tally adds no fee
+ * of its own; the services' prices are theirs to publish.
+ */
+export function prices({ env }) {
+  const lim = limits(env);
+  const example = lim.DEPOSIT_MIN_CENTS;
+  return {
+    operator: env.APP_ORIGIN ?? null, platform: 'cloudflare-workers', currency: 'usd', unit: 'microdollars',
+    topup: {
+      minimum_microdollars: centsToMicro(lim.DEPOSIT_MIN_CENTS), maximum_microdollars: centsToMicro(lim.DEPOSIT_MAX_CENTS),
+      new_account: { maximum_microdollars: centsToMicro(lim.NEW_ACCOUNT_DEPOSIT_CAP_CENTS), days: lim.NEW_ACCOUNT_DAYS },
+      // Added on top of the credit: gross = ceil((credit + fixed) / (1 - per_mille/1000)), in cents.
+      card_cost: { ...CARD_COST, example: { credit_microdollars: centsToMicro(example), card_cost_microdollars: centsToMicro(cardCostCents(example)) } },
+      tally_fee_microdollars: 0
+    },
+    charges: { statement: 0, allowance: 0, transfer: 0, export: 0, settlement: 0 },
+    costs: { settlement_microdollars: settlementCost() }
+  };
 }
 
 /**

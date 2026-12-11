@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import * as entry from './index.js';
 import { API_ROUTES, matchRoute } from './index.js';
 import { ACCESS } from './auth/principal.js';
 import { makeEnv, OPERATOR_KEY } from '../test-utils/env.js';
@@ -28,6 +29,10 @@ describe('routes', () => {
         expect([...declared].some(h => h.name === name), `${file}: ${name} has no route`).toBe(true);
       }
     }
+  });
+
+  it('the entry module exports only functions and objects, or workerd will not start', () => {
+    for (const [name, value] of Object.entries(entry)) expect(['function', 'object'], name).toContain(typeof value);
   });
 
   it('matches paths, prefers literal segments, and answers 404 and 405', async () => {

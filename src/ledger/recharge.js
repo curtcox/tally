@@ -14,6 +14,7 @@
 import { assert } from './errors.js';
 import { assertAcct, userAccount } from './accounts.js';
 import { MICRO_PER_CENT, assertAmount, cardCostCents, centsToMicro, floorDiv } from './money.js';
+import { lossBudget } from './loss-budget.js';
 import { frozen } from './transfers.js';
 
 export const RECHARGE_WINDOW_MS = 86_400_000;
@@ -88,6 +89,8 @@ export function claimRecharges(book, { limits, newId }) {
     if (!row.customer || now - row.started_at > RECHARGE_WINDOW_MS) finishRecharge(book, { id: row.id, status: 'failed', code: row.customer ? 'abandoned' : 'no_saved_card' });
     else if (now - row.started_at >= RECHARGE_RETRY_MS) out.push(charge(row, row.customer));
   }
+  // Past the loss budget (STATUS B11) no new charge starts; the ones above still finish.
+  if (lossBudget(book, limits).reached) return { recharges: out };
   const rules = book.rows("SELECT r.account, r.below, r.amount, c.customer FROM recharge_rules r JOIN saved_cards c ON c.account = r.account WHERE r.status = 'active' ORDER BY r.account");
   for (const rule of rules) {
     if (book.balance(userAccount(rule.account)) >= rule.below || frozen(book, rule.account) !== null) continue;

@@ -8,10 +8,7 @@
  * with the right status. A balance refusal (402) also carries a `topup_url`.
  */
 import { runRecharges } from './payments/recharge.js';
-import { runArchive } from './archive/r2.js';
-
-/** The daily archive run's schedule; it must match wrangler.toml. */
-export const ARCHIVE_CRON = '17 3 * * *';
+import { ARCHIVE_CRON, runArchive } from './archive/r2.js';
 import { LedgerError } from './ledger/errors.js';
 import { sha256Hex } from './ledger-client.js';
 import { ACCESS, authenticate } from './auth/principal.js';
@@ -20,7 +17,7 @@ import * as user from './api/user.js';
 import * as service from './api/service.js';
 import * as operator from './api/operator.js';
 import { stripeWebhook } from './api/stripe-webhook.js';
-import { config, devTopup, health, siteDiscovery } from './api/health.js';
+import { config, devTopup, health, prices, siteDiscovery } from './api/health.js';
 
 export { LedgerDO } from './durable-objects/ledger-do.js';
 export { ReplayCacheDO as DbaReplayCacheDO } from './vendor/devicebasedauth/replay-do.js';
@@ -36,10 +33,13 @@ const MAX_BODY = 256 * 1024;
 export const API_ROUTES = [
   { method: 'GET', path: '/health', access: PUBLIC, handler: health },
   { method: 'GET', path: '/v1/config', access: PUBLIC, handler: config },
+  { method: 'GET', path: '/v1/prices', access: PUBLIC, handler: prices },
   { method: 'GET', path: '/.well-known/dba-site.json', access: PUBLIC, handler: siteDiscovery },
   { method: 'POST', path: '/webhooks/stripe', access: PUBLIC, handler: stripeWebhook, idempotency: false, raw: true },
 
   { method: 'GET', path: '/v1/statement', access: USER, action: ACTIONS.STATEMENT, handler: user.statement },
+  // Everything tally holds for the caller, in pages (STATUS B9, docs/EXPORT.md).
+  { method: 'GET', path: '/v1/export', access: USER, action: ACTIONS.STATEMENT, handler: user.exportAccount },
   // DBA's joined view reads it with a `joined-view` service token (STATUS B5).
   { method: 'GET', path: '/v1/dba/summary', access: USER, action: ACTIONS.ACCOUNT_READ, serviceToken: 'joined-view', handler: user.summary },
   { method: 'POST', path: '/v1/topups', access: USER, action: ACTIONS.TOPUP, handler: user.topup },

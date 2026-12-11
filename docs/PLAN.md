@@ -2,8 +2,8 @@
 
 **Status:** Phase 0 is done and reviewed (2026-12-09). The owner approved the SQLite Durable Object
 and accepted the recommendations for every other question; [DECISIONS.md](DECISIONS.md) records
-them as T1–T23. **Phase 1 (building tally) is built and tested;** what remains before launch is
-owner and DBA work ([STATUS.md](../STATUS.md) L1–L5). Phase 2 has not started.
+them as T1–T23. **Phases 1 and 2 are built and tested;** owner and DBA work is left
+([STATUS.md](../STATUS.md) L1–L5).
 
 **Contents**
 
@@ -384,8 +384,9 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 |-------|---------|
 | `GET /v1/dba/summary` | The account summary in the shape DBA's joined view reads from every site (DBA `todo/joined_accounts.md` §5.2), plus `allowances` per service. Action `tally:account:read`. It also accepts DBA's `joined-view` service token, if that token lives at most 5 minutes and allows nothing else. Discovery advertises it (`summary_url`, `service_tokens: ["joined-view"]`). Free |
 | `GET /v1/statement?cursor=` | `{ account, balance_microdollars, refundable_microdollars, holds: [{ service, held, leased, lease_expires_at, withdrawal_pending, rule }], history: [...], next_cursor }` |
+| `GET /v1/export?cursor=` | The caller's data: [EXPORT.md](EXPORT.md) |
 | `PUT`/`DELETE /v1/recharge` `{ below_microdollars, amount_microdollars }` | Sets auto-recharge (§4.5; `409 no_saved_card`), or turns it off and deletes the saved card at Stripe |
-| `POST /v1/topups` `{ credit_microdollars, return_url, save_card? }` | Checkout URL. One an agent browser starts (Web Bot Auth headers or a Cloudflare verified bot) counts against `AGENT_TOPUP_DAILY_MICRODOLLARS` ($50) per 24 hours, started or paid; past it, `403 agent_topup_cap`. Its memo and the statement's `agent_topups` name the agent (STATUS B7). `save_card` keeps the card (§4.5) |
+| `POST /v1/topups` `{ credit_microdollars, return_url, save_card? }` | Checkout URL. One an agent browser starts (Web Bot Auth headers or a Cloudflare verified bot) counts against `AGENT_TOPUP_DAILY_MICRODOLLARS` ($50) per 24 hours, started or paid; past it, `403 agent_topup_cap`. Its memo and the statement's `agent_topups` name the agent (B7). `save_card` keeps the card (§4.5) |
 | `POST /v1/allowances/{service}` `{ amount_microdollars }` | allocate |
 | `POST /v1/allowances/{service}/withdraw` `{ amount_microdollars }` | withdraw (lease-gated) |
 | `POST /v1/allowances/move` `{ from, to, amount_microdollars }` | move between one's own holds |

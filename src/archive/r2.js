@@ -11,6 +11,8 @@
 import { ledger } from '../ledger-client.js';
 import { LedgerError } from '../ledger/errors.js';
 
+/** The daily archive run's schedule; it must match wrangler.toml. */
+export const ARCHIVE_CRON = '17 3 * * *';
 export const ARCHIVE_FORMAT = 'tally-archive/1';
 const ARCHIVE = Object.freeze({ type: 'system', id: 'archive' });
 /** Months written per run at most, so a backlog catches up over a few days without a long run. */

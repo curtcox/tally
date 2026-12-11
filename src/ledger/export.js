@@ -16,10 +16,10 @@ import { assert } from './errors.js';
 export const EXPORT_PAGE = Object.freeze({ balances: { size: 1000, max: 5000 }, journal: { size: 500, max: 2000 } });
 
 /** The newest transaction's seq, or 0 for an empty book. */
-const lastSeq = book => book.row('SELECT COALESCE(MAX(seq), 0) AS seq FROM txns').seq;
+export const lastSeq = book => book.row('SELECT COALESCE(MAX(seq), 0) AS seq FROM txns').seq;
 
 /** Cursors are `<as_of_seq>.<position>`; the seq has no dot, so the position may. */
-function readCursor(cursor) {
+export function readCursor(cursor) {
   if (cursor === null || cursor === undefined || cursor === '') return null;
   const text = String(cursor); const dot = text.indexOf('.');
   const asOf = Number(text.slice(0, dot));

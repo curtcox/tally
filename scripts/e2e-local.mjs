@@ -7,6 +7,7 @@
  */
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { VECTORS, localAuth, runVector } from '../test-utils/conformance.mjs';
 import { createMeter, memoryStorage } from '../packages/client/src/index.js';
 
 const PORT = 8790;
@@ -64,6 +65,15 @@ async function main() {
     assert(ledgerCalls === 1, 'one lease call for 25 actions', ledgerCalls);
     const flushed = await meter.flush();
     assert(flushed.sent === 1 && flushed.failed === 0, 'settlement', flushed);
+
+    // The service protocol's conformance vectors (spec/service-protocol.md).
+    for (const [i, vector] of VECTORS.entries()) {
+      const failures = await runVector(vector, `${Date.now().toString(36)}${i}`, {
+        register: id => call('POST', '/v1/admin/services', { body: { id, name: id }, headers: OPERATOR }),
+        send: ({ as, method, path, body, key }) => call(method, path, { body, key, headers: localAuth(as) })
+      });
+      assert(failures.length === 0, 'conformance', failures);
+    }
 
     const statement = await call('GET', '/v1/statement', { headers: { Authorization: `LocalDev ${user}` } });
     assert(statement.status === 200 && statement.body.balance_microdollars === 15_000_000, 'statement balance', statement.body);

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>tally — your information</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><h1>tally</h1><a href="/">Your balance</a></header>
+  <main class="prose">
+    <h1>Your information</h1>
+    <p>What tally records about you, who can see it, and how long it's kept. Last changed 11 December 2026.</p>
+
+    <h2>In short</h2>
+    <ul>
+      <li>tally is a ledger. It knows your devicebasedauth.org account id and what happens to your credit. It doesn't
+        ask for your name, email address or card number.</li>
+      <li>Stripe handles card payments, and is told your account id and the amount.</li>
+      <li>The services you use see your allowance with them, and can see how much you've topped up in the last 12 months.</li>
+      <li><strong>Ledger entries are permanent.</strong> They can't be edited or deleted, even if you stop using tally.</li>
+      <li>You can <a href="/">download your account's data</a> at any time.</li>
+    </ul>
+
+    <h2>What tally records</h2>
+    <table>
+      <thead><tr><th>What</th><th>How long</th></tr></thead>
+      <tbody>
+        <tr><td>Your devicebasedauth.org account id, and when you first used tally</td><td>Permanently</td></tr>
+        <tr><td>Every movement of your credit: top-ups, allowances, charges, transfers and refunds, with times, amounts and notes</td><td>Permanently</td></tr>
+        <tr><td>Stripe's ids for your payments, refunds and disputes</td><td>Permanently</td></tr>
+        <tr><td>tally's reply to each change you make, so that a retry doesn't repeat it</td><td>Permanently</td></tr>
+        <tr><td>Withdrawals, auto-recharge attempts, and top-ups an agent browser started (with the agent's name)</td><td>No set limit; nothing deletes them today</td></tr>
+        <tr><td>Whether your account is frozen, and why</td><td>No set limit; updated when that changes</td></tr>
+        <tr><td>Your auto-refill and auto-recharge rules</td><td>Until you change them or turn them off</td></tr>
+        <tr><td>Stripe's id for your saved card, if you save one</td><td>Until you turn auto-recharge off, though the stored reply to that request keeps the id</td></tr>
+        <tr><td>A one-time code from each signed request, to stop it being replayed</td><td>A few minutes</td></tr>
+      </tbody>
+    </table>
+    <p>tally keeps no request logs. It uses your IP address to limit how fast requests can be made, and doesn't record it.
+      Cloudflare can restore the ledger to any point in the last 30 days, so something deleted may be recoverable for
+      that long.</p>
+
+    <h2>Who can see it</h2>
+    <dl>
+      <dt>You</dt>
+      <dd>Everything, on <a href="/">your statement</a> and in the download, except the stored replies and one-time codes.</dd>
+
+      <dt>The services: devicebasedauth.org, hashbin.org, cronly.org and subetha.us</dt>
+      <dd>Each can see your allowance with that service, any auto-refill rule for it, and withdrawals waiting on it. Each
+        can also see your total top-ups over the last 12 months, which SubEtha uses to set prices, whether or not you've
+        given that service an allowance. They can't see your balance, your payments, or what you spend elsewhere.
+        When they charge you, they send tally the amount, not what you did. If
+        they give you credit, they can add a note.</dd>
+
+      <dt>devicebasedauth.org's account page</dt>
+      <dd>If you look at your accounts together there, it reads a summary from tally: your balance, all your allowances,
+        what you've spent today and this month, what's refundable, and whether your account is frozen.</dd>
+
+      <dt>Stripe</dt>
+      <dd>When you pay, Stripe gets your tally account id, the amounts, whether you asked to save the card, which service
+        opened your account if one did, and the name of any agent browser that started the payment. An auto-recharge
+        sends it the same account id and amounts. Stripe collects your card details itself, under
+        <a href="https://stripe.com/privacy" rel="noreferrer">its own privacy policy</a>. The operator can see the
+        payment records Stripe keeps.</dd>
+
+      <dt>Cloudflare</dt>
+      <dd>It runs tally and stores the ledger, including private monthly copies that are never deleted. It handles every
+        request, so it sees your IP address.</dd>
+
+      <dt>People you send credit to, and people who send it to you</dt>
+      <dd>The recipient sees the amount and your note. tally doesn't tell them your account id. Anyone who tries to send
+        credit to an account id can learn whether that account uses tally.</dd>
+
+      <dt>The operator</dt>
+      <dd>The person who runs tally can see the whole ledger, and uses that to make refunds, fix mistakes and check that
+        the books balance.</dd>
+    </dl>
+
+    <h2>In your browser</h2>
+    <p>Signing in stores a key in this browser, and "Sign out" removes it. The page signs you in through, and renews that
+      sign-in with, devicebasedauth.org. tally sets no cookies and uses no analytics, ads or third-party scripts.</p>
+
+    <h2>What you can stop</h2>
+    <ul>
+      <li><strong>A service spending your credit:</strong> withdraw its allowance and turn off its auto-refill. What it has
+        already reserved comes back when it settles, or when its reservation runs out.</li>
+      <li><strong>Automatic card charges:</strong> choose "Turn off and forget the card". tally also asks Stripe to delete the
+        saved card; Stripe keeps its records of past payments.</li>
+      <li><strong>A device's access:</strong> revoke it at <a href="https://devicebasedauth.org">devicebasedauth.org</a>.</li>
+    </ul>
+    <p>You can't erase your ledger history, or stop a service from seeing your 12-month top-up total. If that matters to
+      you, know it before you add credit.</p>
+
+    <h2>Questions</h2>
+    <p>tally has the same operator as devicebasedauth.org. Contact details are in
+      <a href="https://devicebasedauth.org/privacy">its privacy policy</a>.</p>
+  </main>
+</body>
+</html>

@@ -16,7 +16,10 @@ const DEFAULTS = Object.freeze({
   // How recent the operator's sign-in must be: a DBA confirmation issued this many seconds ago at most (STATUS B6).
   OPERATOR_RECENT_SECONDS: 900,
   // Auto-recharge charges per account in any 24 hours, paid or not (STATUS B1; Q12: at most 3 a day).
-  RECHARGE_DAILY_COUNT: 3
+  RECHARGE_DAILY_COUNT: 3,
+  // The most card fees, refund losses and chargebacks may cost in all before top-ups stop (STATUS B11).
+  // Provisional ($500) until the owner sets it.
+  LOSS_BUDGET_MICRODOLLARS: 500_000_000
 });
 
 /** The effective limits for this deployment: defaults, overridden by integer env variables. */
