@@ -4,7 +4,13 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      # Not actions/checkout: this repository's commit ids are SHA-256, which it does not support
+      # (actions/checkout#1843). The repository is public, so no token is needed.
+      - name: Check out
+        run: |
+          git clone --quiet --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          git fetch --quiet origin "$GITHUB_SHA"
+          git checkout --quiet --detach "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
