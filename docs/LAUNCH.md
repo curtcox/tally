@@ -127,7 +127,9 @@ Keychain (`org.tally.service`, account = service id) and saved in the GitHub sec
 was rotated. All four services redeployed successfully. Hashbin initially stopped at local
 acceptance tests that lacked a tally fixture. Repair 40762be added that fixture, updated payment
 assertions and fixed an account-move settlement gap found by acceptance. All deployment gates
-and the production build check passed; its opening credit is verified and awaits posting.
+and the production build check passed. Its verified opening credit and allowance are now restored.
+Follow-up 6f9c14d refreshes explicit balance reads even when an older zero allowance has a valid
+cached lease, so new allocations appear on the dashboard without first attempting a paid action.
 
 Run once for each row. The answer shows `service_key` **once**: save it as that repository's secret.
 
@@ -147,15 +149,18 @@ unless it says `"rotate_key": true`, which stops the old key at once.
 
 ## 6. Opening balances (owner)
 
-DBA and subetha opening credits were verified from their authenticated account responses and
-posted on 2026-12-12, using stable service/local-account idempotency keys. Both linked identities
+DBA, hashbin and subetha opening credits were verified from their authenticated account responses
+and posted on 2026-12-12, using stable service/account idempotency keys. The linked identities
 match the operator account; source evidence and posting responses are private local files.
-The production books summed to zero and passed their invariant check after both opening credits.
+Hashbin's stable source reference is its linked DBA identity (`linked-dba:<account>`), which is
+unique per hashbin account. Reuse the saved request and key when retrying that opening.
+The production books sum to zero and pass their invariant check after all opening credits.
 The owner chose to restore each service's migrated credit as its allowance, with cronly at zero.
-DBA and subetha allowances were restored with stable idempotency keys, using a one-hour credential
-limited to statement reads and allowance changes (key in macOS Keychain). Hashbin's preserved
-credit and matching DBA link are verified on its migrated production build; posting and restoring
-that allowance await a fresh operator confirmation. Production top-ups remain closed.
+All three allowances were restored with stable idempotency keys, using a one-hour credential
+limited to statement reads and allowance changes (key in macOS Keychain). Final reconciliation
+found exactly three opening postings and three allocations, each matching its source and receipt,
+with no duplicates. Each service allowance matches its migrated credit, cronly is zero, and no
+credit remains unallocated in the shared balance. Production top-ups remain closed.
 
 Only the owner's balances are real. Read each from the service (`pre_tally_balance_microdollars` at
 DBA, `pre_tally_balance_cents` at hashbin, `pre_tally_balance_usd_micros` at subetha), convert to
