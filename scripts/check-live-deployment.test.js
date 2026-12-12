@@ -25,7 +25,7 @@ it.each([
   [undefined, {}],
   [undefined, null]
 ])('rejects an unexpected build or production setting (%j, %j)', async (health, config) => {
-  await expect(checkLiveDeployment({ sha: SHA, attempts: 1, fetcher: serving(health, config) })).rejects.toThrow('expected commit and production launch settings');
+  await expect(checkLiveDeployment({ sha: SHA, attempts: 1, fetcher: serving(health, config) })).rejects.toThrow('expected commit and launch settings');
 });
 
 it.each(['old build', 'network error', 'HTTP error', 'invalid JSON'])('waits for propagation after an %s', async failure => {
@@ -55,5 +55,20 @@ it('fails after the bounded retries without printing endpoint responses', async 
 it('refuses to verify an unspecified build before contacting production', async () => {
   const fetcher = vi.fn();
   await expect(checkLiveDeployment({ fetcher })).rejects.toThrow('GITHUB_SHA is required');
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('checks the isolated preview while still requiring production authentication', async () => {
+  const fetcher = serving(undefined, { ...CONFIG, topups_open: true });
+  await checkLiveDeployment({ sha: SHA, target: 'preview', topupsOpen: true, fetcher });
+  expect(fetcher).toHaveBeenCalledWith('https://tally-preview.devicebasedauth.org/health', expect.any(Object));
+  expect(fetcher).not.toHaveBeenCalledWith('https://tally.devicebasedauth.org/health', expect.any(Object));
+  await expect(checkLiveDeployment({ sha: SHA, target: 'preview', attempts: 1, topupsOpen: true,
+    fetcher: serving(undefined, { ...CONFIG, local: true, topups_open: true }) })).rejects.toThrow('expected commit');
+});
+
+it('refuses an unknown deployment target before contacting any site', async () => {
+  const fetcher = vi.fn();
+  await expect(checkLiveDeployment({ sha: SHA, target: 'other', fetcher })).rejects.toThrow('Unknown DEPLOY_TARGET');
   expect(fetcher).not.toHaveBeenCalled();
 });

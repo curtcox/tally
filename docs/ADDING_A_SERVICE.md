@@ -29,7 +29,8 @@ by `@tally/client`, and settles what it spent in batches.
 
 ## 2. Identity: who pays
 
-Paying needs a devicebasedauth.org (DBA) identity (T10). The tally account is the DBA `acct_` id.
+Paying needs a devicebasedauth.org (DBA) identity (T10). The tally account is the credential's
+`acct` claim, unchanged. Ids are opaque; the public issuer currently uses `user_` ids.
 
 - **A service built on DBA accounts** (cronly, DBA itself) uses the account id directly.
 - **A service with its own accounts** (hashbin, subetha) pays from the DBA account linked to the

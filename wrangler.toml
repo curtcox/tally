@@ -68,3 +68,33 @@ cpu_ms = 50
 
 [observability]
 enabled = false
+
+# Stripe acceptance gets its own Worker, book, replay cache, limiter and archive (STATUS L4).
+# Keep the registered tally audience: these are the official ledger's test credentials.
+[env.preview]
+name = "tally-preview"
+routes = [{ pattern = "tally-preview.devicebasedauth.org", custom_domain = true }]
+
+[env.preview.vars]
+ENVIRONMENT = "preview"
+APP_ORIGIN = "https://tally-preview.devicebasedauth.org"
+TALLY_AUDIENCE = "tally.devicebasedauth.org"
+DBA_ISSUER = "https://devicebasedauth.org"
+RETURN_ORIGINS = "https://devicebasedauth.org,https://hashbin.org,https://cronly.org,https://subetha.us"
+
+[[env.preview.durable_objects.bindings]]
+name = "LEDGER"
+class_name = "LedgerDO"
+
+[[env.preview.durable_objects.bindings]]
+name = "DBA_REPLAY"
+class_name = "DbaReplayCacheDO"
+
+[[env.preview.r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "tally-preview-archive"
+
+[[env.preview.ratelimits]]
+name = "PUBLIC_LIMITER"
+namespace_id = "1102"
+simple = { limit = 240, period = 60 }

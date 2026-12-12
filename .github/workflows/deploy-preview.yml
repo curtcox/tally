@@ -1,0 +1,51 @@
+name: Deploy Stripe preview
+on:
+  workflow_dispatch:
+concurrency:
+  group: tally-preview
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # Same owner and credentials, separate Worker/book. Preflight refuses live Stripe keys.
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      STRIPE_SECRET_KEY: ${{ secrets.TALLY_STRIPE_SECRET_KEY }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.TALLY_STRIPE_WEBHOOK_SECRET }}
+      OPERATOR_KEY: ${{ secrets.TALLY_OPERATOR_KEY }}
+      OPERATOR_ACCOUNT: ${{ vars.TALLY_OPERATOR_ACCOUNT }}
+      STRIPE_CREDIT_PRODUCT_ID: ${{ vars.TALLY_STRIPE_CREDIT_PRODUCT_ID }}
+      STRIPE_CARD_COST_PRODUCT_ID: ${{ vars.TALLY_STRIPE_CARD_COST_PRODUCT_ID }}
+      DEPLOY_TARGET: preview
+      LAUNCH_APPROVED: 'true'
+    steps:
+      - name: Check out
+        run: |
+          git clone --quiet --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          git fetch --quiet origin "$GITHUB_SHA"
+          git checkout --quiet --detach "$GITHUB_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check:file-sizes
+      - run: npm test
+      - run: npm run test:e2e
+      - run: node scripts/check-deployment.mjs
+      - name: Deploy isolated preview
+        run: |
+          secrets_file="$(mktemp)"
+          trap 'rm -f "$secrets_file"' EXIT
+          node scripts/push-secrets.mjs > "$secrets_file"
+          npx wrangler deploy --env preview --secrets-file "$secrets_file" \
+            --var GIT_SHA:"$GITHUB_SHA" \
+            --var OPERATOR_ACCOUNT:"$OPERATOR_ACCOUNT" \
+            --var STRIPE_CREDIT_PRODUCT_ID:"$STRIPE_CREDIT_PRODUCT_ID" \
+            --var STRIPE_CARD_COST_PRODUCT_ID:"$STRIPE_CARD_COST_PRODUCT_ID" \
+            --var LAUNCH_APPROVED:true
+      - run: node scripts/check-live-deployment.mjs

@@ -32,9 +32,11 @@ Provisioned on 2026-12-11: the private `tally-archive` bucket and GitHub's `prod
 with a deployment branch rule for `main` only. All five required secrets and both test product ids
 are stored there. The `tally deployment` Cloudflare token has Workers Scripts and R2 Storage edit,
 Account Settings read, and Workers Routes edit / Zone read for `devicebasedauth.org` only; it has
-no expiration or IP restriction (owner approved). The operator account variable is still missing:
-it must be the DBA `acct_` id, not DBA's own `DBA_OPERATOR_ACCOUNT` variable, which is a Clerk id.
-`TALLY_DEPLOY_ENABLED` remains unset, so production has not been deployed.
+no expiration or IP restriction (owner approved). The operator account variable is set from the
+approved credential's `acct` claim. Account ids are opaque: this issuer currently uses `user_`
+ids, not a required `acct_` prefix. The first production deploy uploaded successfully on
+2026-12-11, and public health/config checks verified commit `2e849cc` with top-ups closed.
+`TALLY_DEPLOY_ENABLED` remains unset; deployment was dispatched manually.
 
 1. Create the archive bucket. `wrangler` on a signed-in machine is enough:
 
@@ -58,7 +60,7 @@ it must be the DBA `acct_` id, not DBA's own `DBA_OPERATOR_ACCOUNT` variable, wh
 
    | Variable | Value |
    |----------|-------|
-   | `TALLY_OPERATOR_ACCOUNT` | your DBA `acct_` account id from the approved operator credential |
+   | `TALLY_OPERATOR_ACCOUNT` | the approved operator credential's `acct` claim, without rewriting its prefix |
    | `TALLY_STRIPE_CREDIT_PRODUCT_ID`, `TALLY_STRIPE_CARD_COST_PRODUCT_ID` | step 2.1 |
 
    Make `TALLY_DEPLOY_ENABLED=true` a **repository** variable, not an environment one: the job reads
@@ -73,8 +75,8 @@ it must be the DBA `acct_` id, not DBA's own `DBA_OPERATOR_ACCOUNT` variable, wh
 ## 4. Become the operator (owner)
 
 Enroll this machine with the [`dba` CLI](https://github.com/curtcox/device-based-auth/tree/main/packages/cli).
-An enrollment for profile `tally-operator` is pending owner approval; its device key is already in
-macOS Keychain. The separate operator key is stored in Keychain under service `org.tally.operator`,
+Profile `tally-operator` was approved on 2026-12-11, with hourly Account owner confirmation; its
+device key is in macOS Keychain. The separate operator key is stored under service `org.tally.operator`,
 account `production`, and in GitHub as `TALLY_OPERATOR_KEY` (owner approved).
 On the approval page choose **Require periodic confirmation**, confirmed by **Account owner**, every
 1 hour: operator routes need it. They accept a confirmation for 15 minutes; when one answers
@@ -130,6 +132,13 @@ and set an allowance for each service. Paid work resumes.
    and archive bucket. Keep local-dev authentication off. Its Stripe webhook must point to that
    deployment. The book is append-only, so **test-mode money stays in it.** Reversals compensate
    postings but do not remove payment records or turn a test ledger into a fresh production book.
+   The repository provides `wrangler.toml`'s `preview` environment and the **Deploy Stripe preview**
+   workflow (`gh workflow run deploy-preview.yml --repo curtcox/tally --ref main`). It uses
+   `tally-preview.devicebasedauth.org`, its own `tally-preview` Worker and the private
+   `tally-preview-archive` bucket (created 2026-12-11). It reuses the production environment's
+   operator and Stripe test credentials, refuses live Stripe keys before uploading anything, and
+   opens top-ups only on preview. Point the test webhook to
+   `https://tally-preview.devicebasedauth.org/webhooks/stripe` before making test payments.
 2. Set `LAUNCH_APPROVED=true` on that preview with Stripe in test mode. Make a top-up, a refund
    and a test dispute, and check `GET /v1/admin/books` after each. Keep production closed.
 3. After acceptance and owner approval, replace the test Stripe key and product ids in GitHub's
