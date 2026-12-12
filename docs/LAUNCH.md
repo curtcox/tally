@@ -9,6 +9,11 @@ Done on 2026-12-11 (DBA 7f16d69): `tally.devicebasedauth.org` is a registered au
 in to tally is free. Without the second there was a deadlock: DBA charges for every credential, its
 charges need a tally key, and tally hands out keys only to an operator who holds a credential.
 
+DBA's joined-view catalog and discovery were deployed and verified on 2026-12-12 (458c652).
+The ledger is an explicit balance-sharing choice with only `tally:account:read` service access;
+its tokens last at most five minutes. Live consent and summary acceptance follow service-key,
+opening-balance and allowance provisioning below.
+
 ## 2. Stripe (owner, in Stripe's dashboard; start in test mode)
 
 Created and verified on 2026-12-11 in Stripe test mode: "Service credit", "Card payment cost",
