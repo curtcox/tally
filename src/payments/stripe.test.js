@@ -56,6 +56,32 @@ describe('top-ups', () => {
     expect(t.ledger.book.row("SELECT COUNT(*) AS n FROM txns WHERE kind = 'processor_fee'").n).toBe(1);
   });
 
+  it.each([null, { balance_transaction: null }, { balance_transaction: 'txn_pending' }])('retries an unavailable async-capture fee without crediting twice (%j)', async latest => {
+    const checkout = await t.user('alice', 'POST', '/v1/topups', { body: { credit_microdollars: 10_000_000 } });
+    let pending = true;
+    t.env.STRIPE_FETCH = (url, init) => pending && new URL(url).pathname.startsWith('/v1/payment_intents/')
+      ? Response.json({ latest_charge: latest }) : t.stripe.fetch(url, init);
+    const deliver = () => t.stripe.webhook(t.stripe.completed(checkout.body.session_id)).then(request => t.send(request));
+    expect(await deliver()).toMatchObject({ status: 503, body: { code: 'processor_fee_pending', definitive: false } });
+    expect((await statement('alice')).balance_microdollars).toBe(10_000_000);
+    expect((await deliver()).status).toBe(503);
+    pending = false;
+    expect((await deliver()).status).toBe(200);
+    expect((await deliver()).status).toBe(200);
+    expect((await statement('alice')).balance_microdollars).toBe(10_000_000);
+    expect(t.ledger.book.row("SELECT COUNT(*) AS n FROM txns WHERE kind = 'topup'").n).toBe(1);
+    expect(t.ledger.book.row("SELECT COUNT(*) AS n FROM txns WHERE kind = 'processor_fee'").n).toBe(1);
+    expect(t.ledger.book.balance('stripe:fees')).toBe(20_000);
+    expect(t.ledger.call('check').ok).toBe(true);
+  });
+
+  it('accepts an explicitly zero processing fee', async () => {
+    t.stripe.feeCents = 0;
+    await t.topup('alice');
+    expect(t.ledger.book.balance('stripe:fees')).toBe(610_000);
+    expect(t.ledger.book.row("SELECT COUNT(*) AS n FROM txns WHERE kind = 'processor_fee'").n).toBe(0);
+  });
+
   it('ignores unpaid sessions and other products, and never credits more than was paid', async () => {
     const r = await t.user('alice', 'POST', '/v1/topups', { body: { credit_microdollars: 10_000_000 } });
     await t.send(await t.stripe.webhook(t.stripe.completed(r.body.session_id, { payment_status: 'unpaid' })));

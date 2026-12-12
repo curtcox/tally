@@ -107,7 +107,13 @@ export function deleteCustomer(env, customer) {
 export async function processorFee(env, paymentIntentId) {
   const intent = await stripeRequest(env, 'GET', `/payment_intents/${encodeURIComponent(paymentIntentId)}`, { query: { expand: ['latest_charge.balance_transaction'] } });
   const txn = intent?.latest_charge?.balance_transaction;
-  return txn && typeof txn === 'object' && Number.isSafeInteger(txn.fee) && txn.fee > 0 ? { id: txn.id, fee_cents: txn.fee } : null;
+  // automatic_async capture can finish before Stripe publishes the balance transaction. Return
+  // a retryable webhook error: the credit is already idempotently booked, and a later delivery
+  // must still book the fee rather than silently treating an unavailable fee as zero.
+  if (!txn || typeof txn !== 'object' || typeof txn.id !== 'string' || !Number.isSafeInteger(txn.fee) || txn.fee < 0) {
+    throw new LedgerError(503, 'processor_fee_pending', 'The payment processing fee is not available yet', { definitive: false });
+  }
+  return txn.fee > 0 ? { id: txn.id, fee_cents: txn.fee } : null;
 }
 
 /** Asks Stripe to refund `cents` of a PaymentIntent, keyed by tally's refund id. */

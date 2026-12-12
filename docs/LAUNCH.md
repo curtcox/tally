@@ -147,8 +147,12 @@ and set an allowance for each service. Paid work resumes.
    The one-hour `tally-acceptance` enrollment (statement read and
    top-up only; key in macOS Keychain) was approved and saved on 2026-12-12. The first authenticated
    request found HTTP 522 fetching DBA's JWKS: same-zone Worker routes require a service binding.
-   Both tally deployments now configure the `DBA` binding to `dba-worker-prod`; authenticated
-   acceptance must verify the deployed fix. The admin-only
+   Both tally deployments use the `DBA` binding to `dba-worker-prod`; authenticated statement and
+   books checks passed after deploying `5a70c0c`. Production books are empty. A preview $5 credit
+   top-up and $5 refund succeeded, with balanced books and signed deliveries returning HTTP 200.
+   Acceptance found Stripe's `automatic_async` capture can publish its processing fee after the
+   Checkout event: tally now returns retryable `processor_fee_pending` until it can book that fee.
+   Preview redelivery and the dispute check still need verification. The admin-only
    operator credential cannot call the user top-up route. Operator books/refunds also need a
    recent confirmation; enrollment approval alone does not supply one.
 2. Set `LAUNCH_APPROVED=true` on that preview with Stripe in test mode. Make a top-up, a refund
