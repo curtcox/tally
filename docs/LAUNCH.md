@@ -122,6 +122,12 @@ dba --profile tally-operator curl -sS https://tally.devicebasedauth.org/v1/admin
 
 ## 5. Register the services (owner)
 
+All four production services were registered on 2026-12-12. Each key is backed up in macOS
+Keychain (`org.tally.service`, account = service id) and saved in the GitHub secret below; none
+was rotated. DBA, cronly and subetha redeployed successfully. Hashbin's deployment stopped at
+local acceptance tests that lacked a tally fixture; the fixture and accounting checks are being
+repaired before its deployment and opening migration.
+
 Run once for each row. The answer shows `service_key` **once**: save it as that repository's secret.
 
 ```bash
@@ -139,6 +145,12 @@ Re-run each repository's deploy. A registration run again for an existing servic
 unless it says `"rotate_key": true`, which stops the old key at once.
 
 ## 6. Opening balances (owner)
+
+DBA and subetha opening credits were verified from their authenticated account responses and
+posted on 2026-12-12, using stable service/local-account idempotency keys. Both linked identities
+match the operator account; source evidence and posting responses are private local files.
+The production books still sum to zero and pass their invariant check. Hashbin's opening awaits
+its migrated production deployment. Allowances have not yet been set; top-ups remain closed.
 
 Only the owner's balances are real. Read each from the service (`pre_tally_balance_microdollars` at
 DBA, `pre_tally_balance_cents` at hashbin, `pre_tally_balance_usd_micros` at subetha), convert to
