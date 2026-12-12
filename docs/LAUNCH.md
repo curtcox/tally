@@ -28,6 +28,14 @@ variables, in the same GitHub environment. The existing test values were copied 
 2026-12-12 without rotating the key. Replacing production's Stripe settings therefore leaves
 preview in test mode. Preflight also refuses to open production with a test-mode key.
 
+Live Stripe setup was completed on 2026-12-12: separate "Service credit" and "Card payment cost"
+products, the restricted `tally production` key with the six permissions below, and the active
+`tally production` webhook at `https://tally.devicebasedauth.org/webhooks/stripe`. Its nine events
+and snapshot version `2025-02-24.acacia` match the accepted preview. The live key and signing
+secret are saved in GitHub's production environment (the key save required GitHub Confirm access).
+The live product ids are configured there too. The closed production deployment passed
+[verification](https://github.com/curtcox/tally/actions/runs/49015943881); top-ups remain closed.
+
 1. Create two products: "Service credit" and "Card payment cost". Note their ids (`prod_…`).
 2. Add a webhook to `https://tally.devicebasedauth.org/webhooks/stripe` for the events in
    STATUS L3. Note its signing secret.
@@ -164,8 +172,9 @@ and set an allowance for each service. Paid work resumes.
 2. Set `LAUNCH_APPROVED=true` on that preview with Stripe in test mode. Make a top-up, a refund
    and a test dispute, and check `GET /v1/admin/books` after each. Keep production closed.
 3. After acceptance and owner approval, replace the test Stripe key and product ids in GitHub's
-   `production` environment with live ones, add the live webhook secret, set
-   `TALLY_LAUNCH_APPROVED=true` there, and deploy production.
+   `production` environment with live ones and add the live webhook secret (done 2026-12-12).
+   After service setup, opening balances and allowances are verified, obtain the owner's final
+   approval to set `TALLY_LAUNCH_APPROVED=true` and deploy production.
 
    While completing setup, keep `TALLY_LAUNCH_APPROVED=false` (owner instruction, 2026-12-12).
    Live Stripe settings can be installed and deployed while this switch stays closed. Opening
