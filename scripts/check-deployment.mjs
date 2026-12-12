@@ -10,4 +10,7 @@ if (!['production', 'preview'].includes(target)) { console.error('Unknown DEPLOY
 if (target === 'preview' && !/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY)) {
   console.error('Stripe preview requires a test-mode key'); process.exit(1);
 }
+if (target === 'production' && process.env.LAUNCH_APPROVED === 'true' && !/^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY)) {
+  console.error('Opening production requires a live-mode Stripe key'); process.exit(1);
+}
 console.log('Deployment settings present.');

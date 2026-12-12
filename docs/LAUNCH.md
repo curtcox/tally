@@ -17,10 +17,16 @@ webhook now points to `https://tally-preview.devicebasedauth.org/webhooks/stripe
 payments out of production. It uses snapshot payloads with API version `2025-02-24.acacia`, selected explicitly
 instead of the account's `2012-03-25` default. The key and signing secret are saved in GitHub's
 `production` environment secrets; the product ids are saved in its variables. Delivery acceptance
-is still L4. The test key was exposed in a browser snapshot; the owner declined rotation and
+passed (L4). The test key was exposed in a browser snapshot; the owner declined rotation and
 directed that it remain unchanged. It must be replaced with a live key before opening production.
 The dashboard required a default price: each has an unused one-off $0 price. tally sets the credit
 and card cost with inline prices on each Checkout Session (`src/payments/stripe.js`).
+
+Preview now uses separate `TALLY_STRIPE_TEST_SECRET_KEY` and `TALLY_STRIPE_TEST_WEBHOOK_SECRET`
+secrets, plus `TALLY_STRIPE_TEST_CREDIT_PRODUCT_ID` and `TALLY_STRIPE_TEST_CARD_COST_PRODUCT_ID`
+variables, in the same GitHub environment. The existing test values were copied there on
+2026-12-12 without rotating the key. Replacing production's Stripe settings therefore leaves
+preview in test mode. Preflight also refuses to open production with a test-mode key.
 
 1. Create two products: "Service credit" and "Card payment cost". Note their ids (`prod_…`).
 2. Add a webhook to `https://tally.devicebasedauth.org/webhooks/stripe` for the events in
@@ -138,7 +144,7 @@ and set an allowance for each service. Paid work resumes.
    workflow (`gh workflow run deploy-preview.yml --repo curtcox/tally --ref main`). It uses
    `tally-preview.devicebasedauth.org`, its own `tally-preview` Worker and the private
    `tally-preview-archive` bucket (created 2026-12-11). It reuses the production environment's
-   operator and Stripe test credentials, refuses live Stripe keys before uploading anything, and
+   operator credentials and the separate `TALLY_STRIPE_TEST_*` settings, refuses live Stripe keys before uploading anything, and
    opens top-ups only on preview. Point the test webhook to
    `https://tally-preview.devicebasedauth.org/webhooks/stripe` before making test payments.
    Preview uploaded on 2026-12-11 at `61ea6f3`; its public build/config checks pass, and the
@@ -160,6 +166,10 @@ and set an allowance for each service. Paid work resumes.
 3. After acceptance and owner approval, replace the test Stripe key and product ids in GitHub's
    `production` environment with live ones, add the live webhook secret, set
    `TALLY_LAUNCH_APPROVED=true` there, and deploy production.
+
+   While completing setup, keep `TALLY_LAUNCH_APPROVED=false` (owner instruction, 2026-12-12).
+   Live Stripe settings can be installed and deployed while this switch stays closed. Opening
+   top-ups is a separate final action after service keys, opening balances and allowances are ready.
 
 ## If something goes wrong
 

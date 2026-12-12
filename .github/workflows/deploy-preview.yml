@@ -8,17 +8,17 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    # Same owner and credentials, separate Worker/book. Preflight refuses live Stripe keys.
+    # Shared infrastructure/owner, separate Stripe test settings and Worker/book.
     environment: production
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      STRIPE_SECRET_KEY: ${{ secrets.TALLY_STRIPE_SECRET_KEY }}
-      STRIPE_WEBHOOK_SECRET: ${{ secrets.TALLY_STRIPE_WEBHOOK_SECRET }}
+      STRIPE_SECRET_KEY: ${{ secrets.TALLY_STRIPE_TEST_SECRET_KEY }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.TALLY_STRIPE_TEST_WEBHOOK_SECRET }}
       OPERATOR_KEY: ${{ secrets.TALLY_OPERATOR_KEY }}
       OPERATOR_ACCOUNT: ${{ vars.TALLY_OPERATOR_ACCOUNT }}
-      STRIPE_CREDIT_PRODUCT_ID: ${{ vars.TALLY_STRIPE_CREDIT_PRODUCT_ID }}
-      STRIPE_CARD_COST_PRODUCT_ID: ${{ vars.TALLY_STRIPE_CARD_COST_PRODUCT_ID }}
+      STRIPE_CREDIT_PRODUCT_ID: ${{ vars.TALLY_STRIPE_TEST_CREDIT_PRODUCT_ID }}
+      STRIPE_CARD_COST_PRODUCT_ID: ${{ vars.TALLY_STRIPE_TEST_CARD_COST_PRODUCT_ID }}
       DEPLOY_TARGET: preview
       LAUNCH_APPROVED: 'true'
     steps:

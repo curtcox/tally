@@ -25,3 +25,10 @@ it('permits live keys for production, and refuses missing settings, a short oper
   expect(check({ OPERATOR_KEY: 'short' }).status).toBe(1);
   expect(check({ DEPLOY_TARGET: 'other' }).stderr).toContain('Unknown DEPLOY_TARGET');
 });
+
+it('keeps production closed with test settings and requires live credentials before opening', () => {
+  expect(check({ LAUNCH_APPROVED: 'false' }).status).toBe(0);
+  expect(check({ LAUNCH_APPROVED: 'true' }).stderr).toContain('live-mode Stripe key');
+  expect(check({ LAUNCH_APPROVED: 'true', STRIPE_SECRET_KEY: 'rk_live_dummy' }).status).toBe(0);
+  expect(check({ DEPLOY_TARGET: 'preview', LAUNCH_APPROVED: 'true' }).status).toBe(0);
+});
