@@ -4,8 +4,10 @@
 with it, this file wins and the other document is stale.
 
 - **Last audited:** 2026-12-11
-- **Production:** not deployed. Deployment is gated on `TALLY_DEPLOY_ENABLED` (L1) and the DBA
-  audience registration (L2).
+- **Production:** not deployed. The private archive bucket and main-only GitHub `production`
+  environment exist, and all required secrets are stored. Deployment still needs the operator's
+  DBA account id and the first deploy (L1); the DBA audience is live and operator enrollment
+  awaits approval (L2).
 - **Overall:** Phase 1 (the ledger, its API, the client library and the statement page) is built
   and tested. Phase 2's code is done: cronly (282c137), devicebasedauth.org (1d47082), hashbin.org
   (874f87a) and subetha.us (9901e97) run on tally, pushed to their main branches. Until tally is deployed, their paid work fails closed in
@@ -73,9 +75,9 @@ backlog items. Reference them in commits.
 
 | ID | Item | Status | Owner | Notes |
 |----|------|--------|-------|-------|
-| L1 | Enable deployment | ⬜ | `ops` | Steps in order: [`docs/LAUNCH.md`](docs/LAUNCH.md). Set the repository variable `TALLY_DEPLOY_ENABLED=true` and the secrets in `wrangler.toml`. Create the private R2 bucket `tally-archive` (`wrangler r2 bucket create tally-archive`) before the first deploy, since the Worker binds it |
-| L2 | Register tally as a DBA first-party audience | 🟨 | `dba` | Audience live in production (DBA 7f16d69, 2026-12-11). Left: the owner's `tally:admin` credential (docs/LAUNCH.md §4) and the joined-view entry. PLAN §8.0: audience `tally.devicebasedauth.org`, actions `tally:statement:read`, `tally:account:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`, `tally:admin`. The owner's credential with `tally:admin` must carry `confirm` (gates and `every_s`), because operator routes need a recent confirmation (was B6). For the joined view: a tally entry in DBA's `FIRST_PARTY` (`summary_url` `https://tally.devicebasedauth.org/v1/dba/summary`) with `tally:account:read` as a service action (was B5) |
-| L3 | Stripe products and webhook | ⬜ | `ops` | A "credit" product and a "card payment cost" product; webhook to `/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `payment_intent.succeeded`, `payment_intent.payment_failed` (auto-recharge). The restricted key also needs PaymentIntents write, PaymentMethods read and Customers write (`wrangler.toml`) |
+| L1 | Enable deployment | 🚧 | `ops` | 2026-12-11: private R2 bucket `tally-archive` and main-only GitHub `production` environment created. All five deployment secrets and the two test product variables are stored and verified. Owner approved the Cloudflare token and operator key; the owner's operator-key copy is in macOS Keychain (`org.tally.operator`, `production`). Code and secrets deploy together; `scripts/check-live-deployment.mjs` verifies the expected commit and production launch settings. Closing launch stops scheduled recharges and retries, while webhooks still book payments already sent. Left: the operator's DBA `acct_` id (DBA's operator variable is a Clerk id), then the repository gate and first deploy. Cloudflare confirms no tally Worker exists. Steps: [`docs/LAUNCH.md`](docs/LAUNCH.md) |
+| L2 | Register tally as a DBA first-party audience | 🟨 | `dba` | Audience live in production (DBA 7f16d69, 2026-12-11). Operator enrollment started for profile `tally-operator`, with its private key in macOS Keychain; owner approval with hourly Account owner confirmation is pending (docs/LAUNCH.md §4). The approved credential supplies the DBA account id needed by L1. The joined-view entry also remains. PLAN §8.0: audience `tally.devicebasedauth.org`, actions `tally:statement:read`, `tally:account:read`, `tally:topup`, `tally:allowance:write`, `tally:transfer:write`, `tally:admin`. The operator credential must carry `confirm` (gates and `every_s`) for a recent confirmation (was B6). For the joined view: a tally entry in DBA's `FIRST_PARTY` (`summary_url` `https://tally.devicebasedauth.org/v1/dba/summary`) with `tally:account:read` as a service action (was B5) |
+| L3 | Stripe products and webhook | 🟨 | `ops` | Test-mode setup verified 2026-12-11: both products, restricted `tally test` key, active `tally test` webhook at `/webhooks/stripe`, all nine required events selected. Webhook payloads: snapshot, `2025-02-24.acacia`. Product ids, key and signing secret stored in GitHub production settings. The test key appeared in a browser snapshot; owner declined rotation and directed it remain unchanged. Left: delivery acceptance (L4), then live products, key and webhook before L5. Permissions in `wrangler.toml` include Balance read to expand processing fees |
 | L4 | Live test-mode check | ⬜ | `ops` | One top-up, refund and dispute in Stripe test mode against a deployed preview |
 | L5 | `LAUNCH_APPROVED=true` | ⬜ | `ops` | Owner approval opens top-ups |
 

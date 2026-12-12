@@ -11,12 +11,30 @@ charges need a tally key, and tally hands out keys only to an operator who holds
 
 ## 2. Stripe (owner, in Stripe's dashboard; start in test mode)
 
+Created and verified on 2026-12-11 in Stripe test mode: "Service credit", "Card payment cost",
+the restricted `tally test` key and a `tally test` webhook at the URL below, listening to all nine
+L3 events. The webhook uses snapshot payloads with API version `2025-02-24.acacia`, selected explicitly
+instead of the account's `2012-03-25` default. The key and signing secret are saved in GitHub's
+`production` environment secrets; the product ids are saved in its variables. Delivery acceptance
+is still L4. The test key was exposed in a browser snapshot; the owner declined rotation and
+directed that it remain unchanged. It must be replaced with a live key before opening production.
+The dashboard required a default price: each has an unused one-off $0 price. tally sets the credit
+and card cost with inline prices on each Checkout Session (`src/payments/stripe.js`).
+
 1. Create two products: "Service credit" and "Card payment cost". Note their ids (`prod_…`).
 2. Add a webhook to `https://tally.devicebasedauth.org/webhooks/stripe` for the events in
    STATUS L3. Note its signing secret.
 3. Create a restricted key with the permissions listed in `wrangler.toml`.
 
 ## 3. Cloudflare and GitHub (owner)
+
+Provisioned on 2026-12-11: the private `tally-archive` bucket and GitHub's `production` environment,
+with a deployment branch rule for `main` only. All five required secrets and both test product ids
+are stored there. The `tally deployment` Cloudflare token has Workers Scripts and R2 Storage edit,
+Account Settings read, and Workers Routes edit / Zone read for `devicebasedauth.org` only; it has
+no expiration or IP restriction (owner approved). The operator account variable is still missing:
+it must be the DBA `acct_` id, not DBA's own `DBA_OPERATOR_ACCOUNT` variable, which is a Clerk id.
+`TALLY_DEPLOY_ENABLED` remains unset, so production has not been deployed.
 
 1. Create the archive bucket. `wrangler` on a signed-in machine is enough:
 
@@ -40,23 +58,36 @@ charges need a tally key, and tally hands out keys only to an operator who holds
 
    | Variable | Value |
    |----------|-------|
-   | `TALLY_OPERATOR_ACCOUNT` | your DBA account id |
+   | `TALLY_OPERATOR_ACCOUNT` | your DBA `acct_` account id from the approved operator credential |
    | `TALLY_STRIPE_CREDIT_PRODUCT_ID`, `TALLY_STRIPE_CARD_COST_PRODUCT_ID` | step 2.1 |
 
    Make `TALLY_DEPLOY_ENABLED=true` a **repository** variable, not an environment one: the job reads
    it before it enters the environment. Leave `TALLY_LAUNCH_APPROVED` unset.
 
-5. Push `main` (or run the *Deploy production* workflow). It ends by checking `/health`.
+5. Push `main` (or run the *Deploy production* workflow). The preflight refuses missing settings.
+   The workflow uploads code and secrets together, using a private temporary JSON file that is
+   removed on exit. It then checks `/health` reports this commit and `/v1/config` reports the
+   production audience, issuer and expected top-up setting. This public check does not replace
+   the operator's books check below.
 
 ## 4. Become the operator (owner)
 
 Enroll this machine with the [`dba` CLI](https://github.com/curtcox/device-based-auth/tree/main/packages/cli).
+An enrollment for profile `tally-operator` is pending owner approval; its device key is already in
+macOS Keychain. The separate operator key is stored in Keychain under service `org.tally.operator`,
+account `production`, and in GitHub as `TALLY_OPERATOR_KEY` (owner approved).
 On the approval page choose **Require periodic confirmation**, confirmed by **Account owner**, every
 1 hour: operator routes need it. They accept a confirmation for 15 minutes; when one answers
 `recent_sign_in_required`, run `dba --profile tally-operator confirm` and approve again.
 
 ```bash
 dba --profile tally-operator enroll --aud tally.devicebasedauth.org --action tally:admin --name "tally operator"
+```
+
+On this Mac, load the operator key into your shell without printing it:
+
+```bash
+TALLY_OPERATOR_KEY="$(security find-generic-password -s org.tally.operator -a production -w)"
 ```
 
 Then, with the operator key in `TALLY_OPERATOR_KEY` in your shell, check the books are empty. `dba
@@ -94,16 +125,22 @@ and set an allowance for each service. Paid work resumes.
 
 ## 7. Test, then open (L4, L5)
 
-1. Set `TALLY_LAUNCH_APPROVED=true` with Stripe still in test mode, and deploy. Make a top-up, a
-   refund and a test dispute, and check `GET /v1/admin/books` after each.
-2. The book is append-only, so **test-mode money stays in it.** Reverse each test posting
-   (`POST /v1/admin/reversals`) before going live, or test on a separate deployment
-   ([`SELF_HOSTING.md`](SELF_HOSTING.md)) and keep production clean, which is better.
-3. Put in the live Stripe key, webhook secret and product ids. Deploy.
+1. Use a separate deployment ([`SELF_HOSTING.md`](SELF_HOSTING.md)) for Stripe test-mode
+   acceptance: a different Worker name (which gives it a separate book), domain, `APP_ORIGIN`
+   and archive bucket. Keep local-dev authentication off. Its Stripe webhook must point to that
+   deployment. The book is append-only, so **test-mode money stays in it.** Reversals compensate
+   postings but do not remove payment records or turn a test ledger into a fresh production book.
+2. Set `LAUNCH_APPROVED=true` on that preview with Stripe in test mode. Make a top-up, a refund
+   and a test dispute, and check `GET /v1/admin/books` after each. Keep production closed.
+3. After acceptance and owner approval, replace the test Stripe key and product ids in GitHub's
+   `production` environment with live ones, add the live webhook secret, set
+   `TALLY_LAUNCH_APPROVED=true` there, and deploy production.
 
 ## If something goes wrong
 
-- **Stop new money:** set `TALLY_LAUNCH_APPROVED=false` and deploy. Balances and spending go on.
+- **Stop new money:** set the `production` environment variable `TALLY_LAUNCH_APPROVED=false`
+  and deploy. Top-ups, paid sign-ups and scheduled auto-recharges (including retries) stop.
+  Stripe webhooks still record payments already sent. Balances and spending go on.
 - **Stop a service:** register it again with `"status": "suspended"`.
 - **Stop an account:** `POST /v1/admin/freeze`.
 - **A wrong posting:** `POST /v1/admin/reversals`. Nothing is ever edited.

@@ -22,6 +22,9 @@ export async function bookRecharge(env, id, intent) {
 
 /** One scheduled run: charge every due recharge. Returns what happened to each, for logs and tests. */
 export async function runRecharges(env) {
+  // The launch switch also stops scheduled money, before claiming or retrying an attempt.
+  // Stripe webhooks still book charges that were already sent while the switch was open.
+  if (env.LAUNCH_APPROVED !== 'true') return [];
   const { recharges } = await ledger(env, 'recharge_claim', { principal: RECHARGE });
   const results = [];
   for (const r of recharges) {

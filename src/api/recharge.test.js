@@ -65,6 +65,17 @@ describe('auto-recharge', () => {
     expect(t.stripe.calls.filter(c => c.path === '/v1/checkout/sessions').pop().form.get('customer')).toBe(first);
   });
 
+  it.each(['false', undefined, 'invalid'])('stops scheduled money when launch approval is %s, and resumes when reopened', async approval => {
+    await saveCard(); await t.user('alice', 'PUT', '/v1/recharge', { body: RULE }); await spend(16_000_000);
+    t.env.LAUNCH_APPROVED = approval;
+    const calls = t.stripe.calls.length;
+    expect(await runRecharges(t.env)).toEqual([]);
+    expect(t.stripe.calls).toHaveLength(calls);
+    expect((await statement()).recharge).toMatchObject({ attempts_today: 0, rule: { status: 'active' } });
+    t.env.LAUNCH_APPROVED = 'true';
+    expect((await runRecharges(t.env))[0].outcome).toBe('succeeded');
+  });
+
   it('pauses the rule when the card is declined, until the user saves it again', async () => {
     await saveCard(); await t.user('alice', 'PUT', '/v1/recharge', { body: RULE }); await spend(16_000_000);
     t.stripe.fail = { path: '/v1/payment_intents', status: 402, code: 'card_declined' };
@@ -104,6 +115,11 @@ describe('auto-recharge', () => {
     t.stripe.fail = null;
     expect(await runRecharges(t.env)).toEqual([]); // too soon to resend
     later(61_000);
+    t.env.LAUNCH_APPROVED = 'false';
+    const calls = t.stripe.calls.length;
+    expect(await runRecharges(t.env)).toEqual([]);
+    expect(t.stripe.calls).toHaveLength(calls);
+    t.env.LAUNCH_APPROVED = 'true';
     const [again] = await runRecharges(t.env);
     expect(again).toEqual({ id: first.id, outcome: 'succeeded' });
     const keys = t.stripe.calls.filter(c => c.path === '/v1/payment_intents' && c.method === 'POST').map(c => c.headers['Idempotency-Key']);
@@ -115,10 +131,12 @@ describe('auto-recharge', () => {
     t.stripe.rechargeStatus = 'processing';
     expect((await runRecharges(t.env))[0].outcome).toBe('processing');
     const intent = [...t.stripe.intents.values()][0];
+    t.env.LAUNCH_APPROVED = 'false';
     const hook = await t.send(await t.stripe.webhook(t.stripe.intentEvent('payment_intent.succeeded', intent, { status: 'succeeded', amount_received: intent.amount })));
     expect(hook.body.result).toMatchObject({ duplicate: false });
     expect((await statement()).balance_microdollars).toBe(24_000_000);
 
+    t.env.LAUNCH_APPROVED = 'true';
     await spend(20_000_000);
     later(61_000);
     expect((await runRecharges(t.env))[0].outcome).toBe('processing');

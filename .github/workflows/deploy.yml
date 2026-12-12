@@ -39,11 +39,15 @@ jobs:
       - run: npm test
       - run: npm run test:e2e
       - run: node scripts/check-deployment.mjs
-      - run: >-
-          npx wrangler deploy
-          --var OPERATOR_ACCOUNT:"$OPERATOR_ACCOUNT"
-          --var STRIPE_CREDIT_PRODUCT_ID:"$STRIPE_CREDIT_PRODUCT_ID"
-          --var STRIPE_CARD_COST_PRODUCT_ID:"$STRIPE_CARD_COST_PRODUCT_ID"
-          --var LAUNCH_APPROVED:"${LAUNCH_APPROVED:-false}"
-      - run: node scripts/push-secrets.mjs | npx wrangler secret bulk
-      - run: curl -fsS --retry 20 --retry-delay 15 --retry-all-errors https://tally.devicebasedauth.org/health
+      - name: Deploy code and secrets together
+        run: |
+          secrets_file="$(mktemp)"
+          trap 'rm -f "$secrets_file"' EXIT
+          node scripts/push-secrets.mjs > "$secrets_file"
+          npx wrangler deploy --secrets-file "$secrets_file" \
+            --var GIT_SHA:"$GITHUB_SHA" \
+            --var OPERATOR_ACCOUNT:"$OPERATOR_ACCOUNT" \
+            --var STRIPE_CREDIT_PRODUCT_ID:"$STRIPE_CREDIT_PRODUCT_ID" \
+            --var STRIPE_CARD_COST_PRODUCT_ID:"$STRIPE_CARD_COST_PRODUCT_ID" \
+            --var LAUNCH_APPROVED:"${LAUNCH_APPROVED:-false}"
+      - run: node scripts/check-live-deployment.mjs

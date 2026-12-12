@@ -27,9 +27,10 @@ DBA_ISSUER = "https://devicebasedauth.org"
 # Where a top-up may send the payer back to, besides tally itself.
 RETURN_ORIGINS = "https://devicebasedauth.org,https://hashbin.org,https://cronly.org,https://subetha.us"
 
-# Required secrets, uploaded by CI before deployment:
-# STRIPE_SECRET_KEY (restricted: Checkout Sessions write, PaymentIntents write, PaymentMethods
-# read, Customers write, Refunds write; the writes on PaymentIntents and Customers are for auto-recharge),
+# Required secrets, uploaded by CI together with the Worker:
+# STRIPE_SECRET_KEY (restricted: Checkout Sessions write, Payment Intents write, Payment Methods
+# read, Customers write, Charges and Refunds write, Balance read; Balance is needed to expand the
+# processing fee's balance transaction; Payment Intents and Customers writes are for auto-recharge),
 # STRIPE_WEBHOOK_SECRET, OPERATOR_KEY (32+ random characters; operator routes also need
 # OPERATOR_ACCOUNT's DBA device credential and a DBA confirmation from the last
 # OPERATOR_RECENT_SECONDS, default 900).
