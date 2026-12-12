@@ -12,8 +12,9 @@ charges need a tally key, and tally hands out keys only to an operator who holds
 ## 2. Stripe (owner, in Stripe's dashboard; start in test mode)
 
 Created and verified on 2026-12-11 in Stripe test mode: "Service credit", "Card payment cost",
-the restricted `tally test` key and a `tally test` webhook at the URL below, listening to all nine
-L3 events. The webhook uses snapshot payloads with API version `2025-02-24.acacia`, selected explicitly
+the restricted `tally test` key and a `tally test` webhook, listening to all nine L3 events. The test
+webhook now points to `https://tally-preview.devicebasedauth.org/webhooks/stripe`, keeping test
+payments out of production. It uses snapshot payloads with API version `2025-02-24.acacia`, selected explicitly
 instead of the account's `2012-03-25` default. The key and signing secret are saved in GitHub's
 `production` environment secrets; the product ids are saved in its variables. Delivery acceptance
 is still L4. The test key was exposed in a browser snapshot; the owner declined rotation and
@@ -36,7 +37,8 @@ no expiration or IP restriction (owner approved). The operator account variable 
 approved credential's `acct` claim. Account ids are opaque: this issuer currently uses `user_`
 ids, not a required `acct_` prefix. The first production deploy uploaded successfully on
 2026-12-11, and public health/config checks verified commit `2e849cc` with top-ups closed.
-`TALLY_DEPLOY_ENABLED` remains unset; deployment was dispatched manually.
+That deployment workflow passed. `TALLY_DEPLOY_ENABLED=true` is now set (owner approved), so
+future main pushes deploy; `TALLY_LAUNCH_APPROVED=false` keeps production money closed.
 
 1. Create the archive bucket. `wrangler` on a signed-in machine is enough:
 
@@ -139,6 +141,13 @@ and set an allowance for each service. Paid work resumes.
    operator and Stripe test credentials, refuses live Stripe keys before uploading anything, and
    opens top-ups only on preview. Point the test webhook to
    `https://tally-preview.devicebasedauth.org/webhooks/stripe` before making test payments.
+   Preview uploaded on 2026-12-11 at `61ea6f3`; its public build/config checks pass, and the
+   webhook is pointed there. A real Stripe Shell fixture delivered HTTP 200 and was correctly
+   ignored as `not_a_recharge`, confirming the signing secret and routing without posting money.
+   The one-hour `tally-acceptance` enrollment (statement read and
+   top-up only; key in macOS Keychain) is awaiting the owner's DBA approval. The admin-only
+   operator credential cannot call the user top-up route. Operator books/refunds also need a
+   recent confirmation; enrollment approval alone does not supply one.
 2. Set `LAUNCH_APPROVED=true` on that preview with Stripe in test mode. Make a top-up, a refund
    and a test dispute, and check `GET /v1/admin/books` after each. Keep production closed.
 3. After acceptance and owner approval, replace the test Stripe key and product ids in GitHub's

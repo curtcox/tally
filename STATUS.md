@@ -5,9 +5,9 @@ with it, this file wins and the other document is stale.
 
 - **Last audited:** 2026-12-11
 - **Production:** first deployed on 2026-12-11 (`2e849cc`), with top-ups closed. The public health,
-  config and access checks pass. All deployment settings are stored; the repository deployment
-  gate and operator books check remain (L1). The operator credential is approved; a recent
-  confirmation is still needed for operator routes (L2).
+  config and access checks and deployment workflow pass. All deployment settings are stored;
+  automatic main deployments are enabled (L1). The operator credential is approved; a recent
+  confirmation is still needed for the books check (L2). Stripe preview is isolated and live (L4).
 - **Overall:** Phase 1 (the ledger, its API, the client library and the statement page) is built
   and tested. Phase 2's code is done: cronly (282c137), devicebasedauth.org (1d47082), hashbin.org
   (874f87a) and subetha.us (9901e97) run on tally, pushed to their main branches. Until tally is deployed, their paid work fails closed in
@@ -75,10 +75,10 @@ backlog items. Reference them in commits.
 
 | ID | Item | Status | Owner | Notes |
 |----|------|--------|-------|-------|
-| L1 | Enable deployment | 🚧 | `ops` | First production deploy dispatched 2026-12-11; upload succeeded. Public checks verify `2e849cc`, top-ups closed, local auth/writes disabled and unsigned webhooks refused. All five secrets and three variables are stored; operator id comes unchanged from the credential's `acct` claim (a `user_` id is valid). Private archive and main-only GitHub environment exist. Owner's operator key is in macOS Keychain (`org.tally.operator`, `production`). Left: finish workflow acceptance, enable repository gate, and check the books with a recent operator confirmation. Steps: [`docs/LAUNCH.md`](docs/LAUNCH.md) |
+| L1 | Enable deployment | ✅ | `ops` | First production deploy passed 2026-12-11 ([run](https://github.com/curtcox/tally/actions/runs/48919951405), `2e849cc`). Public checks verify expected build, top-ups closed, local auth/writes disabled and unsigned webhooks refused. All five secrets and three variables are stored; operator id comes unchanged from the credential's `acct` claim. Private archive and main-only GitHub environment exist. Owner approved and verified `TALLY_DEPLOY_ENABLED=true`; production `TALLY_LAUNCH_APPROVED=false`. Owner's operator key is in macOS Keychain (`org.tally.operator`, `production`). Books check awaits recent confirmation (L2). Steps: [`docs/LAUNCH.md`](docs/LAUNCH.md) |
 | L2 | Register tally as a DBA first-party audience | 🟨 | `dba` | Audience live in production (DBA 7f16d69, 2026-12-11). Owner approved `tally-operator` enrollment with hourly Account owner confirmation; key in macOS Keychain, account configured in GitHub. A separate recent confirmation is pending for operator requests (docs/LAUNCH.md §4). The joined-view entry also remains. PLAN §8.0 lists the tally actions. For the joined view: a tally entry in DBA's `FIRST_PARTY` (`summary_url` `https://tally.devicebasedauth.org/v1/dba/summary`) with `tally:account:read` as a service action (was B5) |
 | L3 | Stripe products and webhook | 🟨 | `ops` | Test-mode setup verified 2026-12-11: both products, restricted `tally test` key, active `tally test` webhook at `/webhooks/stripe`, all nine required events selected. Webhook payloads: snapshot, `2025-02-24.acacia`. Product ids, key and signing secret stored in GitHub production settings. The test key appeared in a browser snapshot; owner declined rotation and directed it remain unchanged. Left: delivery acceptance (L4), then live products, key and webhook before L5. Permissions in `wrangler.toml` include Balance read to expand processing fees |
-| L4 | Live test-mode check | 🚧 | `ops` | Isolated `preview` Wrangler environment and manual **Deploy Stripe preview** workflow added; preflight refuses live Stripe keys. Own Worker, replay cache, limiter and private `tally-preview-archive` bucket (created 2026-12-11). Authentication remains production DBA. Left: deploy preview, point the test webhook there, then one top-up, refund and dispute with books checks after each |
+| L4 | Live test-mode check | 🚧 | `ops` | Preview deploy passed 2026-12-11 ([run](https://github.com/curtcox/tally/actions/runs/48920716578), `61ea6f3`); public build/config checks pass at `tally-preview.devicebasedauth.org`. Test webhook points there with all nine events. Stripe Shell's `payment_intent.succeeded` fixture delivered HTTP 200 with `received: true`, ignored as `not_a_recharge` (no tally money posted). Own Worker, book, replay cache, limiter and private archive; production DBA auth remains on. Manual preview workflow refuses live Stripe keys. Owner approved a one-hour `tally-acceptance` enrollment (statement read/top-up only, key in Keychain); issuance awaits DBA approval. Operator confirmation also needed. Left: authenticated books check, top-up, refund and dispute, checking the books after each |
 | L5 | `LAUNCH_APPROVED=true` | ⬜ | `ops` | Owner approval opens top-ups |
 
 ## Phase 2: services onto tally (PLAN §8)
