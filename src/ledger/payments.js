@@ -104,7 +104,7 @@ export function createRefund(book, principal, { refund_id, payment_id, amount_mi
 export function recordExternalRefund(book, { stripe_refund_id, payment_intent, amount_microdollars }) {
   assertAmount(amount_microdollars);
   const paid = book.row('SELECT id, owner FROM payments WHERE payment_intent = ?', payment_intent);
-  if (!paid) return { ignored: 'unknown_payment' };
+  assert(paid, 503, 'payment_pending', 'The payment webhook has not been booked yet');
   if (book.row('SELECT 1 AS x FROM refunds WHERE stripe_refund_id = ?', stripe_refund_id)) return { duplicate: true };
   const recovered = Math.min(amount_microdollars, Math.max(book.balance(userAccount(paid.owner)), 0));
   const posted = book.post({ kind: 'refund', principal: STRIPE, meta: { payment: paid.id, stripe_refund: stripe_refund_id, loss: amount_microdollars - recovered }, legs: [
@@ -143,7 +143,7 @@ export function recordDispute(book, { dispute_id, payment_intent, amount_microdo
   assertAmount(amount_microdollars); assertNonNegative(fee_microdollars, 'fee_microdollars');
   return book.idempotent(STRIPE, `dispute:${dispute_id}`, `dispute:${amount_microdollars}:${fee_microdollars}`, () => {
     const paid = book.row('SELECT id, owner FROM payments WHERE payment_intent = ?', payment_intent);
-    if (!paid) return { ignored: 'unknown_payment' };
+    assert(paid, 503, 'payment_pending', 'The payment webhook has not been booked yet');
     const recovered = Math.min(amount_microdollars, Math.max(book.balance(userAccount(paid.owner)), 0));
     const loss = amount_microdollars - recovered + fee_microdollars;
     const posted = book.post({ kind: 'dispute', principal: STRIPE, meta: { payment: paid.id, dispute: dispute_id, loss }, legs: [

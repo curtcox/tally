@@ -8,11 +8,22 @@
 import { ledger } from '../ledger-client.js';
 import { centsToMicro } from '../ledger/money.js';
 import { limits } from '../config.js';
-import { processorFee, verifyWebhook } from '../payments/stripe.js';
+import { processorFee, stripeRequest, verifyWebhook } from '../payments/stripe.js';
 import { bookRecharge } from '../payments/recharge.js';
 
 const STRIPE = Object.freeze({ type: 'system', id: 'stripe' });
 const cents = value => (Number.isSafeInteger(value) && value >= 0 ? value : 0);
+
+// Stripe does not order events. Retry a tally refund/dispute until its payment is booked;
+// unrelated payments on the owner's Stripe account should still be acknowledged and ignored.
+async function afterPayment(env, method, args) {
+  try { return await ledger(env, method, args); } catch (error) {
+    if (error.code !== 'payment_pending') throw error;
+    const intent = await stripeRequest(env, 'GET', `/payment_intents/${encodeURIComponent(args.payment_intent)}`);
+    if (intent.metadata?.product !== 'tally') return { ignored: 'unknown_payment' };
+    throw error;
+  }
+}
 
 /**
  * Books a paid Checkout Session. It books what Stripe says was paid: the credit from metadata
@@ -47,7 +58,7 @@ async function paidSession(env, session) {
  */
 async function externalRefund(env, refund, paymentIntent) {
   if (!refund || refund.status !== 'succeeded' || refund.metadata?.tally_refund_id || !paymentIntent) return { ignored: 'not_an_external_refund' };
-  return ledger(env, 'external_refund', { principal: STRIPE, stripe_refund_id: refund.id, payment_intent: paymentIntent, amount_microdollars: centsToMicro(cents(refund.amount)) });
+  return afterPayment(env, 'external_refund', { principal: STRIPE, stripe_refund_id: refund.id, payment_intent: paymentIntent, amount_microdollars: centsToMicro(cents(refund.amount)) });
 }
 
 /** Refund statuses after which Stripe returns nothing to the card (STATUS B3). */
@@ -76,7 +87,7 @@ async function rechargeIntent(env, intent, succeeded) {
 async function dispute(env, d) {
   if (!d?.payment_intent) return { ignored: 'no_payment_intent' };
   const fees = (d.balance_transactions ?? []).reduce((total, t) => total + cents(t?.fee), 0);
-  return ledger(env, 'dispute', {
+  return afterPayment(env, 'dispute', {
     principal: STRIPE, dispute_id: d.id, payment_intent: d.payment_intent, amount_microdollars: centsToMicro(cents(d.amount)),
     fee_microdollars: fees > 0 ? centsToMicro(fees) : limits(env).DISPUTE_FEE_MICRODOLLARS
   });

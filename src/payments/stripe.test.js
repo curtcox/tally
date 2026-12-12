@@ -213,6 +213,41 @@ describe('refunds and disputes', () => {
   });
 });
 
+describe('out-of-order Stripe events', () => {
+  const eventFor = (type, intent) => ({ type, data: { object: {
+    id: type === 'refund.created' ? 're_early' : 'dp_early', payment_intent: intent,
+    amount: 1000, status: 'succeeded', metadata: {}, balance_transactions: [{ fee: 1500 }]
+  } } });
+
+  it.each(['refund.created', 'charge.dispute.created'])('retries %s arriving before its tally payment, then posts once', async type => {
+    const checkout = await t.user('alice', 'POST', '/v1/topups', { body: { credit_microdollars: 10_000_000 } });
+    const session = checkout.body.session_id;
+    t.env.STRIPE_FETCH = async (url, init) => {
+      const response = await t.stripe.fetch(url, init);
+      return new URL(url).pathname.startsWith('/v1/payment_intents/')
+        ? Response.json({ ...await response.json(), metadata: { product: 'tally' } }) : response;
+    };
+    const event = eventFor(type, `pi_${session}`);
+    const deliver = () => t.stripe.webhook(event).then(request => t.send(request));
+    expect(await deliver()).toMatchObject({ status: 503, body: { code: 'payment_pending' } });
+    expect((await deliver()).status).toBe(503);
+    expect((await t.send(await t.stripe.webhook(t.stripe.completed(session)))).status).toBe(200);
+    expect((await deliver()).status).toBe(200);
+    expect((await deliver()).status).toBe(200);
+    const s = await statement('alice');
+    expect(s.balance_microdollars).toBe(0);
+    expect(s.history.filter(h => h.kind === (type === 'refund.created' ? 'refund' : 'dispute'))).toHaveLength(1);
+    expect(s.frozen).toBe(type === 'charge.dispute.created');
+    expect(t.ledger.call('check').ok).toBe(true);
+  });
+
+  it.each(['refund.created', 'charge.dispute.created'])('ignores %s for a non-tally payment', async type => {
+    const hook = await t.send(await t.stripe.webhook(eventFor(type, 'pi_unrelated')));
+    expect(hook).toMatchObject({ status: 200, body: { result: { ignored: 'unknown_payment' } } });
+    expect(t.ledger.book.row('SELECT COUNT(*) AS n FROM txns').n).toBe(0);
+  });
+});
+
 describe('paid sign-ups (T14)', () => {
   it('opens a top-up for a new account and funds its service allowance when paid', async () => {
     const key = await t.registerService('dba');

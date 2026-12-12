@@ -150,11 +150,11 @@ and set an allowance for each service. Paid work resumes.
    Both tally deployments use the `DBA` binding to `dba-worker-prod`; authenticated statement and
    books checks passed after deploying `5a70c0c`. Production books are empty. A preview $5 credit
    top-up and $5 refund succeeded, with balanced books and signed deliveries returning HTTP 200.
-   Acceptance found Stripe's `automatic_async` capture can publish its processing fee after the
-   Checkout event: tally now returns retryable `processor_fee_pending` until it can book that fee.
-   Preview redelivery and the dispute check still need verification. The admin-only
-   operator credential cannot call the user top-up route. Operator books/refunds also need a
-   recent confirmation; enrollment approval alone does not supply one.
+   Test payment, refund, dispute, processing-fee recovery and duplicate-delivery checks passed
+   on 2026-12-12; see [`LAUNCH_ACCEPTANCE.md`](LAUNCH_ACCEPTANCE.md) for evidence and the two
+   payment-event fixes found during acceptance. The admin-only operator credential cannot call
+   the user top-up route. Operator books/refunds also need a recent confirmation; enrollment
+   approval alone does not supply one.
 2. Set `LAUNCH_APPROVED=true` on that preview with Stripe in test mode. Make a top-up, a refund
    and a test dispute, and check `GET /v1/admin/books` after each. Keep production closed.
 3. After acceptance and owner approval, replace the test Stripe key and product ids in GitHub's
