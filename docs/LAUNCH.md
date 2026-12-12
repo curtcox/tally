@@ -145,7 +145,10 @@ and set an allowance for each service. Paid work resumes.
    webhook is pointed there. A real Stripe Shell fixture delivered HTTP 200 and was correctly
    ignored as `not_a_recharge`, confirming the signing secret and routing without posting money.
    The one-hour `tally-acceptance` enrollment (statement read and
-   top-up only; key in macOS Keychain) is awaiting the owner's DBA approval. The admin-only
+   top-up only; key in macOS Keychain) was approved and saved on 2026-12-12. The first authenticated
+   request found HTTP 522 fetching DBA's JWKS: same-zone Worker routes require a service binding.
+   Both tally deployments now configure the `DBA` binding to `dba-worker-prod`; authenticated
+   acceptance must verify the deployed fix. The admin-only
    operator credential cannot call the user top-up route. Operator books/refunds also need a
    recent confirmation; enrollment approval alone does not supply one.
 2. Set `LAUNCH_APPROVED=true` on that preview with Stripe in test mode. Make a top-up, a refund

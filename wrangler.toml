@@ -27,6 +27,11 @@ DBA_ISSUER = "https://devicebasedauth.org"
 # Where a top-up may send the payer back to, besides tally itself.
 RETURN_ORIGINS = "https://devicebasedauth.org,https://hashbin.org,https://cronly.org,https://subetha.us"
 
+# DBA runs on a route in this zone: global fetch would skip it and reach its absent origin (522).
+[[services]]
+binding = "DBA"
+service = "dba-worker-prod"
+
 # Required secrets, uploaded by CI together with the Worker:
 # STRIPE_SECRET_KEY (restricted: Checkout Sessions write, Payment Intents write, Payment Methods
 # read, Customers write, Charges and Refunds write, Balance read; Balance is needed to expand the
@@ -81,6 +86,10 @@ APP_ORIGIN = "https://tally-preview.devicebasedauth.org"
 TALLY_AUDIENCE = "tally.devicebasedauth.org"
 DBA_ISSUER = "https://devicebasedauth.org"
 RETURN_ORIGINS = "https://devicebasedauth.org,https://hashbin.org,https://cronly.org,https://subetha.us"
+
+[[env.preview.services]]
+binding = "DBA"
+service = "dba-worker-prod"
 
 [[env.preview.durable_objects.bindings]]
 name = "LEDGER"

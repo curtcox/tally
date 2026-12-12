@@ -37,6 +37,11 @@ Change these in `wrangler.toml`:
 | `DBA_ISSUER` | your issuer |
 | `RETURN_ORIGINS` | your services' origins |
 | `bucket_name` | a private R2 bucket of yours |
+| `services` / `env.preview.services` | your issuer Worker, or remove the DBA binding when the issuer is on another zone |
+
+The official deployment binds `DBA` to `dba-worker-prod`. Cloudflare cannot fetch another Worker
+on a route in the same zone through ordinary HTTPS; the binding carries issuer requests while
+signature, revocation and grant checks stay in place. External status-list origins still use HTTPS.
 
 The action names start with `tally:` (`src/auth/dba.js`). On the public issuer the `tally` namespace
 belongs to the official ledger, so register another and change them there.

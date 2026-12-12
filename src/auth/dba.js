@@ -42,15 +42,24 @@ export function dbaIssuer(env) {
 // Kept for the life of the isolate so DBA's keys, status lists and catalog survive across requests.
 const verifiers = new Map();
 
+/** Reach a same-zone issuer through its Worker binding; external status CDNs still use HTTPS. */
+export function issuerFetch(env, issuer) {
+  return (input, init = {}) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const options = { ...init, signal: init.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS) };
+    if (env.DBA && url.origin === issuer) return env.DBA.fetch(input, options);
+    return (env.DBA_FETCH ?? globalThis.fetch)(input, options);
+  };
+}
+
 function verifier(env) {
   const issuer = dbaIssuer(env);
   if (!issuer || !env.TALLY_AUDIENCE) throw new LedgerError(503, 'dba_unavailable', 'devicebasedauth.org is not configured');
   const key = `${issuer} ${env.TALLY_AUDIENCE} ${env.DBA_REPLAY ? 'shared' : 'isolate'}`;
   if (!verifiers.has(key)) {
-    const base = env.DBA_FETCH ?? ((...args) => globalThis.fetch(...args));
     verifiers.set(key, createVerifier({
       audience: env.TALLY_AUDIENCE, issuer, catalog: true,
-      fetch: (input, init = {}) => base(input, { ...init, signal: init.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS) }),
+      fetch: issuerFetch(env, issuer),
       ...(env.DBA_REPLAY ? { replay: durableReplayCache(env.DBA_REPLAY) } : {})
     }));
   }
