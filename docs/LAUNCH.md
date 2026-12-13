@@ -12,7 +12,9 @@ charges need a tally key, and tally hands out keys only to an operator who holds
 DBA's joined-view catalog and discovery were deployed and verified on 2026-12-12 (458c652).
 The ledger is an explicit balance-sharing choice with only `tally:account:read` service access;
 its tokens last at most five minutes. Service keys, opening balances and allowances are now
-provisioned; live consent and summary acceptance await explicit owner opt-in.
+provisioned. The owner approved tally-only balance sharing on 2026-12-12; after a fresh sign-in,
+DBA saved the consent and displayed the live tally summary as active. Shared balance and held
+credit match the reconciled launch state. Hashbin, cronly and subetha sharing remain off.
 
 ## 2. Stripe (owner, in Stripe's dashboard; start in test mode)
 
@@ -99,7 +101,9 @@ Enroll this machine with the [`dba` CLI](https://github.com/curtcox/device-based
 Profile `tally-operator` was approved on 2026-12-11, with hourly Account owner confirmation; its
 device key is in macOS Keychain. The separate operator key is stored under service `org.tally.operator`,
 account `production`, and in GitHub as `TALLY_OPERATOR_KEY` (owner approved).
-DBA 5e61617 adds resumable enrollments and approval preferences. Approval windows default to 15 minutes and support a preference up to 96 hours. For future
+DBA 5e61617 adds resumable enrollments and approval preferences; its
+[production deployment](https://github.com/curtcox/device-based-auth/actions/runs/49047409126)
+and live default/limit checks passed. Approval windows default to 15 minutes and support a preference up to 96 hours. For future
 owner operations, explicitly use `enroll --wait 345600` or `confirm --wait 345600` and credential
 lifetimes of at least 96 hours (owner instruction, 2026-12-12). The CLI sends
 `approval_timeout_seconds: 345600`; `enroll --resume --wait 345600` preserves the pending request

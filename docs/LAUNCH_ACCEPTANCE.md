@@ -37,6 +37,6 @@ or their timeouts.
 
 This completes test-mode acceptance. Live Stripe products, restricted key and webhook, all four
 service keys, opening balances and matching allowances were provisioned on 2026-12-12; see
-[`LAUNCH.md`](LAUNCH.md). Live joined consent acceptance and the owner's separate production
-opening approval remain. Production top-ups are closed. Test payment records remain permanently
+[`LAUNCH.md`](LAUNCH.md). Owner-approved tally-only joined consent and live summary acceptance also passed. The owner's
+separate production opening approval remains. Production top-ups are closed. Test payment records remain permanently
 in preview.
