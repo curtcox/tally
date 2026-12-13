@@ -51,6 +51,6 @@ enabled, and `/v1/config` reported `topups_open: true`. These checks started no 
 moved no credit.
 
 The retirement tasks in [TASKS.md](../TASKS.md) retain their owner assignment and `#external`
-status for owner sign-off, as required by AGENTS.md. Broader service acceptance remains
-separate: hashbin still names a live paid settlement check, and cronly's live settlement
-awaits funding after the owner's choice of a zero starting allowance.
+status for owner sign-off, as required by AGENTS.md. Hashbin's subsequent live paid settlement
+check passed; see [SERVICE_ACCEPTANCE.md](SERVICE_ACCEPTANCE.md). Cronly's live settlement
+acceptance is tracked separately in TASKS.md.

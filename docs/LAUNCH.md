@@ -263,6 +263,8 @@ All four services' legacy live Stripe webhooks were disabled on 2026-12-13, and 
 Worker bindings and GitHub configuration copies were removed. Tally's nine-event live webhook
 remains active and production top-ups remain open. See the
 [retirement evidence](LEGACY_STRIPE_RETIREMENT.md); owner sign-off is tracked in TASKS.md.
+Hashbin's owner-approved live $1 purchase and immediate settlement passed on 2026-12-13;
+see [service acceptance](SERVICE_ACCEPTANCE.md).
 
 ## If something goes wrong
 
