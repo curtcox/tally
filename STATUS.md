@@ -12,12 +12,15 @@ with it, this file wins and the other document is stale.
   credits are reconciled and restored as their allowances; cronly remains
   at zero (owner choice). The journal has exactly three openings and three allocations, with
   no duplicates; books and service allowance checks pass. Owner-approved tally-only balance
-  sharing and the live DBA joined summary passed (L2). Production top-ups remain closed.
+  sharing and the live DBA joined summary passed (L2). Live statement sign-in, reload, history,
+  export reconciliation and sign-out passed. Setup and acceptance in LAUNCH.md are complete;
+  production top-ups remain closed pending separate owner authorization (L5).
 - **Overall:** Phase 1 (the ledger, its API, the client library and the statement page) is built
   and tested. Phase 2's code is done: cronly (282c137), devicebasedauth.org (1d47082), hashbin.org
   (874f87a) and subetha.us (9901e97) run on tally, pushed to their main branches. Service keys,
-  opening balances and allowances are provisioned; live joined consent and remaining service
-  acceptance are listed below. Production top-ups remain closed.
+  opening balances and allowances are provisioned, and live joined consent and statement/export
+  acceptance passed. Separate service rollout follow-ups are listed below.
+  Production top-ups remain closed.
 
 Design: [`docs/PLAN.md`](docs/PLAN.md). Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
@@ -60,7 +63,7 @@ backlog items. Reference them in commits.
 | DBA auth (vendored verifier 05818ee), service keys (T9), operator | ✅ | `src/auth/` |
 | Client library `@tally/client` (T19) | ✅ | `packages/client`; `npm run client:sync` |
 | End-to-end test | ✅ | In process (`test/e2e.test.js`) and against `wrangler dev` (`npm run test:e2e`) |
-| Statement page | 🟨 | `frontend/`; production audience and joined summary accepted (L2); Live sign-in, three funded allowances, nine opening/allocation history rows, reload persistence, disabled card top-ups and sign-out passed 2026-12-12. Read-only four-day browser credential; 96-hour approval window. Export download triggered; private file validation awaits access to the downloaded JSON (docs/LAUNCH.md). |
+| Statement page | ✅ | `frontend/`; live sign-in, shared balance and three funded allowances, all nine opening/allocation history rows, reload persistence, disabled card top-ups, export and sign-out passed 2026-12-12. The private export matches the owner and reconciled journal: exactly three openings and three allocations, no duplicates, every running balance replays, no production card payments. Read-only four-day test credential with a 96-hour approval window; browser key cleared on sign-out. Evidence: docs/LAUNCH_ACCEPTANCE.md |
 | `/health`, `?deep=1`, `/.well-known/dba-site.json`, `/v1/config` | ✅ | |
 | Agent-started top-up cap (was B7) | ✅ | `src/auth/agents.js`, `src/ledger/agent-topups.js`: a top-up an agent browser starts counts against $50 per account per 24 hours (`AGENT_TOPUP_DAILY_MICRODOLLARS`), paid or not, keyed by its Idempotency-Key; past it `403 agent_topup_cap`. The booked top-up's memo says which agent, and the statement page warns. It replaces DBA's cap (DBA OA §13.3), which went with DBA's Checkout. Tests: `src/api/agent-topups.test.js`. DBA's live check 1.2(c) now happens at tally |
 | Operator export (was B4) | ✅ | `GET /v1/admin/export?part=balances\|journal` (`src/ledger/export.js`): the whole book in pages that make one snapshot at `as_of_seq`, even while postings arrive. Balances sum to zero, and the journal replays to them (`src/ledger/export.test.js`) |
@@ -85,7 +88,7 @@ backlog items. Reference them in commits.
 | L2 | Register tally as a DBA first-party audience | ✅ | `dba` | Audience live in production (DBA 7f16d69, 2026-12-11). Owner approved `tally-operator` enrollment with hourly Account owner confirmation; key in macOS Keychain, account configured in GitHub. Authenticated books checks passed 2026-12-12 (docs/LAUNCH.md §4). DBA 458c652 adds the ledger to explicit joined consent, with its summary URL and only `tally:account:read` enabled for service tokens; public production catalog/discovery verified. Tally stays outside the MCP connector catalog because it has no MCP server. The DBA service key, opening credit and allowance are provisioned; owner approved tally-only joined consent on 2026-12-12, and the fresh live summary is active with shared/held credit matching reconciliation; other service sharing stays off. DBA 5e61617 adds resumable enrollment and approval windows defaulting to 15 minutes, with preferences up to 96 hours; agent launch work explicitly requests 96 hours. PLAN §8.0 lists the tally actions |
 | L3 | Stripe products and webhook | ✅ | `ops` | Live setup completed 2026-12-12: separate credit/card-cost products, restricted `tally production` key with six approved permissions, active production webhook with nine events and snapshot `2025-02-24.acacia`. Live key and signing secret saved in GitHub production, live product ids configured; closed deployment [passed](https://github.com/curtcox/tally/actions/runs/49015943881). Preview retains separate `TALLY_STRIPE_TEST_*` settings and its accepted test setup (L4). Preflight refuses opening production with a test key. Owner declined rotation of the previously exposed test key; it remains unchanged |
 | L4 | Live test-mode check | ✅ | `ops` | Passed 2026-12-12 on isolated preview: authenticated books before/after each stage, $5 credit top-up, $5 refund, separate disputed payment and account freeze, late fee recovery, automatic and manual webhook retries without duplicate postings. Final journal: 2 top-ups, 2 processing fees, 1 refund, 1 dispute; all invariant checks pass. Same-zone issuer routing and asynchronous fee bugs fixed; refund/dispute event-ordering regression also covered. Production books checks pass, top-ups closed. Evidence: [`docs/LAUNCH_ACCEPTANCE.md`](docs/LAUNCH_ACCEPTANCE.md) |
-| L5 | `LAUNCH_APPROVED=true` | ⬜ | `ops` | Keep production top-ups closed until setup is complete (owner instruction 2026-12-12). Live Stripe settings, service keys, reconciled opening balances and allowances precede the separate final opening action |
+| L5 | `LAUNCH_APPROVED=true` | ⬜ | `ops` | Setup and acceptance complete 2026-12-12: L1–L4, service keys, reconciled opening balances/allowances, joined consent and live statement/export checks passed. Production top-ups remain closed under the owner's instruction; opening is a separate action requiring explicit owner authorization |
 
 ## Phase 2: services onto tally (PLAN §8)
 

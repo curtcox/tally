@@ -197,12 +197,13 @@ Sign-in defaults to a 15-minute approval window; select 96 hours for owner launc
 approval page confirmed a four-day request window. Production top-up controls are disabled
 and the page says card top-ups are not open yet.
 
-**Remaining acceptance:** the authenticated Download my data action triggered a JSON download,
-but its contents are not yet validated. The browser download API returned no file path, and
-macOS denied filesystem access to Downloads. The owner must copy the new `tally-export-*.json`
-file into `/private/tmp` so it can be checked against the private reconciliation. Check owner
-identity, balances, six transactions (three openings and three allocations), replayed balances,
-and absence of production card payments. Keep this file private and outside the repository.
+The authenticated Download my data export was validated on 2026-12-12 after the owner copied
+it from Downloads into `/private/tmp`. It matches the migration owner, shared balance, all funded
+allowances and the private reconciled journal exactly. Its six unique transactions are three
+openings and three allocations; every entry replays to its recorded running balance and the
+exported balances. Cronly has no funded allowance. There are no production card payments,
+refunds, saved cards, recharge rules or agent top-up attempts. The export remains private,
+mode 0600 and outside the repository. Statement-page acceptance is complete.
 
 ## 7. Test, then open (L4, L5)
 
@@ -242,6 +243,11 @@ and absence of production card payments. Keep this file private and outside the 
    While completing setup, keep `TALLY_LAUNCH_APPROVED=false` (owner instruction, 2026-12-12).
    Live Stripe settings can be installed and deployed while this switch stays closed. Opening
    top-ups is a separate final action after service keys, opening balances and allowances are ready.
+
+   **Setup and acceptance complete (2026-12-12):** L1–L4, service provisioning, reconciled opening
+   balances and allowances, joined-view consent, and live statement/export acceptance have passed.
+   L5 stays closed under the owner's instruction. Opening production requires a separate explicit
+   authorization; completing this checklist does not enable it.
 
 ## If something goes wrong
 
