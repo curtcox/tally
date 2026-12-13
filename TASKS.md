@@ -20,10 +20,16 @@ Each service's progress log, as `STATUS.md` had it, is in
   Code done on cronly main (282c137); registered, key stored and production redeployed 2026-12-12.
   Left (owner): the owner chose a zero starting allowance; a live settlement awaits funding.
   Log: todo/phase2_status.md
+  - [ ] Retire cronly's legacy Stripe webhook ^cronly-stripe-retired needs:ops who:curt #external
+    Found active in the live Stripe destination list on 2026-12-13: https://cronly.org/webhooks/stripe (2 events). Not changed during hashbin/subetha retirement; verify unused runtime secrets before retiring it.
+    Owner explicitly approved retirement on 2026-12-13. Inventorying unused Stripe copies before changing this destination; this external owner task remains unticked.
 - [/] devicebasedauth.org runs on tally ^dba who:curt
   Code done on DBA main (1d47082); registered, key stored, production redeployed, opening credit and allowance restored, live summary acceptance passed.
   STATUS.md kept it at 🟨 but names no step left: the owner confirms and ticks it.
   Log: todo/phase2_status.md
+  - [ ] Retire DBA's legacy Stripe webhook ^dba-stripe-retired needs:ops who:curt #external
+    Found active in the live Stripe destination list on 2026-12-13: https://devicebasedauth.org/webhooks/stripe (2 events). Not changed during hashbin/subetha retirement; verify unused runtime secrets before retiring it.
+    Owner explicitly approved retirement on 2026-12-13. Inventorying unused Stripe copies before changing this destination; this external owner task remains unticked.
 - [/] hashbin.org runs on tally ^hashbin who:claude
   Code done on hashbin main (5611b97, 34397ad, 874f87a); registered, key stored, production repaired (40762be), opening credit and allowance restored.
   Prices checked against tally's overhead (3f3d0f6, was B8): at most 0.23% of a charge; none changed.
