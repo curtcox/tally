@@ -3,7 +3,8 @@
 L4 passed on the isolated `tally-preview` Worker at
 `https://tally-preview.devicebasedauth.org`, with local authentication disabled. Every dollar
 amount below is simulated Stripe test money in preview. No account ids or credentials are recorded.
-Production top-ups remain closed; authenticated production books checks passed before and after.
+Production top-ups stayed closed during this acceptance; authenticated production books checks
+passed before and after. The separately authorized opening is recorded below.
 
 | Check | Observed result |
 |-------|-----------------|
@@ -20,7 +21,7 @@ Production top-ups remain closed; authenticated production books checks passed b
 
 Deployment and CI for `b0a2d35` passed:
 [preview](https://github.com/curtcox/tally/actions/runs/48985928721),
-[production, still closed](https://github.com/curtcox/tally/actions/runs/48985929033),
+[production, closed during test-mode acceptance](https://github.com/curtcox/tally/actions/runs/48985929033),
 [CI](https://github.com/curtcox/tally/actions/runs/48985929116).
 
 The event-ordering review also found that acknowledging a dispute before its payment would lose
@@ -55,4 +56,18 @@ cards, recharge rules or agent top-up attempts. The private export is mode 0600 
 outside the repository. The test browser key was cleared by sign-out.
 
 Statement-page and export acceptance are complete. All setup and acceptance steps in LAUNCH.md
-have passed; L5 remains deliberately closed pending separate owner authorization.
+have passed. The separately authorized production opening is recorded below.
+
+## Production opening (2026-12-12)
+
+The owner explicitly approved `TALLY_LAUNCH_APPROVED=true` after setup and acceptance. The
+[production deployment](https://github.com/curtcox/tally/actions/runs/49053586176) passed, including
+preflight requiring a live Stripe key. Live build/config checks report the expected commit,
+production audience and issuer, local mode off, and top-ups open. The signed-in statement page
+has enabled card payment controls and no closed-top-ups notice.
+
+Final authenticated operator books sum to zero and pass all invariants with no problems. The
+independent deep health check passes and the loss budget is clear. Local-dev authentication and
+writes, unauthenticated statement/top-up requests and unsigned Stripe webhooks are refused.
+No payment was started or credit moved by these checks. Operator confirmation was refreshed
+with the existing credential; its pending request used the owner's 96-hour preference.

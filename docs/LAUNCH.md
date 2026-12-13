@@ -41,7 +41,7 @@ products, the restricted `tally production` key with the six permissions below, 
 and snapshot version `2025-02-24.acacia` match the accepted preview. The live key and signing
 secret are saved in GitHub's production environment (the key save required GitHub Confirm access).
 The live product ids are configured there too. The closed production deployment passed
-[verification](https://github.com/curtcox/tally/actions/runs/49015943881); top-ups remain closed.
+[verification](https://github.com/curtcox/tally/actions/runs/49015943881); top-ups stayed closed at that setup stage.
 
 1. Create two products: "Service credit" and "Card payment cost". Note their ids (`prod_…`).
 2. Add a webhook to `https://tally.devicebasedauth.org/webhooks/stripe` for the events in
@@ -59,7 +59,8 @@ approved credential's `acct` claim. Account ids are opaque: this issuer currentl
 ids, not a required `acct_` prefix. The first production deploy uploaded successfully on
 2026-12-11, and public health/config checks verified commit `2e849cc` with top-ups closed.
 That deployment workflow passed. `TALLY_DEPLOY_ENABLED=true` is now set (owner approved), so
-future main pushes deploy; `TALLY_LAUNCH_APPROVED=false` keeps production money closed.
+future main pushes deploy. Production stayed closed through setup; the owner authorized
+`TALLY_LAUNCH_APPROVED=true` on 2026-12-12 after acceptance (§7).
 
 1. Create the archive bucket. `wrangler` on a signed-in machine is enough:
 
@@ -87,7 +88,7 @@ future main pushes deploy; `TALLY_LAUNCH_APPROVED=false` keeps production money 
    | `TALLY_STRIPE_CREDIT_PRODUCT_ID`, `TALLY_STRIPE_CARD_COST_PRODUCT_ID` | step 2.1 |
 
    Make `TALLY_DEPLOY_ENABLED=true` a **repository** variable, not an environment one: the job reads
-   it before it enters the environment. Leave `TALLY_LAUNCH_APPROVED` unset.
+   it before it enters the environment. Keep `TALLY_LAUNCH_APPROVED=false` during setup.
 
 5. Push `main` (or run the *Deploy production* workflow). The preflight refuses missing settings.
    The workflow uploads code and secrets together, using a private temporary JSON file that is
@@ -176,7 +177,8 @@ All three allowances were restored with stable idempotency keys, using a one-hou
 limited to statement reads and allowance changes (key in macOS Keychain). Final reconciliation
 found exactly three opening postings and three allocations, each matching its source and receipt,
 with no duplicates. Each service allowance matches its migrated credit, cronly is zero, and no
-credit remains unallocated in the shared balance. Production top-ups remain closed.
+credit remained unallocated in the shared balance at reconciliation. Production top-ups stayed
+closed through migration.
 
 Only the owner's balances are real. Read each from the service (`pre_tally_balance_microdollars` at
 DBA, `pre_tally_balance_cents` at hashbin, `pre_tally_balance_usd_micros` at subetha), convert to
@@ -246,8 +248,14 @@ mode 0600 and outside the repository. Statement-page acceptance is complete.
 
    **Setup and acceptance complete (2026-12-12):** L1–L4, service provisioning, reconciled opening
    balances and allowances, joined-view consent, and live statement/export acceptance have passed.
-   L5 stays closed under the owner's instruction. Opening production requires a separate explicit
-   authorization; completing this checklist does not enable it.
+   **Production opened (2026-12-12):** the owner explicitly authorized L5 after acceptance.
+   GitHub's production environment now has `TALLY_LAUNCH_APPROVED=true`, and the
+   [opening deployment](https://github.com/curtcox/tally/actions/runs/49053586176) passed.
+   Public checks verified the expected commit, production issuer/audience and `topups_open: true`.
+   The signed-in page has enabled card payment controls. Authenticated operator books sum to zero;
+   the deep invariant check has no problems and the loss budget is clear. Local-dev authentication
+   and writes, unauthenticated top-ups and unsigned Stripe webhooks were refused as expected.
+   Final checks started no payment and moved no credit.
 
 ## If something goes wrong
 
