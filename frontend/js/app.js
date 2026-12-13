@@ -104,11 +104,13 @@ async function start() {
   const { DBA } = await import('/vendor/devicebasedauth.js');
   dba = new DBA({ origin: config.dba_issuer, name: 'tally' });
   wire();
+  $('topup-closed').hidden = config.topups_open;
+  for (const input of $('topup').elements) input.disabled = !config.topups_open;
   if (await dba.ready()) { dba.autoRenew({ onError: () => {} }); await loadStatement(); return; }
   $('signin').hidden = false;
   $('signin-button').addEventListener('click', async () => {
     try {
-      await dba.enroll({ aud: [config.audience], grants: [{ actions: ACTIONS }] }, { onApprovalUrl: url => notice(`Approve this browser at ${url}`) });
+      await dba.enroll({ aud: [config.audience], grants: [{ actions: ACTIONS }] }, { timeoutMs: Number($('approval-window').value) * 1000, onApprovalUrl: url => notice(`Approve this browser at ${url}`) });
       dba.autoRenew({ onError: () => {} });
       await loadStatement();
     } catch (error) { notice(error.message, 'error'); }

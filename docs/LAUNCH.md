@@ -183,6 +183,14 @@ micro-dollars, and post one entry each, as in
 [`ADDING_A_SERVICE.md`](ADDING_A_SERVICE.md). Then sign in at `https://tally.devicebasedauth.org`
 and set an allowance for each service. Paid work resumes.
 
+### Statement-page acceptance
+
+Live browser acceptance is in progress. Sign-in defaults to a 15-minute approval window; select
+96 hours for owner launch work. Both the browser wait and server ticket use that preference.
+While production is closed, the page disables card top-ups and says they are not open yet.
+Verify the account, shared balance, all four service allowances, opening/allocation history,
+reload persistence and the private data export without moving credit.
+
 ## 7. Test, then open (L4, L5)
 
 1. Use a separate deployment ([`SELF_HOSTING.md`](SELF_HOSTING.md)) for Stripe test-mode

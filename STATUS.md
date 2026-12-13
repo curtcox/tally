@@ -60,7 +60,7 @@ backlog items. Reference them in commits.
 | DBA auth (vendored verifier 05818ee), service keys (T9), operator | ✅ | `src/auth/` |
 | Client library `@tally/client` (T19) | ✅ | `packages/client`; `npm run client:sync` |
 | End-to-end test | ✅ | In process (`test/e2e.test.js`) and against `wrangler dev` (`npm run test:e2e`) |
-| Statement page | 🟨 | `frontend/`; production audience and joined summary accepted (L2); interactive statement-page sign-in still needs live acceptance |
+| Statement page | 🟨 | `frontend/`; production audience and joined summary accepted (L2); live acceptance in progress; sign-in offers 15-minute/default or 96-hour approval windows, and closed production top-ups are visibly disabled |
 | `/health`, `?deep=1`, `/.well-known/dba-site.json`, `/v1/config` | ✅ | |
 | Agent-started top-up cap (was B7) | ✅ | `src/auth/agents.js`, `src/ledger/agent-topups.js`: a top-up an agent browser starts counts against $50 per account per 24 hours (`AGENT_TOPUP_DAILY_MICRODOLLARS`), paid or not, keyed by its Idempotency-Key; past it `403 agent_topup_cap`. The booked top-up's memo says which agent, and the statement page warns. It replaces DBA's cap (DBA OA §13.3), which went with DBA's Checkout. Tests: `src/api/agent-topups.test.js`. DBA's live check 1.2(c) now happens at tally |
 | Operator export (was B4) | ✅ | `GET /v1/admin/export?part=balances\|journal` (`src/ledger/export.js`): the whole book in pages that make one snapshot at `as_of_seq`, even while postings arrive. Balances sum to zero, and the journal replays to them (`src/ledger/export.test.js`) |
