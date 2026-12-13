@@ -66,6 +66,13 @@ Node 22+, then `npm install` (`.npmrc` sets `legacy-peer-deps`).
 Pushing to `main` deploys production once the repository variable `TALLY_DEPLOY_ENABLED` is
 `true`. This is money code: keep `main` green.
 
+DBA approval windows default to 15 minutes and support preferences up to 96 hours. For owner
+launch operations, explicitly use `--wait 345600` (96 hours) and credential lifetimes of at least
+96 hours, as requested on 2026-12-12. Request the same server approval window;
+a longer client wait alone cannot extend an approval link. Resume a pending CLI enrollment with
+`dba --profile NAME enroll --resume` so its existing key and approval are preserved. The pending
+window is separate from the confirmation's signed validity and tally's recent-sign-in policy.
+
 ## Ledger rules (never break these)
 
 - **Double-entry and append-only.** Every transaction's entries sum to zero. SQL triggers refuse

@@ -11,8 +11,8 @@ charges need a tally key, and tally hands out keys only to an operator who holds
 
 DBA's joined-view catalog and discovery were deployed and verified on 2026-12-12 (458c652).
 The ledger is an explicit balance-sharing choice with only `tally:account:read` service access;
-its tokens last at most five minutes. Live consent and summary acceptance follow service-key,
-opening-balance and allowance provisioning below.
+its tokens last at most five minutes. Service keys, opening balances and allowances are now
+provisioned; live consent and summary acceptance await explicit owner opt-in.
 
 ## 2. Stripe (owner, in Stripe's dashboard; start in test mode)
 
@@ -99,12 +99,21 @@ Enroll this machine with the [`dba` CLI](https://github.com/curtcox/device-based
 Profile `tally-operator` was approved on 2026-12-11, with hourly Account owner confirmation; its
 device key is in macOS Keychain. The separate operator key is stored under service `org.tally.operator`,
 account `production`, and in GitHub as `TALLY_OPERATOR_KEY` (owner approved).
+DBA 5e61617 adds resumable enrollments and approval preferences. Approval windows default to 15 minutes and support a preference up to 96 hours. For future
+owner operations, explicitly use `enroll --wait 345600` or `confirm --wait 345600` and credential
+lifetimes of at least 96 hours (owner instruction, 2026-12-12). The CLI sends
+`approval_timeout_seconds: 345600`; `enroll --resume --wait 345600` preserves the pending request
+and its key.
+Enrollment decisions remain collectable for the requested window after approval or denial.
+The operator's existing 30-day credential meets the lifetime minimum. The earlier one-hour
+acceptance and allowance credentials were issued before this instruction. Pending approval
+windows are separate from the confirmation's validity and tally's recent-sign-in check below.
 On the approval page choose **Require periodic confirmation**, confirmed by **Account owner**, every
 1 hour: operator routes need it. They accept a confirmation for 15 minutes; when one answers
-`recent_sign_in_required`, run `dba --profile tally-operator confirm` and approve again.
+`recent_sign_in_required`, run `dba --profile tally-operator confirm --wait 345600` and approve again.
 
 ```bash
-dba --profile tally-operator enroll --aud tally.devicebasedauth.org --action tally:admin --name "tally operator"
+dba --profile tally-operator enroll --aud tally.devicebasedauth.org --action tally:admin --name "tally operator" --wait 345600
 ```
 
 On this Mac, load the operator key into your shell without printing it:
@@ -117,7 +126,7 @@ Then, with the operator key in `TALLY_OPERATOR_KEY` in your shell, check the boo
 curl` asks you to confirm when it needs to.
 
 ```bash
-dba --profile tally-operator curl -sS https://tally.devicebasedauth.org/v1/admin/books -H "X-Operator-Key: $TALLY_OPERATOR_KEY"
+dba --profile tally-operator curl --dba-wait=345600 -sS https://tally.devicebasedauth.org/v1/admin/books -H "X-Operator-Key: $TALLY_OPERATOR_KEY"
 ```
 
 ## 5. Register the services (owner)
@@ -130,11 +139,13 @@ assertions and fixed an account-move settlement gap found by acceptance. All dep
 and the production build check passed. Its verified opening credit and allowance are now restored.
 Follow-up 6f9c14d refreshes explicit balance reads even when an older zero allowance has a valid
 cached lease, so new allocations appear on the dashboard without first attempting a paid action.
+The live hashbin dashboard was checked against the restored allowance. DBA 5e61617 likewise
+refreshes explicit account reads from tally, outside transactions and at most once a minute.
 
 Run once for each row. The answer shows `service_key` **once**: save it as that repository's secret.
 
 ```bash
-dba --profile tally-operator curl -sS -X POST https://tally.devicebasedauth.org/v1/admin/services -H "X-Operator-Key: $TALLY_OPERATOR_KEY" -H "Content-Type: application/json" -d '{"id":"dba","name":"devicebasedauth.org","settings":{"settle_max_age_ms":604800000,"lease_ttl_ms":2592000000}}'
+dba --profile tally-operator curl --dba-wait=345600 -sS -X POST https://tally.devicebasedauth.org/v1/admin/services -H "X-Operator-Key: $TALLY_OPERATOR_KEY" -H "Content-Type: application/json" -d '{"id":"dba","name":"devicebasedauth.org","settings":{"settle_max_age_ms":604800000,"lease_ttl_ms":2592000000}}'
 ```
 
 | `id` | `name` | `settings` | Where the key goes |
