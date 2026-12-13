@@ -25,6 +25,8 @@ Each service's progress log, as `STATUS.md` had it, is in
     Owner explicitly approved retirement on 2026-12-13. Inventorying unused Stripe copies before changing this destination; this external owner task remains unticked.
     Retirement verified 2026-12-13 after owner approval: live destination disabled; two unused Worker Stripe bindings, two production-environment secret copies and two repository product-ID variables removed; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
   Owner approved a small reallocation from hashbin for live acceptance on 2026-12-13, replacing the earlier zero-allowance choice. A four-day statement/allowance-only Keychain credential is awaiting DBA issuance approval with a 96-hour window; no card charge. Keep production top-ups open.
+  - [/] Fix cronly's first DBA link billing deadlock ^cronly-link-bootstrap needs:js who:claude
+    Owner approved fixing and deploying this blocker on 2026-12-13; the approved cronly allowance move completed, but the unlinked live account cannot use it.
 - [/] devicebasedauth.org runs on tally ^dba who:curt
   Code done on DBA main (1d47082); registered, key stored, production redeployed, opening credit and allowance restored, live summary acceptance passed.
   STATUS.md kept it at 🟨 but names no step left: the owner confirms and ticks it.
