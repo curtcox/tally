@@ -265,6 +265,8 @@ remains active and production top-ups remain open. See the
 [retirement evidence](LEGACY_STRIPE_RETIREMENT.md); owner sign-off is tracked in TASKS.md.
 Hashbin's owner-approved live $1 purchase and immediate settlement passed on 2026-12-13;
 see [service acceptance](SERVICE_ACCEPTANCE.md).
+Cronly's owner-approved allowance move, first DBA link, live HTTP 200 run and both settlements
+also passed. Its normal settlement policy was restored and production top-ups stayed open.
 
 ## If something goes wrong
 
