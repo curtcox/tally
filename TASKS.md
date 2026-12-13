@@ -24,15 +24,17 @@ Each service's progress log, as `STATUS.md` had it, is in
   Code done on DBA main (1d47082); registered, key stored, production redeployed, opening credit and allowance restored, live summary acceptance passed.
   STATUS.md kept it at 🟨 but names no step left: the owner confirms and ticks it.
   Log: todo/phase2_status.md
-- [/] hashbin.org runs on tally ^hashbin
+- [/] hashbin.org runs on tally ^hashbin who:claude
   Code done on hashbin main (5611b97, 34397ad, 874f87a); registered, key stored, production repaired (40762be), opening credit and allowance restored.
   Prices checked against tally's overhead (3f3d0f6, was B8): at most 0.23% of a charge; none changed.
   Log: todo/phase2_status.md
   - [ ] Retire hashbin's legacy Stripe (hashbin task L24) ^hashbin-stripe-retired who:curt #external
-- [/] subetha.us runs on tally ^subetha
+    Owner requested retirement on 2026-12-13; agent is inventorying the exact legacy endpoint and unused secret names. This external owner task stays unticked; evidence will be recorded here.
+- [/] subetha.us runs on tally ^subetha who:claude
   Code done on subetha main (9901e97); registered, key stored and redeployed, opening credit and allowance restored.
   Log: todo/phase2_status.md
   - [ ] Retire subetha's legacy Stripe (subetha infra/secrets.md) ^subetha-stripe-retired who:curt #external
+    Owner requested retirement on 2026-12-13; agent is inventorying the exact legacy endpoint and unused secret names. This external owner task stays unticked; evidence will be recorded here.
 
 ## Ecosystem principles
 
