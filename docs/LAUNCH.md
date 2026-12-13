@@ -126,8 +126,9 @@ On this Mac, load the operator key into your shell without printing it:
 TALLY_OPERATOR_KEY="$(security find-generic-password -s org.tally.operator -a production -w)"
 ```
 
-Then, with the operator key in `TALLY_OPERATOR_KEY` in your shell, check the books are empty. `dba
-curl` asks you to confirm when it needs to.
+With the operator key in `TALLY_OPERATOR_KEY`, check the books. A fresh deployment starts empty;
+after migration, verify balanced books and the expected opening/allocation journal. `dba curl`
+asks you to confirm when it needs to.
 
 ```bash
 dba --profile tally-operator curl --dba-wait=345600 -sS https://tally.devicebasedauth.org/v1/admin/books -H "X-Operator-Key: $TALLY_OPERATOR_KEY"
@@ -185,11 +186,23 @@ and set an allowance for each service. Paid work resumes.
 
 ### Statement-page acceptance
 
-Live browser acceptance is in progress. Sign-in defaults to a 15-minute approval window; select
-96 hours for owner launch work. Both the browser wait and server ticket use that preference.
-While production is closed, the page disables card top-ups and says they are not open yet.
-Verify the account, shared balance, all four service allowances, opening/allocation history,
-reload persistence and the private data export without moving credit.
+Live browser acceptance on 2026-12-12 passed sign-in, the shared balance and three funded
+allowances against private reconciliation, all nine opening/allocation history rows, reload
+persistence, disabled card top-ups and sign-out followed by another reload. Cronly has no funded
+allowance. The owner approved a four-day credential restricted to `tally:statement:read`; signing
+out cleared the browser key after the check. No credit moved and no payment was started.
+
+Sign-in defaults to a 15-minute approval window; select 96 hours for owner launch work. DBA SDK
+1.6.1 sends the preference to the server as well as using it for the browser wait. The live
+approval page confirmed a four-day request window. Production top-up controls are disabled
+and the page says card top-ups are not open yet.
+
+**Remaining acceptance:** the authenticated Download my data action triggered a JSON download,
+but its contents are not yet validated. The browser download API returned no file path, and
+macOS denied filesystem access to Downloads. The owner must copy the new `tally-export-*.json`
+file into `/private/tmp` so it can be checked against the private reconciliation. Check owner
+identity, balances, six transactions (three openings and three allocations), replayed balances,
+and absence of production card payments. Keep this file private and outside the repository.
 
 ## 7. Test, then open (L4, L5)
 
@@ -212,7 +225,7 @@ reload persistence and the private data export without moving credit.
    top-up only; key in macOS Keychain) was approved and saved on 2026-12-12. The first authenticated
    request found HTTP 522 fetching DBA's JWKS: same-zone Worker routes require a service binding.
    Both tally deployments use the `DBA` binding to `dba-worker-prod`; authenticated statement and
-   books checks passed after deploying `5a70c0c`. Production books are empty. A preview $5 credit
+   books checks passed after deploying `5a70c0c`. Production books were empty at that pre-migration check. A preview $5 credit
    top-up and $5 refund succeeded, with balanced books and signed deliveries returning HTTP 200.
    Test payment, refund, dispute, processing-fee recovery and duplicate-delivery checks passed
    on 2026-12-12; see [`LAUNCH_ACCEPTANCE.md`](LAUNCH_ACCEPTANCE.md) for evidence and the two

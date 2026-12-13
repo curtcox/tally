@@ -40,3 +40,13 @@ service keys, opening balances and matching allowances were provisioned on 2026-
 [`LAUNCH.md`](LAUNCH.md). Owner-approved tally-only joined consent and live summary acceptance also passed. The owner's
 separate production opening approval remains. Production top-ups are closed. Test payment records remain permanently
 in preview.
+
+## Production statement page (2026-12-12)
+
+The owner approved a four-day, read-only browser credential, limited to `tally:statement:read`,
+with a 96-hour approval window. Live sign-in, balances and funded allowances matching private
+reconciliation, all nine opening/allocation history rows, reload persistence, visibly disabled
+card top-ups and sign-out followed by another reload passed. No credit moved or payment began.
+The authenticated export action triggered a JSON download. File contents still await validation:
+macOS blocks access to Downloads; the owner must copy the export to `/private/tmp` (LAUNCH.md).
+The test browser key was cleared by sign-out.
