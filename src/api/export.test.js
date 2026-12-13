@@ -1,4 +1,4 @@
-// GET /v1/export over HTTP (STATUS B9): access, paging and limits.
+// GET /v1/export over HTTP (task B9): access, paging and limits.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeEnv } from '../../test-utils/env.js';
 import { grants } from '../../test-utils/dba-issuer.js';

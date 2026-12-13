@@ -1,4 +1,4 @@
-// Top-ups an agent browser starts (STATUS B7): allowed, capped per day, and shown.
+// Top-ups an agent browser starts (task B7): allowed, capped per day, and shown.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeEnv } from '../../test-utils/env.js';
 import { agentOf } from '../auth/agents.js';

@@ -1,4 +1,4 @@
-// Auto-recharge from a saved card (STATUS B1, T12).
+// Auto-recharge from a saved card (task B1, T12).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeEnv } from '../../test-utils/env.js';
 import { runRecharges } from '../payments/recharge.js';

@@ -1,4 +1,4 @@
-// A user's own export (STATUS B9): complete, one snapshot, and nobody else's data.
+// A user's own export (task B9): complete, one snapshot, and nobody else's data.
 import { describe, expect, it } from 'vitest';
 import { makeLedger, service, user, OPERATOR, STRIPE } from '../../test-utils/ledger.js';
 import { EXPORTED_TABLES, NOT_EXPORTED } from './user-export.js';

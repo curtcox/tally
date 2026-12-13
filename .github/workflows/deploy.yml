@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    # Off until the owner sets the repository variable TALLY_DEPLOY_ENABLED=true (STATUS L1).
+    # Off until the owner sets the repository variable TALLY_DEPLOY_ENABLED=true (task L1).
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.TALLY_DEPLOY_ENABLED == 'true')
     runs-on: ubuntu-24.04
     environment: production

@@ -41,7 +41,7 @@ async function paidSession(env, session) {
     ...(session.metadata.allocate_service ? { allocate_service: session.metadata.allocate_service } : {}),
     ...(session.metadata.started_by ? { started_by: session.metadata.started_by } : {})
   });
-  // The user ticked "save this card" (STATUS B1): Stripe kept it on this customer.
+  // The user ticked "save this card" (task B1): Stripe kept it on this customer.
   if (session.metadata.save_card === '1' && typeof session.customer === 'string') {
     await ledger(env, 'save_card', { principal: STRIPE, account: session.metadata.account, customer: session.customer });
   }
@@ -61,7 +61,7 @@ async function externalRefund(env, refund, paymentIntent) {
   return afterPayment(env, 'external_refund', { principal: STRIPE, stripe_refund_id: refund.id, payment_intent: paymentIntent, amount_microdollars: centsToMicro(cents(refund.amount)) });
 }
 
-/** Refund statuses after which Stripe returns nothing to the card (STATUS B3). */
+/** Refund statuses after which Stripe returns nothing to the card (task B3). */
 const UNDONE = new Set(['failed', 'canceled']);
 
 /** A refund Stripe failed or cancelled: reverse its booking, if tally booked it. */
@@ -74,7 +74,7 @@ async function failedRefund(env, refund) {
 const refundEvent = (env, refund, paymentIntent) => (UNDONE.has(refund?.status) ? failedRefund(env, refund) : externalRefund(env, refund, paymentIntent));
 
 /**
- * An auto-recharge's PaymentIntent (STATUS B1). The scheduled run usually books it from Stripe's
+ * An auto-recharge's PaymentIntent (task B1). The scheduled run usually books it from Stripe's
  * answer first; this books one that was still processing, or records a failure that came later.
  */
 async function rechargeIntent(env, intent, succeeded) {

@@ -190,7 +190,7 @@ Before tally is live, a service on tally fails closed in production: paid work i
 is charged.
 
 Then, in this repo, in the same commit as the service's move:
-- add the service's row to STATUS Phase 2 with its commit and the owner's remaining steps;
+- add a task to `TASKS.md`'s Phase 2 section (`npx tasklines add`) with its commit and the owner's remaining steps;
 - add its price figures to PLAN §7;
 - record any new decision in DECISIONS.
 

@@ -83,7 +83,7 @@ export async function authenticateDba(request, env, action, { serviceToken = nul
   if (!auth.ok) throw new LedgerError(auth.status ?? 401, auth.code ?? 'unauthenticated', auth.message ?? 'Invalid devicebasedauth.org credential');
   const context = { request, proof: auth.proof, confirmation: auth.confirmation };
   // Service tokens are not tally users. The one exception is DBA's joined view on the summary
-  // route (STATUS B5), and only as the siblings accept it: a short-lived access token that can do
+  // route (task B5), and only as the siblings accept it: a short-lived access token that can do
   // nothing but read the account summary.
   if (auth.payload.svc !== undefined) {
     const readOnly = Object.values(ACTIONS).every(other => other === ACTIONS.ACCOUNT_READ || !v.decide(auth.payload, { action: other }, context).allow);

@@ -16,7 +16,7 @@ const int = (value, name) => {
   return value;
 };
 
-/** The account summary for DBA's joined view (STATUS B5; DBA todo/joined_accounts.md §5.2). Reading it is free. */
+/** The account summary for DBA's joined view (task B5; DBA todo/joined_accounts.md §5.2). Reading it is free. */
 export const summary = ({ env, principal }) => ledger(env, 'summary', { principal, site: env.TALLY_AUDIENCE ?? 'tally', origin: env.APP_ORIGIN });
 
 export function statement({ env, principal, url }) {
@@ -24,7 +24,7 @@ export function statement({ env, principal, url }) {
   return ledger(env, 'statement', { principal, cursor: url.searchParams.get('cursor'), limit: limit === null ? undefined : Number(limit) });
 }
 
-/** One page of the caller's own export (STATUS B9, docs/EXPORT.md). */
+/** One page of the caller's own export (task B9, docs/EXPORT.md). */
 export function exportAccount({ env, principal, url }) {
   const limit = url.searchParams.get('limit');
   // Checked here: NaN would reach the ledger as null, which means "not given".
@@ -35,7 +35,7 @@ export function exportAccount({ env, principal, url }) {
 /**
  * Starts a top-up: a Stripe Checkout Session for the credit plus the card cost on top (T3). The
  * balance moves only when Stripe's webhook confirms the payment. One an agent browser starts is
- * the user's own money, so it is allowed, but counted against a daily cap first (STATUS B7).
+ * the user's own money, so it is allowed, but counted against a daily cap first (task B7).
  */
 export async function topup({ request, env, principal, body, idempotency }) {
   assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
@@ -44,7 +44,7 @@ export async function topup({ request, env, principal, body, idempotency }) {
   const card = cardCostCents(cents);
   const agent = request ? agentOf(request) : null;
   const saveCard = body.save_card === true;
-  // Saving a card is for auto-recharge, which only the user sets up (STATUS B1).
+  // Saving a card is for auto-recharge, which only the user sets up (task B1).
   assert(!(saveCard && agent), 403, 'agent_cannot_save_card', 'An agent browser cannot save a card; save it yourself');
   const cap = agent ? await ledger(env, 'agent_topup', { principal, key: idempotency.idempotency_key, credit_microdollars: centsToMicro(cents), agent: agent.agent ?? agent.name }) : null;
   const session = await createCheckoutSession(env, {
@@ -59,7 +59,7 @@ export async function topup({ request, env, principal, body, idempotency }) {
 }
 
 /**
- * Sets the auto-recharge rule (STATUS B1): below `below_microdollars`, charge `amount_microdollars`
+ * Sets the auto-recharge rule (task B1): below `below_microdollars`, charge `amount_microdollars`
  * of credit (plus the card cost) to the saved card. Charging a card unattended is the user's own
  * decision, so an agent browser cannot set it.
  */

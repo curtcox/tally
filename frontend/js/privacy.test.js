@@ -1,4 +1,4 @@
-// The disclosure page (STATUS B10): linked before anything is collected, and true to the code.
+// The disclosure page (task B10): linked before anything is collected, and true to the code.
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { makeLedger } from '../../test-utils/ledger.js';

@@ -11,7 +11,7 @@ settle with tally in batches, so no ledger entry is written per action.
   https://tally.devicebasedauth.org: balance, allowances, history, top-ups and transfers.
 - **Services** use `@tally/client` (`packages/client`), vendored with `npm run client:sync`.
   See [docs/PLAN.md](docs/PLAN.md) §6.
-- **Contributors and agents:** start with [AGENTS.md](AGENTS.md). Status is in [STATUS.md](STATUS.md).
+- **Contributors and agents:** start with [AGENTS.md](AGENTS.md). Work is tracked in [TASKS.md](TASKS.md).
 
 Runs on Cloudflare Workers, with the whole book in one SQLite-backed Durable Object. Money is
 integer micro-dollars, every write is idempotent, and the books are append-only.

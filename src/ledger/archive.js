@@ -1,5 +1,5 @@
 /**
- * Monthly archive files in R2 (STATUS B2, T20). This is a copy only: nothing is deleted from the
+ * Monthly archive files in R2 (task B2, T20). This is a copy only: nothing is deleted from the
  * book, and the append-only rules stay absolute. Each closed month (UTC) becomes one file holding
  * its transactions in the journal format of the operator export (export.js), oldest first. The
  * files cover contiguous seq ranges, and each names the SHA-256 of the one before, so the chain

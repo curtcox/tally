@@ -45,13 +45,13 @@ async function loadStatement(append = false) {
   showSignedIn(s.account);
   $('balance').textContent = formatDollars(s.balance_microdollars);
   $('refundable').textContent = formatDollars(s.refundable_microdollars);
-  // Top-ups an agent browser started today (STATUS B7): say so, in case the person did not ask.
+  // Top-ups an agent browser started today (task B7): say so, in case the person did not ask.
   const agents = s.agent_topups ?? [];
   $('agent-topups').hidden = !agents.length;
   $('agent-topups').textContent = agents.length
     ? `An agent browser started ${agents.length === 1 ? 'a top-up' : `${agents.length} top-ups`} in the last 24 hours (${agents.map(a => formatDollars(a.credit_microdollars)).join(', ')}). If you did not ask for ${agents.length === 1 ? 'it' : 'them'}, do not pay.`
     : '';
-  // Auto-recharge from a saved card (STATUS B1).
+  // Auto-recharge from a saved card (task B1).
   const r = s.recharge;
   $('recharge').hidden = !r?.card_saved;
   $('recharge-state').textContent = !r?.card_saved ? 'No card saved. Tick "save this card" on a top-up to use it.'

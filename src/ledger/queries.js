@@ -48,9 +48,9 @@ export function statement(book, acct, { cursor = null, limit = HISTORY_PAGE, lim
     frozen: frozen(book, acct) !== null,
     holds: holdsOf(book, acct),
     payments: payments(book, acct).slice(0, 20),
-    // Top-ups an agent browser started in the last 24 hours (STATUS B7), so the page can show them.
+    // Top-ups an agent browser started in the last 24 hours (task B7), so the page can show them.
     agent_topups: recentAgentTopups(book, acct),
-    // Auto-recharge from a saved card (STATUS B1).
+    // Auto-recharge from a saved card (task B1).
     ...(limits ? { recharge: rechargeState(book, acct, limits) } : {}),
     history: page.map(r => ({
       txn_id: r.txn_id, kind: r.kind, account: r.account, amount_microdollars: r.amount,

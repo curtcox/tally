@@ -1,5 +1,5 @@
 /**
- * The Worker's side of the monthly archive (STATUS B2, T20): a copy of each closed month in R2,
+ * The Worker's side of the monthly archive (task B2, T20): a copy of each closed month in R2,
  * chained by SHA-256 (src/ledger/archive.js). A daily cron run writes the months that are due.
  * The operator lists the chain and checks every file against it (`GET /v1/admin/archives`).
  *

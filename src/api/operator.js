@@ -22,10 +22,10 @@ export const books = async ({ env, principal }) => ({ ...await ledger(env, 'tria
 export const txn = ({ env, principal, params }) => ledger(env, 'txn', { principal, txn_id: params.id });
 
 /**
- * One page of the book's export (STATUS B4): `?part=balances|journal`, then `cursor` from the
+ * One page of the book's export (task B4): `?part=balances|journal`, then `cursor` from the
  * previous page. `limit` sets the page size; `as_of_seq` starts an export at an earlier point.
  */
-/** The monthly archive chain in R2 (STATUS B2); `?verify=1` reads every file back and checks it. */
+/** The monthly archive chain in R2 (task B2); `?verify=1` reads every file back and checks it. */
 export const archives = ({ env, principal, url }) => archiveReport(env, principal, url.searchParams.get('verify') === '1');
 
 export function exportBook({ env, principal, url }) {

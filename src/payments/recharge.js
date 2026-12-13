@@ -1,5 +1,5 @@
 /**
- * The Worker's side of auto-recharge (STATUS B1), run by the cron trigger. LedgerDO claims what is
+ * The Worker's side of auto-recharge (task B1), run by the cron trigger. LedgerDO claims what is
  * due (src/ledger/recharge.js); each charge goes to Stripe here, outside any transaction, and its
  * answer is booked. A charge Stripe has not answered definitively stays pending and is sent again
  * with the same id on a later run. Stripe's `payment_intent.*` webhooks book the same answers, so

@@ -16,7 +16,7 @@ about a convention, do what those repos do.
 
 | Question | Answer lives in |
 |----------|-----------------|
-| What is done, what is left? | [`STATUS.md`](STATUS.md) |
+| What is done, what is left? | [`TASKS.md`](TASKS.md) (see "Work tracking") |
 | Design, API, migration plan | [`docs/PLAN.md`](docs/PLAN.md) |
 | Why it was built this way | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 | Putting a new service on the ledger | [`docs/ADDING_A_SERVICE.md`](docs/ADDING_A_SERVICE.md) |
@@ -111,11 +111,35 @@ window is separate from the confirmation's signed validity and tally's recent-si
 - **Secrets** never appear in logs, responses or the repo. Never commit balances or account ids
   from production: these repos are public.
 
-## Plans and status
+## Work tracking
 
-- STATUS rows have stable IDs: `T…` decisions (in `docs/DECISIONS.md`), `L…` launch blockers and
-  `B…` backlog. Reference them in commits.
-- A change that finishes, starts or discovers an item updates its row in the same commit.
+Work is tracked in [TASKS.md](TASKS.md), a
+[Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md) list:
+the only record of what is being done and what is left. Old STATUS row IDs (`L2`, `B11`) are task
+names; `T…` decisions stay in `docs/DECISIONS.md`. Name the task's `^id` (or the decision's `T…`)
+in commit messages. Run the command line as `npx tasklines` (below as `tl`). Use it instead of
+editing the list by hand when it can make the change: its edits are read back and refused if
+anything else would change.
+
+1. At the start, `tl next --who claude` lists what you can do (a hook prints it).
+   `tl show REF` explains a task.
+2. Before working on a listed task, claim it: `tl start REF --who claude`. Commit the claim
+   on its own.
+3. Add a note for the next session only when there is something it needs:
+   `tl note REF "…"`, one line.
+4. Finish with evidence, in the commit with the work: `tl done REF --note "…"`. Or give it
+   back with a reason: `tl release REF --who claude --note "…"`.
+5. New work found along the way: `tl add "Title" [fields]`, with `after:` or `needs:` if it
+   waits on something. Don't start it unless asked.
+
+- Never tick a task assigned to someone else, or tagged `#external`; add a note instead.
+- Never use `--force` to get past a refusal without saying why in a note.
+- Steps within one session stay in the session's own todo list, not here.
+- Never put secrets, balances or account ids in the list: this repository is public. Name what
+  is needed: `needs:"Stripe key"`.
+- A declared deviation (below) has a task in TASKS.md's "Ecosystem principles" section; remove the
+  deviation in the commit that finishes its task.
+- CI runs `tl check --strict`, so the list must stay free of warnings.
 
 ## Ecosystem principles
 
@@ -133,26 +157,27 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.2.2a** A top-up adds only the card cost (`src/ledger/money.js` `cardCostCents`, DECISIONS
   T3). There is no top-up fee for fixed costs, and tally's own fixed costs are not published. Plan:
   publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost,
-  set from those published fixed costs (§4.2.2a).
+  set from those published fixed costs (§4.2.2a). Task: `^topup-fee`.
 - **§4.3.1, §4.3.2** The loss budget (`LOSS_BUDGET_MICRODOLLARS`, B11) stops new money at $500, a
   provisional figure. No Stripe or Cloudflare alert exists. Plan: the owner confirms the figure and
-  sets the alerts.
+  sets the alerts. Tasks: `^loss-budget-figure`, `^loss-alerts`.
 - **§3.3.2** Stripe is not behind a payment-provider adapter. `src/api/user.js` calls Stripe
   directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`,
   `system:stripe`). Plan: add a payments provider interface with provider-neutral account names
-  (owner to decide).
+  (owner to decide). Task: `^payments-adapter`.
 - **§3.3.1** The service protocol has a spec and vectors (`spec/`, B13), which the ledger passes.
   `@tally/client`'s own behavior, the user routes and paid sign-ups have none. Plan: add vectors for
-  the client's meter.
+  the client's meter. Task: `^client-vectors`.
 - **§4.1.7** Nothing reconciles meters against the invoice. The per-operation costs, settlement
   included, are measured into `src/costs.js` by row counts on the real schema, but have not been
   checked against a bill. Plan: schedule monthly reconciliation against the Cloudflare invoice.
+  Task: `^invoice-reconcile`.
 - **§4.3.3, §4.3.4, §4.3.5** There is no reserve target and no review log. Books exist only on the
   operator-only `GET /v1/admin/books`. Plan: a reserve model (excluding user balances), published
-  aggregate books and a review log.
+  aggregate books and a review log. Task: `^reserves`.
 
 - **§8.3.2** `@tally/client` is vendored by copy at 0.1.0, with no tagged releases. Plan: tag a
-  release each time `npm run client:sync` output changes.
+  release each time `npm run client:sync` output changes. Task: `^client-releases`.
 - **§10.2** Every service may read `topups_12mo_microdollars` for its user (T13), and the user can't
   revoke that. Plan: answer it only while the user has an allowance for that service (owner to
-  decide).
+  decide). Task: `^topups-12mo-scope`.

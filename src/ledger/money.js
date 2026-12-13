@@ -65,7 +65,7 @@ export function centsToMicro(cents) {
 }
 
 /**
- * The card payment cost added on top of `creditCents` (STATUS T3): what makes Stripe's 2.9% + 30¢
+ * The card payment cost added on top of `creditCents` (DECISIONS T3): what makes Stripe's 2.9% + 30¢
  * come out of the payer rather than the credit. The siblings' `grossUp(c) = ceil((c + 30) / 0.971)`,
  * computed exactly in integers.
  */

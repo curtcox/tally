@@ -1,5 +1,5 @@
 /**
- * The operator's export of the whole book (PLAN §5, STATUS B4), in pages. Every page names
+ * The operator's export of the whole book (PLAN §5, task B4), in pages. Every page names
  * `as_of_seq`, the last transaction the export covers, and its cursor carries it on, so pages read
  * over many calls make one consistent snapshot while new postings keep arriving:
  *

@@ -1,4 +1,4 @@
-// The loss budget (STATUS B11): past it, no new money comes in and everything else goes on.
+// The loss budget (task B11): past it, no new money comes in and everything else goes on.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeEnv } from '../../test-utils/env.js';
 import { runRecharges } from '../payments/recharge.js';

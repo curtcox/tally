@@ -7,7 +7,7 @@
  *   (T9). The key alone decides which service is asking; a request body never does.
  * - `OPERATOR`: the owner's DBA device credential (account `OPERATOR_ACCOUNT`, action `tally:admin`)
  *   *and* `X-Operator-Key: OPERATOR_KEY`, *and* a recent sign-in: a `DBA-Confirmation` the owner's
- *   gates approved within `OPERATOR_RECENT_SECONDS` (STATUS B6). One stolen factor is not enough to
+ *   gates approved within `OPERATOR_RECENT_SECONDS` (task B6). One stolen factor is not enough to
  *   post reversals or refunds, and a stolen device is not enough for long.
  * - `LOCAL`: local development only (`ENVIRONMENT=local`).
  *
@@ -87,7 +87,7 @@ async function operatorPrincipal(request, env) {
 const CLOCK_SKEW_S = 60;
 
 /**
- * A recent sign-in, checked offline (STATUS B6): DBA confirmations (DBA spec/credential.md §9) are
+ * A recent sign-in, checked offline (task B6): DBA confirmations (DBA spec/credential.md §9) are
  * signed by DBA after the credential's `confirm.gates` approved the device, so one issued minutes
  * ago shows the owner just approved. The verifier has checked its signature and that it belongs to
  * this credential and device key; its time is checked here. One that passed because nobody

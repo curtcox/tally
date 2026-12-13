@@ -1,7 +1,7 @@
 # Launching tally
 
-The order to bring tally up in production, once. Each step names who can do it. STATUS rows:
-L1–L5. Account ids and keys never go in this repository.
+The order to bring tally up in production, once. Each step names who can do it. Tasks
+L1–L5 in [TASKS.md](../TASKS.md). Account ids and keys never go in this repository.
 
 ## 1. devicebasedauth.org first (L2, B12)
 
@@ -45,7 +45,7 @@ The live product ids are configured there too. The closed production deployment 
 
 1. Create two products: "Service credit" and "Card payment cost". Note their ids (`prod_…`).
 2. Add a webhook to `https://tally.devicebasedauth.org/webhooks/stripe` for the events in
-   STATUS L3. Note its signing secret.
+   task L3 (its log: `todo/launch_status.md`). Note its signing secret.
 3. Create a restricted key with the permissions listed in `wrangler.toml`.
 
 ## 3. Cloudflare and GitHub (owner)

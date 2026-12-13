@@ -1,4 +1,4 @@
-// Monthly archive files in R2, chained by SHA-256 (STATUS B2, T20). A copy: the book keeps every row.
+// Monthly archive files in R2, chained by SHA-256 (task B2, T20). A copy: the book keeps every row.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeEnv } from '../../test-utils/env.js';
 import { fakeR2 } from '../../test-utils/fake-r2.js';

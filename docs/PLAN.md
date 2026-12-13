@@ -2,8 +2,8 @@
 
 **Status:** Phase 0 is done and reviewed (2026-12-09). The owner approved the SQLite Durable Object
 and accepted the recommendations for every other question; [DECISIONS.md](DECISIONS.md) records
-them as T1–T23. **Phases 1 and 2 are built and tested;** owner and DBA work is left
-([STATUS.md](../STATUS.md) L1–L5).
+them as T1–T23. **Phases 1 and 2 are built and tested;** launch passed. What is left:
+[TASKS.md](../TASKS.md).
 
 **Contents**
 
@@ -63,7 +63,7 @@ These shared conventions also bind tally:
 - **Errors:** JSON `{ error, code }`, with `402` for balance refusals.
 - **File sizes:** per-type limits (source 32 KiB, prose 48 KiB, …) with a ratchet baseline that may
   not grow, enforced by a pre-push hook.
-- **Status:** a `STATUS.md` with stable row IDs that commits reference.
+- **Status:** a `TASKS.md` with stable task names that commits reference.
 - **Frontend:** no framework and no bundler.
 - **Discovery:** cross-site conventions are in DBA `spec/conventions.md`: `*_microdollars` fields,
   `Idempotency-Key` on billable POSTs, `?dry_run=1`, cursors, and `/.well-known/dba-site.json`.
@@ -550,7 +550,7 @@ service's pricing doc and here.
 | 4 | **SubEtha** | TypeScript; auto-recharge, tiers, disputes, invites, organisations, nano-dollars |
 
 **Step 0 (prerequisite, a DBA PR):** register tally as a first-party audience with its actions
-(§4.7; STATUS L2).
+(§4.7; task L2).
 This changes no money code.
 
 **Every service goes through the same steps:**

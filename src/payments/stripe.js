@@ -61,9 +61,9 @@ export async function createCheckoutSession(env, { account, creditCents, cardCos
     credit_microdollars: centsToMicro(creditCents), card_cost_microdollars: centsToMicro(cardCostCents),
     // A paid sign-up (T14): the webhook moves the credit into this service's allowance.
     ...(allocateService ? { allocate_service: allocateService } : {}),
-    // An agent browser started it (STATUS B7): its name goes on the booked top-up's memo.
+    // An agent browser started it (task B7): its name goes on the booked top-up's memo.
     ...(startedBy ? { started_by: startedBy } : {}),
-    // Save the card for auto-recharge (STATUS B1): the webhook records the customer.
+    // Save the card for auto-recharge (task B1): the webhook records the customer.
     ...(saveCard ? { save_card: '1' } : {})
   };
   // A saved card is kept on a Stripe customer: the user's existing one, or a new one.
@@ -83,7 +83,7 @@ export async function createCheckoutSession(env, { account, creditCents, cardCos
 }
 
 /**
- * Charges a saved card off-session for an auto-recharge (STATUS B1): `credit` plus `cardCost`, in
+ * Charges a saved card off-session for an auto-recharge (task B1): `credit` plus `cardCost`, in
  * cents, to the customer's newest card. The recharge id is the idempotency key, so sending it
  * again never charges twice. Returns the PaymentIntent, or `{ status: 'no_card' }`.
  */

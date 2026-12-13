@@ -11,13 +11,13 @@ const DEFAULTS = Object.freeze({
   DEPOSIT_MAX_CENTS: 100_000,
   NEW_ACCOUNT_DEPOSIT_CAP_CENTS: 2_000,
   NEW_ACCOUNT_DAYS: 7,
-  // Credit an agent browser may start per account in any 24 hours (STATUS B7; DBA OA §13.3: $50).
+  // Credit an agent browser may start per account in any 24 hours (task B7; DBA OA §13.3: $50).
   AGENT_TOPUP_DAILY_MICRODOLLARS: 50_000_000,
-  // How recent the operator's sign-in must be: a DBA confirmation issued this many seconds ago at most (STATUS B6).
+  // How recent the operator's sign-in must be: a DBA confirmation issued this many seconds ago at most (task B6).
   OPERATOR_RECENT_SECONDS: 900,
-  // Auto-recharge charges per account in any 24 hours, paid or not (STATUS B1; Q12: at most 3 a day).
+  // Auto-recharge charges per account in any 24 hours, paid or not (task B1; Q12: at most 3 a day).
   RECHARGE_DAILY_COUNT: 3,
-  // The most card fees, refund losses and chargebacks may cost in all before top-ups stop (STATUS B11).
+  // The most card fees, refund losses and chargebacks may cost in all before top-ups stop (task B11).
   // Provisional ($500) until the owner sets it.
   LOSS_BUDGET_MICRODOLLARS: 500_000_000
 });

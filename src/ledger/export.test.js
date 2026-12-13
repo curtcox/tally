@@ -1,4 +1,4 @@
-// The operator's export (STATUS B4): pages that make one snapshot, even while postings arrive.
+// The operator's export (task B4): pages that make one snapshot, even while postings arrive.
 import { describe, expect, it } from 'vitest';
 import { makeLedger, service, user, OPERATOR } from '../../test-utils/ledger.js';
 

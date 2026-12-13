@@ -1,5 +1,5 @@
 /**
- * The account summary devicebasedauth.org's joined view reads (STATUS B5; DBA
+ * The account summary devicebasedauth.org's joined view reads (task B5; DBA
  * todo/joined_accounts.md §5.2), from `GET /v1/dba/summary`. It is in the same shape the four
  * services give, so DBA shows tally beside them: the free balance, what is held in allowances,
  * and what the services settled from those allowances today and this month (UTC). tally sets no

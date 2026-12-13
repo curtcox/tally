@@ -51,7 +51,7 @@ export function recordTopup(book, { session_id, payment_intent = null, account, 
   const existing = book.row('SELECT txn_seq FROM payments WHERE id = ?', session_id);
   if (existing) return { duplicate: true, txn_id: `txn_${existing.txn_seq}` };
   book.ensureAccount(userAccount(account));
-  // A top-up an agent browser started says so in the history (STATUS B7).
+  // A top-up an agent browser started says so in the history (task B7).
   const memo = typeof started_by === 'string' && started_by.length > 0 ? `started by ${started_by.slice(0, 80)}` : (stated ?? undefined);
   const posted = book.post({ kind: 'topup', principal, memo, meta: { payment: session_id }, legs: [
     { account: CLEARING, amount: -(credit_microdollars + card_cost_microdollars) },
@@ -116,7 +116,7 @@ export function recordExternalRefund(book, { stripe_refund_id, payment_intent, a
 }
 
 /**
- * A refund Stripe failed or cancelled after it was booked (STATUS B3, T25): `refund.failed`, or
+ * A refund Stripe failed or cancelled after it was booked (task B3, T25): `refund.failed`, or
  * `refund.updated` with status `failed` or `canceled`. tally books its own refunds when it makes
  * them and dashboard refunds once they succeed, so either may be booked and then fail. The booking
  * is reversed once, which puts the money back in the user's balance (and takes back any loss

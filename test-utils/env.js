@@ -68,7 +68,7 @@ export async function makeEnv(overrides = {}) {
     },
     /**
      * A request as the operator: the owner's device credential, the operator key and, unless
-     * `confirmation` is false, a confirmation issued `confirmation.ago` seconds back (STATUS B6).
+     * `confirmation` is false, a confirmation issued `confirmation.ago` seconds back (task B6).
      */
     async operator(method, path, options = {}) {
       const device = await dba.device({ acct: env.OPERATOR_ACCOUNT });

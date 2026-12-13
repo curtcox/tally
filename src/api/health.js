@@ -20,7 +20,7 @@ export async function health({ env, principal }) {
 
 /**
  * `GET /.well-known/dba-site.json` (DBA spec/conventions.md). DBA's joined view reads the summary
- * with a `joined-view` service token (STATUS B5); DBA checks this document for both before sending
+ * with a `joined-view` service token (task B5); DBA checks this document for both before sending
  * one. tally has no OpenAPI, llms.txt, MCP, account link or site events yet, so those are null.
  * Top-ups happen on the statement page.
  */

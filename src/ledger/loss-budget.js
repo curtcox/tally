@@ -1,5 +1,5 @@
 /**
- * The loss budget (STATUS B11; PRINCIPLES §4.3.1–4.3.2). `stripe:fees` holds the card costs
+ * The loss budget (task B11; PRINCIPLES §4.3.1–4.3.2). `stripe:fees` holds the card costs
  * collected less processing fees, dashboard-refund losses and chargebacks, so a negative balance
  * is what payments have cost in all. Past the budget, tally stops taking new money: top-ups,
  * sign-ups and recharges. Spending, withdrawals, refunds and payments already under way continue.

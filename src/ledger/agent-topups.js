@@ -1,5 +1,5 @@
 /**
- * Top-ups an agent browser starts (STATUS B7): at most AGENT_TOPUP_DAILY_MICRODOLLARS of credit in
+ * Top-ups an agent browser starts (task B7): at most AGENT_TOPUP_DAILY_MICRODOLLARS of credit in
  * any 24 hours per account. A started top-up counts whether or not it is paid, as on DBA, so an
  * agent cannot open checkout after checkout. Each is keyed by the request's Idempotency-Key, so a
  * retry counts once. These rows are a limit, not money: they are not append-only, and nothing in

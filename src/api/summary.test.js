@@ -1,4 +1,4 @@
-// The account summary for DBA's joined view (STATUS B5; DBA todo/joined_accounts.md §5.2).
+// The account summary for DBA's joined view (task B5; DBA todo/joined_accounts.md §5.2).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeEnv } from '../../test-utils/env.js';
 import { grants } from '../../test-utils/dba-issuer.js';

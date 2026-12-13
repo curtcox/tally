@@ -1,5 +1,5 @@
 /**
- * Agent browsers (STATUS B7; DBA OA §13.3, as DBA did it before money moved here). An agent
+ * Agent browsers (task B7; DBA OA §13.3, as DBA did it before money moved here). An agent
  * browser (ChatGPT agent, Google's agents) may start a top-up of the user's own money, but those
  * are capped per day and shown on the statement.
  *

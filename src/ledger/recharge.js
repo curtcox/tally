@@ -1,5 +1,5 @@
 /**
- * Auto-recharge from a saved card (STATUS B1, T12). A user who saved a card at a top-up may set a
+ * Auto-recharge from a saved card (task B1, T12). A user who saved a card at a top-up may set a
  * rule: when the free balance falls below `below`, charge `amount` of credit (plus the card cost,
  * T3) to that card off-session. The Worker's scheduled run claims due recharges here, charges them
  * through Stripe outside any transaction, and books the payment like any other top-up.
@@ -89,7 +89,7 @@ export function claimRecharges(book, { limits, newId }) {
     if (!row.customer || now - row.started_at > RECHARGE_WINDOW_MS) finishRecharge(book, { id: row.id, status: 'failed', code: row.customer ? 'abandoned' : 'no_saved_card' });
     else if (now - row.started_at >= RECHARGE_RETRY_MS) out.push(charge(row, row.customer));
   }
-  // Past the loss budget (STATUS B11) no new charge starts; the ones above still finish.
+  // Past the loss budget (task B11) no new charge starts; the ones above still finish.
   if (lossBudget(book, limits).reached) return { recharges: out };
   const rules = book.rows("SELECT r.account, r.below, r.amount, c.customer FROM recharge_rules r JOIN saved_cards c ON c.account = r.account WHERE r.status = 'active' ORDER BY r.account");
   for (const rule of rules) {

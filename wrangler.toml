@@ -5,9 +5,9 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 routes = [{ pattern = "tally.devicebasedauth.org", custom_domain = true }]
 
-# Charges due auto-recharges from saved cards every minute (STATUS B1; src/payments/recharge.js).
+# Charges due auto-recharges from saved cards every minute (task B1; src/payments/recharge.js).
 # A run with nothing due is one read of the book.
-# Writes each closed month to the ARCHIVE bucket once a day (STATUS B2; src/archive/r2.js). This
+# Writes each closed month to the ARCHIVE bucket once a day (task B2; src/archive/r2.js). This
 # schedule must equal ARCHIVE_CRON in src/archive/r2.js.
 [triggers]
 crons = ["* * * * *", "17 3 * * *"]
@@ -21,7 +21,7 @@ html_handling = "auto-trailing-slash"
 [vars]
 ENVIRONMENT = "production"
 APP_ORIGIN = "https://tally.devicebasedauth.org"
-# The DBA audience (site name) users' credentials must carry (STATUS T2).
+# The DBA audience (site name) users' credentials must carry (DECISIONS T2).
 TALLY_AUDIENCE = "tally.devicebasedauth.org"
 DBA_ISSUER = "https://devicebasedauth.org"
 # Where a top-up may send the payer back to, besides tally itself.
@@ -58,7 +58,7 @@ class_name = "DbaReplayCacheDO"
 tag = "v1"
 new_sqlite_classes = ["LedgerDO", "DbaReplayCacheDO"]
 
-# Monthly archive files, chained by SHA-256 (STATUS B2). Private: they hold account ids.
+# Monthly archive files, chained by SHA-256 (task B2). Private: they hold account ids.
 [[r2_buckets]]
 binding = "ARCHIVE"
 bucket_name = "tally-archive"
@@ -74,7 +74,7 @@ cpu_ms = 50
 [observability]
 enabled = false
 
-# Stripe acceptance gets its own Worker, book, replay cache, limiter and archive (STATUS L4).
+# Stripe acceptance gets its own Worker, book, replay cache, limiter and archive (task L4).
 # Keep the registered tally audience: these are the official ledger's test credentials.
 [env.preview]
 name = "tally-preview"

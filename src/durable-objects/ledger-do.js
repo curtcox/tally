@@ -36,11 +36,11 @@ const needs = (args, type) => assert(args.principal?.type === type, 403, 'forbid
 export const OPS = {
   // Users
   statement: (book, a, env) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return statement(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit, limits: limits(env) }); },
-  // Everything tally holds for the user (STATUS B9).
+  // Everything tally holds for the user (task B9).
   export_account: (book, a) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return exportAccount(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit }); },
   // When the account opened: the first week's deposit cap (PLAN §4.5) counts from here.
   topup_context: (book, a, env) => { needs(a, 'user'); assertWithinBudget(book, limits(env)); return { account_created_at: book.ensureAccount(userAccount(a.principal.id)).created_at, saved_customer: savedCustomer(book, a.principal.id) }; },
-  // Auto-recharge (STATUS B1). Clearing returns the forgotten Stripe customer for the Worker to delete.
+  // Auto-recharge (task B1). Clearing returns the forgotten Stripe customer for the Worker to delete.
   set_recharge: once((book, a, env) => { needs(a, 'user'); return setRecharge(book, a.principal.id, a, limits(env)); }),
   clear_recharge: once((book, a) => { needs(a, 'user'); return clearRecharge(book, a.principal.id); }),
   summary: (book, a) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return accountSummary(book, a.principal.id, { site: a.site, origin: a.origin }); },
@@ -94,7 +94,7 @@ export const OPS = {
     finishRecharge(book, { id: attempt.id, status: 'succeeded' });
     return booked;
   },
-  // Monthly archive files (STATUS B2): the Worker's archive run (system:archive) and the operator.
+  // Monthly archive files (task B2): the Worker's archive run (system:archive) and the operator.
   archive_next: (book, a) => { system(a, 'archive'); return { next: nextArchive(book) }; },
   archive_page: (book, a) => { system(a, 'archive'); return archivePage(book, a); },
   archive_record: (book, a) => { system(a, 'archive'); return recordArchive(book, a); },

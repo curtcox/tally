@@ -38,12 +38,12 @@ export const API_ROUTES = [
   { method: 'POST', path: '/webhooks/stripe', access: PUBLIC, handler: stripeWebhook, idempotency: false, raw: true },
 
   { method: 'GET', path: '/v1/statement', access: USER, action: ACTIONS.STATEMENT, handler: user.statement },
-  // Everything tally holds for the caller, in pages (STATUS B9, docs/EXPORT.md).
+  // Everything tally holds for the caller, in pages (task B9, docs/EXPORT.md).
   { method: 'GET', path: '/v1/export', access: USER, action: ACTIONS.STATEMENT, handler: user.exportAccount },
-  // DBA's joined view reads it with a `joined-view` service token (STATUS B5).
+  // DBA's joined view reads it with a `joined-view` service token (task B5).
   { method: 'GET', path: '/v1/dba/summary', access: USER, action: ACTIONS.ACCOUNT_READ, serviceToken: 'joined-view', handler: user.summary },
   { method: 'POST', path: '/v1/topups', access: USER, action: ACTIONS.TOPUP, handler: user.topup },
-  // Auto-recharge from a saved card (STATUS B1).
+  // Auto-recharge from a saved card (task B1).
   { method: 'PUT', path: '/v1/recharge', access: USER, action: ACTIONS.TOPUP, handler: user.setRecharge },
   { method: 'DELETE', path: '/v1/recharge', access: USER, action: ACTIONS.TOPUP, handler: user.clearRecharge },
   { method: 'POST', path: '/v1/allowances/move', access: USER, action: ACTIONS.ALLOWANCE, handler: user.move },
@@ -159,8 +159,8 @@ export default {
     if (env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) return env.ASSETS.fetch(request);
     return json({ error: 'Not found', code: 'not_found' }, 404);
   },
-  // The cron triggers (wrangler.toml): the daily one writes due archive months to R2 (STATUS B2);
-  // the every-minute one charges due auto-recharges (STATUS B1).
+  // The cron triggers (wrangler.toml): the daily one writes due archive months to R2 (task B2);
+  // the every-minute one charges due auto-recharges (task B1).
   async scheduled(event, env, ctx) {
     if (event.cron === ARCHIVE_CRON) ctx.waitUntil(runArchive(env).catch(error => console.error('archive run failed', error?.code ?? 'error')));
     else ctx.waitUntil(runRecharges(env).catch(error => console.error('recharge run failed', error?.code ?? 'error')));

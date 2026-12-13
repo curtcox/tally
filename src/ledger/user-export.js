@@ -1,5 +1,5 @@
 /**
- * A user's own export (PRINCIPLES.md §3.1.1, STATUS B9): everything tally holds for one account,
+ * A user's own export (PRINCIPLES.md §3.1.1, task B9): everything tally holds for one account,
  * without the operator. The format is docs/EXPORT.md. Pages share one `as_of_seq`, like the
  * operator's export (export.js):
  *
