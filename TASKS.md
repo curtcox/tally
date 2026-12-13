@@ -23,6 +23,7 @@ Each service's progress log, as `STATUS.md` had it, is in
   - [ ] Retire cronly's legacy Stripe webhook ^cronly-stripe-retired needs:ops who:curt #external
     Found active in the live Stripe destination list on 2026-12-13: https://cronly.org/webhooks/stripe (2 events). Not changed during hashbin/subetha retirement; verify unused runtime secrets before retiring it.
     Owner explicitly approved retirement on 2026-12-13. Inventorying unused Stripe copies before changing this destination; this external owner task remains unticked.
+    Retirement verified 2026-12-13 after owner approval: live destination disabled; two unused Worker Stripe bindings, two production-environment secret copies and two repository product-ID variables removed; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
 - [/] devicebasedauth.org runs on tally ^dba who:curt
   Code done on DBA main (1d47082); registered, key stored, production redeployed, opening credit and allowance restored, live summary acceptance passed.
   STATUS.md kept it at 🟨 but names no step left: the owner confirms and ticks it.
@@ -30,17 +31,22 @@ Each service's progress log, as `STATUS.md` had it, is in
   - [ ] Retire DBA's legacy Stripe webhook ^dba-stripe-retired needs:ops who:curt #external
     Found active in the live Stripe destination list on 2026-12-13: https://devicebasedauth.org/webhooks/stripe (2 events). Not changed during hashbin/subetha retirement; verify unused runtime secrets before retiring it.
     Owner explicitly approved retirement on 2026-12-13. Inventorying unused Stripe copies before changing this destination; this external owner task remains unticked.
-- [/] hashbin.org runs on tally ^hashbin who:claude
+    Retirement verified 2026-12-13 after owner approval: live destination disabled; four unused Worker Stripe bindings, two repository secret copies and two product-ID variables removed; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
+- [ ] hashbin.org runs on tally ^hashbin
   Code done on hashbin main (5611b97, 34397ad, 874f87a); registered, key stored, production repaired (40762be), opening credit and allowance restored.
   Prices checked against tally's overhead (3f3d0f6, was B8): at most 0.23% of a charge; none changed.
   Log: todo/phase2_status.md
   - [ ] Retire hashbin's legacy Stripe (hashbin task L24) ^hashbin-stripe-retired who:curt #external
     Owner requested retirement on 2026-12-13; agent is inventorying the exact legacy endpoint and unused secret names. This external owner task stays unticked; evidence will be recorded here.
-- [/] subetha.us runs on tally ^subetha who:claude
+    Retirement verified 2026-12-13: live destination disabled; unused Worker and repository Stripe secret copies removed; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
+  Requested Stripe retirement is verified; handing back for external owner sign-off and the separate live paid settlement check. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md.
+- [ ] subetha.us runs on tally ^subetha
   Code done on subetha main (9901e97); registered, key stored and redeployed, opening credit and allowance restored.
   Log: todo/phase2_status.md
   - [ ] Retire subetha's legacy Stripe (subetha infra/secrets.md) ^subetha-stripe-retired who:curt #external
     Owner requested retirement on 2026-12-13; agent is inventorying the exact legacy endpoint and unused secret names. This external owner task stays unticked; evidence will be recorded here.
+    Retirement verified 2026-12-13: live destination disabled; unused production Worker Stripe secret copies removed; GitHub and staging already had none; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
+  Requested Stripe retirement is verified; handing back for external owner sign-off on the service migration. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md.
 
 ## Ecosystem principles
 

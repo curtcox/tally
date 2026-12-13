@@ -257,6 +257,13 @@ mode 0600 and outside the repository. Statement-page acceptance is complete.
    and writes, unauthenticated top-ups and unsigned Stripe webhooks were refused as expected.
    Final checks started no payment and moved no credit.
 
+## Legacy payment integration follow-up
+
+All four services' legacy live Stripe webhooks were disabled on 2026-12-13, and their unused
+Worker bindings and GitHub configuration copies were removed. Tally's nine-event live webhook
+remains active and production top-ups remain open. See the
+[retirement evidence](LEGACY_STRIPE_RETIREMENT.md); owner sign-off is tracked in TASKS.md.
+
 ## If something goes wrong
 
 - **Stop new money:** set the `production` environment variable `TALLY_LAUNCH_APPROVED=false`
