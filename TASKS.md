@@ -55,8 +55,9 @@ its deviation from AGENTS.md in the same commit.
 - [ ] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
-- [ ] Conformance vectors for @tally/client's meter ^client-vectors
+- [/] Conformance vectors for @tally/client's meter ^client-vectors who:claude
   §3.3.1. The service protocol has vectors (`^B13`); the client's own behavior, the user routes and paid sign-ups have none.
+  Add a portable client-meter specification, deterministic JSON vectors and an implementation-neutral runner; preserve production launch settings.
 - [ ] Monthly reconciliation of metered costs against the Cloudflare invoice ^invoice-reconcile needs:ops who:curt #external
   §4.1.7. Per-operation costs are measured into `src/costs.js` by row counts on the real schema, but have not been checked against a bill.
 - [ ] Reserve target, published aggregate books and a review log ^reserves
