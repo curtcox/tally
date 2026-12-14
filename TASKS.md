@@ -69,7 +69,7 @@ its deviation from AGENTS.md in the same commit.
   §4.3.3, §4.3.4, §4.3.5. Books exist only on the operator-only `GET /v1/admin/books`.
   - [ ] Decide a reserve model, excluding user balances ^reserve-model needs:decide who:curt
     Owner requested a research and recommendation todo for chargeback and incident buffers; amounts are not yet selected. Model must separately include twelve months of verified fixed costs and outstanding obligations, excluding user balances; the loss cutoff remains unchanged.
-    - [ ] Research and recommend tally chargeback and incident reserve buffers ^reserve-buffer-research needs:docs who:claude
+    - [/] Research and recommend tally chargeback and incident reserve buffers ^reserve-buffer-research needs:docs who:claude
   - [ ] Publish aggregate books ^published-books after:reserve-model
     Owner approved 2026-12-14: publish monthly aggregate costs, revenue kept after refunds/disputes and operator-confirmed reserve held versus target; omit user identities, individual balances, transaction identifiers and credentials. Reserve inputs still await research and owner confirmation.
   - [ ] Keep a review log ^review-log who:curt after:reserve-model
