@@ -175,7 +175,3 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.3.3, §4.3.4, §4.3.5** There is no reserve target and no review log. Books exist only on the
   operator-only `GET /v1/admin/books`. Plan: a reserve model (excluding user balances), published
   aggregate books and a review log. Task: `^reserves`.
-
-- **§10.2** Every service may read `topups_12mo_microdollars` for its user (T13), and the user can't
-  revoke that. Plan: answer it only while the user has an allowance for that service (owner to
-  decide). Task: `^topups-12mo-scope`.

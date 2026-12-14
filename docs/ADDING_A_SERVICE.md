@@ -113,7 +113,9 @@ Put the key in the service's `.dev.vars`.
    `meter.refresh` when the user is looking: money added in tally tells the service nothing). Link
    to tally for anything else.
 10. **Volume tiers**, if any, read `topups_12mo_microdollars` from
-    `GET /v1/service/accounts/<acct>`. Keep the previous tier when tally can't be reached.
+    `GET /v1/service/accounts/<acct>`, only while the service's allowance holds money. An omitted
+    total on a successful response revokes sharing: clear the cached total and use the base tier.
+    Keep the previous tier when tally can't be reached.
 
 ## 5. Delete the old money
 

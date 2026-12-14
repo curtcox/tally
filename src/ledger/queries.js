@@ -60,11 +60,13 @@ export function statement(book, acct, { cursor = null, limit = HISTORY_PAGE, lim
   };
 }
 
-/** What a service may know about one of its users: its hold and lease, and 12-month top-ups (T13). */
+/** Top-up history is shared only while this service holds a funded allowance (T13). */
 export function serviceAccountView(book, service, acct) {
   assertAcct(acct);
+  const hold = holdState(book, acct, service);
   const year = book.now() - 365 * 86_400_000;
-  return { account: acct, ...holdState(book, acct, service), topups_12mo_microdollars: Math.max(recentTopups(book, acct, year), 0) };
+  return { account: acct, ...hold, ...(hold.held_microdollars > 0
+    ? { topups_12mo_microdollars: Math.max(recentTopups(book, acct, year), 0) } : {}) };
 }
 
 /** Every account with its balance, grouped by type, and the grand total (always 0). */

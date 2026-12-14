@@ -52,6 +52,7 @@ its deviation from AGENTS.md in the same commit.
 - [ ] Top-up fee from published fixed costs ^topup-fee needs:decide who:curt
   §4.2.2a. A top-up adds only the card cost (DECISIONS T3); there is no top-up fee for fixed costs, and tally's own fixed costs are not published.
   Plan: publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost, set from them.
+  Owner decided 2026-12-14: keep genuinely shared bills with tally; service-specific fixed costs remain with their service. Verify inputs and present the resulting fee before changing live prices.
 - [ ] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
@@ -66,7 +67,10 @@ its deviation from AGENTS.md in the same commit.
 - [ ] Reserve target, published aggregate books and a review log ^reserves
   §4.3.3, §4.3.4, §4.3.5. Books exist only on the operator-only `GET /v1/admin/books`.
   - [ ] Decide a reserve model, excluding user balances ^reserve-model needs:decide who:curt
+    Owner requested a research and recommendation todo for chargeback and incident buffers; amounts are not yet selected. Model must separately include twelve months of verified fixed costs and outstanding obligations, excluding user balances; the loss cutoff remains unchanged.
+    - [ ] Research and recommend tally chargeback and incident reserve buffers ^reserve-buffer-research needs:docs who:claude
   - [ ] Publish aggregate books ^published-books after:reserve-model
+    Owner approved 2026-12-14: publish monthly aggregate costs, revenue kept after refunds/disputes and operator-confirmed reserve held versus target; omit user identities, individual balances, transaction identifiers and credentials. Reserve inputs still await research and owner confirmation.
   - [ ] Keep a review log ^review-log who:curt after:reserve-model
 - [x] Tag a @tally/client release each time `npm run client:sync` output changes ^client-releases who:claude done:2026-12-13
   §8.3.2. The client is vendored by copy at 0.1.0, with no tagged releases.
@@ -75,7 +79,8 @@ its deviation from AGENTS.md in the same commit.
 - [ ] Answer topups_12mo_microdollars only while the user has an allowance for that service ^topups-12mo-scope needs:decide who:curt
   §10.2. Every service may read it for its user (DECISIONS T13), and the user can't revoke that. Plan: owner to decide.
   Owner decided 2026-12-14: disclose rolling top-ups only while the service allowance is funded; omit at zero and clear SubEtha cached totals to its base tier. Implementation authorized; owner sign-off remains separate.
-  - [/] Gate rolling top-up totals on funded service allowances ^funded-topup-sharing needs:js who:claude
+  - [x] Gate rolling top-up totals on funded service allowances ^funded-topup-sharing needs:js who:claude done:2026-12-14
+    Owner-approved funded-allowance gate implemented: omit rolling top-ups at zero, isolate services and stop after completed withdrawal. 417 tests and a new portable privacy vector pass, including real workerd e2e; protocol and disclosures updated. SubEtha cache companion tracked separately; owner sign-off remains open.
 - [x] Specify user-route conformance and add portable vectors ^user-vectors needs:js who:claude done:2026-12-13
   Specify the user HTTP contract and add portable request/response vectors with independent setup and payment hooks; preserve open production top-ups.
   Published user HTTP specification, 46 portable cases and independent-adapter CLI; every USER route has success/auth coverage. 19 core cases also pass against workerd. Fixed user JSON-array validation and the separately approved Checkout gap. 391 tests, lint and size checks pass; production top-ups stay open.

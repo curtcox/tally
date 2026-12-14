@@ -955,6 +955,85 @@
      }
     }
    ]
+  },
+  {
+   "id": "topup-total-sharing-revokes-at-zero",
+   "says": "A funded allowance shares rolling top-ups; its absence or full withdrawal revokes future sharing.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "expect": {
+      "status": 200
+     },
+     "body": {
+      "credit_microdollars": 10000000
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "GET",
+     "path": "/v1/service/accounts/$u",
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 0
+      }
+     },
+     "absent": [
+      "body.topups_12mo_microdollars"
+     ]
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "expect": {
+      "status": 200
+     },
+     "body": {
+      "amount_microdollars": 1000000
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "GET",
+     "path": "/v1/service/accounts/$u",
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 1000000,
+       "topups_12mo_microdollars": 10000000
+      }
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc/withdraw",
+     "expect": {
+      "status": 200
+     },
+     "body": {
+      "amount_microdollars": 1000000
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "GET",
+     "path": "/v1/service/accounts/$u",
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 0
+      }
+     },
+     "absent": [
+      "body.topups_12mo_microdollars"
+     ]
+    }
+   ]
   }
  ]
 }

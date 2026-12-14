@@ -21,6 +21,11 @@ export async function runVector(vector, run, { register, send }) {
     const key = step.key ?? (step.method === 'GET' ? '' : `${run}-step-${i}`);
     const actual = await send({ ...step, key });
     const wrong = mismatches(step.expect, actual);
+    for (const path of step.absent ?? []) {
+      const parts = path.split('.'); const last = parts.pop();
+      const parent = parts.reduce((value, part) => value?.[part], actual);
+      if (parent && Object.hasOwn(parent, last)) wrong.push(`${path}: must be absent`);
+    }
     if (wrong.length) return wrong.map(w => `${vector.id} step ${i + 1} ${step.method} ${step.path} ${w}`);
   }
   return [];

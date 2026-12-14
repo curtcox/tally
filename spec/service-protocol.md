@@ -68,6 +68,12 @@ earned is `402`.
 ## `GET /v1/service/accounts/{account}`
 
 The hold, lease and pending withdrawal for this service's own user.
+`topups_12mo_microdollars` is the user's nonnegative rolling 365-day top-up total, supplied only
+while this service's `held_microdollars` is positive. At zero the field MUST be absent, including
+for a historical hold or an unfunded refill rule. A funded hold waiting on withdrawal remains
+eligible until its money leaves. A successful response omitting the field revokes sharing:
+services caching it MUST clear the total and use their base tier. A temporary request failure
+does not itself mean revocation.
 
 ## Related protocols
 
@@ -82,6 +88,8 @@ The account owner's HTTP routes have a separate [user protocol](user-protocol.md
 Each vector is a list of requests and what must come back; `expect.body` lists fields that must
 match, and others are ignored. Names starting with `$` are placeholders: the runner replaces each
 with a fresh value per vector. `as` is `user:<account>`, `service:<id>` or `none`.
+An optional step-level `absent` array lists dotted paths that MUST NOT exist in the response
+(for example `body.topups_12mo_microdollars`); a present zero is not an absent field.
 
 `test/conformance.test.js` runs them in `npm test`. `npm run test:e2e` runs the same file against a
 real local Worker.
