@@ -69,6 +69,7 @@ its deviation from AGENTS.md in the same commit.
 - [x] Tag a @tally/client release each time `npm run client:sync` output changes ^client-releases who:claude done:2026-12-13
   §8.3.2. The client is vendored by copy at 0.1.0, with no tagged releases.
   Tag a versioned client release, make sync output reproducible and refuse drift from its release manifest; document the release procedure.
+  Published immutable annotated client-v0.1.1 at d554c98; remote tag verified. Manifest pins five files; sync is reproducible and refuses source drift. 338 tests and 24 vectors pass, including a fresh vendored copy.
 - [ ] Answer topups_12mo_microdollars only while the user has an allowance for that service ^topups-12mo-scope needs:decide who:curt
   §10.2. Every service may read it for its user (DECISIONS T13), and the user can't revoke that. Plan: owner to decide.
 - [ ] Specify user-route conformance and add portable vectors ^user-vectors needs:js
