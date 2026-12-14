@@ -55,6 +55,8 @@ its deviation from AGENTS.md in the same commit.
 - [ ] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
+  Owner decided 2026-12-14: implement a provider interface and provider-neutral code names with compatibility mappings for existing ledger accounts; preserve append-only history and balances. Implementation authorized; owner sign-off remains separate.
+  - [/] Introduce payment provider interface and ledger compatibility mappings ^provider-interface needs:js who:claude
 - [x] Conformance vectors for @tally/client's meter ^client-vectors who:claude done:2026-12-13
   §3.3.1. The service protocol has vectors (`^B13`); the client's own behavior, the user routes and paid sign-ups have none.
   Add a portable client-meter specification, deterministic JSON vectors and an implementation-neutral runner; preserve production launch settings.
@@ -72,6 +74,8 @@ its deviation from AGENTS.md in the same commit.
   Published immutable annotated client-v0.1.1 at d554c98; remote tag verified. Manifest pins five files; sync is reproducible and refuses source drift. 338 tests and 24 vectors pass, including a fresh vendored copy.
 - [ ] Answer topups_12mo_microdollars only while the user has an allowance for that service ^topups-12mo-scope needs:decide who:curt
   §10.2. Every service may read it for its user (DECISIONS T13), and the user can't revoke that. Plan: owner to decide.
+  Owner decided 2026-12-14: disclose rolling top-ups only while the service allowance is funded; omit at zero and clear SubEtha cached totals to its base tier. Implementation authorized; owner sign-off remains separate.
+  - [/] Gate rolling top-up totals on funded service allowances ^funded-topup-sharing needs:js who:claude
 - [x] Specify user-route conformance and add portable vectors ^user-vectors needs:js who:claude done:2026-12-13
   Specify the user HTTP contract and add portable request/response vectors with independent setup and payment hooks; preserve open production top-ups.
   Published user HTTP specification, 46 portable cases and independent-adapter CLI; every USER route has success/auth coverage. 19 core cases also pass against workerd. Fixed user JSON-array validation and the separately approved Checkout gap. 391 tests, lint and size checks pass; production top-ups stay open.
