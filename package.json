@@ -19,6 +19,7 @@
     "client:sync": "node scripts/sync-client.mjs",
     "client:conformance": "node scripts/check-client-conformance.mjs",
     "user:conformance": "node scripts/check-user-conformance.mjs",
+    "signup:conformance": "node scripts/check-signup-conformance.mjs",
     "client:release": "node scripts/client-release.mjs",
     "prepare": "node scripts/install-git-hooks.mjs"
   },

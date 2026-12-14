@@ -51,7 +51,11 @@ export yourself. The other side of a transaction (a service's revenue, say) isn'
 | `saved_card` | The Stripe customer holding your saved card. tally never sees the card number |
 | `recharge_rule`, `recharge_attempts` | Auto-recharge: the rule and each charge tried |
 | `agent_topups` | Top-ups an agent browser started |
-| `checkout_requests` | Retained Checkout preparations and successful replies, including unpaid attempts: idempotency key, account, credit/card cost, return URL, saved-card choice and selected customer, agent attribution, processor key, preparation time and `response` (null while unresolved) |
+| `checkout_requests` | Retained Checkout preparations and successful replies, including unpaid attempts: idempotency key, account, credit/card cost, return URL, saved-card choice and selected customer, agent attribution, processor key, preparation time and `response` (null while unresolved). `requested_by` is `you` or `service:<name>`; a service-started signup also names its destination `allocate_service` |
+
+Service-started signups belong to the recipient's export, including attempts not yet paid. They
+are not in the service owner's personal export. Checkout records are available for requests
+prepared after durable request retention was introduced; older replies cannot be reconstructed.
 
 ## What isn't in it
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { makeLedger, service, user } from '../../test-utils/ledger.js';
+import { makeLedger, service, user, STRIPE } from '../../test-utils/ledger.js';
 import { CHECKOUT_RETRY_MS, checkoutRequests } from './checkouts.js';
 
 const request = (account = 'alice') => ({ principal: user(account), idempotency_key: 'request', request_hash: 'original request',
@@ -43,4 +43,36 @@ it('replays a completed result beyond the pending retry window but refuses an un
   expect(() => L.op('prepare_checkout', b)).toThrow(/too old/);
   L.clock.advance(10 * CHECKOUT_RETRY_MS);
   expect(L.op('prepare_checkout', a)).toEqual({ response });
+});
+
+it('checks signup eligibility only for a new intent and indexes records for the recipient', () => {
+  const L = makeLedger(); L.register('demo');
+  const a = { ...request(), principal: service('demo'), account: 'alice', export_key: 'owner-index' };
+  L.op('prepare_signup', a);
+  expect(L.book.rows('SELECT * FROM txns')).toEqual([]);
+  L.topup('alice');
+  const response = { session_id: 'signup-original' };
+  L.op('complete_signup', { ...a, response });
+  expect(L.op('prepare_signup', a)).toEqual({ response });
+  expect(() => L.op('prepare_signup', { ...a, idempotency_key: 'new', export_key: 'new-index' })).toThrow(/already exists/);
+  expect(checkoutRequests(L.book, 'alice')).toMatchObject([{ requested_by: 'service:demo', allocate_service: 'demo', response }]);
+  expect(checkoutRequests(L.book, 'demo')).toEqual([]);
+  expect(checkoutRequests(L.book, 'bob')).toEqual([]);
+});
+
+it('rolls back signup credit and payment records if allowance allocation cannot commit', () => {
+  const L = makeLedger(); L.register('demo');
+  L.storage.sql.exec("CREATE TRIGGER fail_signup BEFORE INSERT ON entries WHEN NEW.account_id = 'hold:alice:demo' BEGIN SELECT RAISE(ABORT, 'injected allocation failure'); END");
+  const paid = { principal: STRIPE, account: 'alice', session_id: 'cs_signup', payment_intent: 'pi_signup',
+    credit_microdollars: 5_000_000, card_cost_microdollars: 460_000, allocate_service: 'demo' };
+  expect(() => L.op('topup', paid)).toThrow(/injected allocation/);
+  expect(L.book.rows('SELECT * FROM txns')).toEqual([]);
+  expect(L.book.rows('SELECT * FROM payments')).toEqual([]);
+  expect(L.balance('user:alice')).toBe(0);
+  L.storage.sql.exec('DROP TRIGGER fail_signup');
+  expect(L.op('topup', paid).duplicate).toBe(false);
+  expect(L.op('topup', paid).duplicate).toBe(true);
+  expect(L.balance('hold:alice:demo')).toBe(5_000_000);
+  expect(L.balance('user:alice')).toBe(0);
+  expect(L.check().ok).toBe(true);
 });

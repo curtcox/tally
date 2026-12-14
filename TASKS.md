@@ -75,8 +75,9 @@ its deviation from AGENTS.md in the same commit.
 - [x] Specify user-route conformance and add portable vectors ^user-vectors needs:js who:claude done:2026-12-13
   Specify the user HTTP contract and add portable request/response vectors with independent setup and payment hooks; preserve open production top-ups.
   Published user HTTP specification, 46 portable cases and independent-adapter CLI; every USER route has success/auth coverage. 19 core cases also pass against workerd. Fixed user JSON-array validation and the separately approved Checkout gap. 391 tests, lint and size checks pass; production top-ups stay open.
-- [/] Specify paid signup conformance and add portable vectors ^signup-vectors needs:js who:claude
+- [x] Specify paid signup conformance and add portable vectors ^signup-vectors needs:js who:claude done:2026-12-14
   Add a portable paid-signup specification and provider-isolated vectors for service auth, first-use eligibility, Checkout validation and atomic credit/allocation; preserve open production top-ups.
+  Published paid-signup specification and 20 portable fake-payment vectors. Extended approved Checkout binding/replay to service signups, retaining legacy processor keys; recipient-only exports and atomic rollback verified. 413 tests, 46 user vectors, lint, size limits and real Worker e2e pass; production top-ups stay open.
 
 ## Phase 1: the ledger
 

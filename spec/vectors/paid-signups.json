@@ -1,0 +1,1698 @@
+{
+  "format": "tally-http-v1",
+  "vectors": [
+    {
+      "id": "signup-credits-and-allocates-only-after-payment-once",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000,
+              "card_cost_microdollars": 610000,
+              "checkout_url": {
+                "$type": "string"
+              }
+            }
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 0,
+              "leased_microdollars": 0
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "alice",
+              "held_microdollars": 10000000,
+              "leased_microdollars": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:other",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0,
+              "refundable_microdollars": 0,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 10000000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "{{session}}",
+                  "credit": 10000000,
+                  "card_cost": 610000
+                }
+              ],
+              "history": [
+                {
+                  "kind": "allocate",
+                  "account": "hold:alice:demo",
+                  "amount_microdollars": 10000000
+                },
+                {
+                  "kind": "allocate",
+                  "account": "user:alice",
+                  "amount_microdollars": -10000000
+                },
+                {
+                  "kind": "topup",
+                  "account": "user:alice",
+                  "amount_microdollars": 10000000
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-requires-an-active-service-key",
+      "steps": [
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "token": "access"
+            },
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "headers": {
+              "Authorization": "LocalService demo"
+            }
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "headers": {
+              "Authorization": "Service tly_demo_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "service_status",
+            "service": "demo",
+            "status": "suspended"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 0,
+            "checkout_attempts": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-validates-keys-account-and-credit-before-processor",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": null
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "idempotency_key_required"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "idempotency_key_required"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "bad:account",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_account"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 0
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": -1
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 4990000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 5000001
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 20010000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": "5000000"
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 9007199254740992
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 0,
+            "checkout_attempts": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-rejects-an-existing-empty-or-funded-account",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "account_exists"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "bob",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "account_exists"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkout_attempts": 0
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "bob",
+            "amount_microdollars": 10000000
+          }
+        ]
+      }
+    },
+    {
+      "id": "signup-return-origin-is-allowlisted",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 5000000,
+              "return_url": "https://outside.test/"
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_return_url"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 5000000,
+              "return_url": "https://service.test/finish"
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "alice"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1
+          }
+        }
+      ],
+      "setup": {
+        "config": {
+          "return_origins": "https://service.test"
+        }
+      }
+    },
+    {
+      "id": "signup-destination-comes-from-authenticated-service",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000,
+              "allocate_service": "other",
+              "service": "other",
+              "save_card": true
+            }
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:other",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "recharge": {
+                "card_saved": false
+              }
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "customers": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-unpaid-then-asynchronous-payment-credits-once",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "checkout_event",
+            "session_id": "{{session}}",
+            "type": "checkout.session.completed",
+            "paid": false
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "result": {
+                "ignored": "not_a_paid_tally_session"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 0
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "checkout_event",
+            "session_id": "{{session}}",
+            "type": "checkout.session.async_payment_succeeded",
+            "paid": true
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 10000000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-payment-after-suspension-stays-in-free-balance",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "service_status",
+            "service": "demo",
+            "status": "suspended"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000,
+              "holds": [],
+              "payments": [
+                {
+                  "credit": 10000000
+                }
+              ],
+              "history": [
+                {
+                  "kind": "topup",
+                  "amount_microdollars": 10000000
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-closed-launch-creates-no-checkout",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 503,
+            "body": {
+              "code": "topups_closed"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkout_attempts": 0,
+            "checkouts_created": 0
+          }
+        }
+      ],
+      "setup": {
+        "config": {
+          "launch_approved": false
+        }
+      }
+    },
+    {
+      "id": "signup-processor-failure-cannot-activate-an-account",
+      "steps": [
+        {
+          "control": {
+            "op": "processor_failure",
+            "failure": {
+              "path": "/v1/checkout/sessions",
+              "status": 500
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 502,
+            "body": {
+              "code": "payment_processor_error"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0,
+              "history": [],
+              "payments": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-request-key-binds-amount-account-and-return-url",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "bound"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 5000000
+            },
+            "key": "bound"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "bob",
+              "credit_microdollars": 10000000
+            },
+            "key": "bound"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000,
+              "return_url": "{{origin}}/after"
+            },
+            "key": "bound"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-replay-survives-payment-and-rejects-new-intents-for-existing-account",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "paid"
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          },
+          "save": "first"
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "paid"
+          },
+          "expect": {
+            "status": 200
+          },
+          "same_as": "first"
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "new"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "account_exists"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-successful-reply-survives-processor-key-expiry",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "durable"
+          },
+          "expect": {
+            "status": 200
+          },
+          "save": "first"
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 345600000
+          }
+        },
+        {
+          "control": {
+            "op": "processor_forget_keys"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "durable"
+          },
+          "expect": {
+            "status": 200
+          },
+          "same_as": "first"
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-unknown-outcome-stops-at-the-retry-window",
+      "steps": [
+        {
+          "control": {
+            "op": "lose_checkout_response"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "unknown"
+          },
+          "expect": {
+            "status": 502,
+            "body": {
+              "code": "payments_unavailable"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 82800000
+          }
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "control": {
+            "op": "processor_forget_keys"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "unknown"
+          },
+          "expect": {
+            "status": 503,
+            "body": {
+              "code": "checkout_outcome_unknown"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-key-namespace-is-shared-with-service-writes",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "shared"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/leases",
+            "body": {
+              "account": "alice",
+              "want_microdollars": 0
+            },
+            "key": "shared"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/leases",
+            "body": {
+              "account": "bob",
+              "want_microdollars": 0
+            },
+            "key": "lease"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "bob",
+              "credit_microdollars": 10000000
+            },
+            "key": "lease"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-retry-remains-valid-if-the-user-opened-a-statement",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "opened"
+          },
+          "expect": {
+            "status": 200
+          },
+          "save": "first"
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "opened"
+          },
+          "expect": {
+            "status": 200
+          },
+          "same_as": "first"
+        }
+      ]
+    },
+    {
+      "id": "signup-accepts-the-full-key-length",
+      "steps": [
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "credit_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup-and-user-checkout-owners-cannot-alias",
+      "steps": [
+        {
+          "request": {
+            "as": "demo",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "same"
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "user_session": "body.session_id"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "same"
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "signup_session": "body.session_id"
+          },
+          "forbid": [
+            "{{user_session}}"
+          ]
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{user_session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{signup_session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "demo",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "state": {
+                "checkout_requests": [
+                  {
+                    "account": "demo",
+                    "requested_by": "you",
+                    "response": {
+                      "session_id": "{{user_session}}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "forbid": [
+            "alice",
+            "{{signup_session}}"
+          ]
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "state": {
+                "checkout_requests": [
+                  {
+                    "account": "alice",
+                    "requested_by": "service:demo",
+                    "allocate_service": "demo",
+                    "response": {
+                      "session_id": "{{signup_session}}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "forbid": [
+            "{{user_session}}"
+          ]
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "state": {
+                "checkout_requests": []
+              }
+            }
+          },
+          "forbid": [
+            "{{signup_session}}",
+            "{{user_session}}"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "concurrent-signup-retries-create-one-checkout-and-one-owner-record",
+      "steps": [
+        {
+          "parallel": [
+            {
+              "as": "service:demo",
+              "method": "POST",
+              "path": "/v1/service/signups",
+              "body": {
+                "account": "alice",
+                "credit_microdollars": 10000000
+              },
+              "key": "parallel"
+            },
+            {
+              "as": "service:demo",
+              "method": "POST",
+              "path": "/v1/service/signups",
+              "body": {
+                "account": "alice",
+                "credit_microdollars": 10000000
+              },
+              "key": "parallel"
+            }
+          ],
+          "expect": [
+            {
+              "status": 200,
+              "body": {
+                "account": "alice"
+              }
+            },
+            {
+              "status": 200,
+              "body": {
+                "account": "alice"
+              }
+            }
+          ],
+          "capture": {
+            "session": "0.body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "state": {
+                "checkout_requests": [
+                  {
+                    "requested_by": "service:demo",
+                    "response": {
+                      "session_id": "{{session}}"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "lost-signup-response-recovers-after-the-account-was-opened",
+      "steps": [
+        {
+          "control": {
+            "op": "lose_checkout_response"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "lost"
+          },
+          "expect": {
+            "status": 502,
+            "body": {
+              "code": "payments_unavailable"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "POST",
+            "path": "/v1/service/signups",
+            "body": {
+              "account": "alice",
+              "credit_microdollars": 10000000
+            },
+            "key": "lost"
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 2
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/service/accounts/alice"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 10000000
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

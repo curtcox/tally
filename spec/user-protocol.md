@@ -64,6 +64,8 @@ and integral (default 500, maximum 2,000); invalid limits/cursors receive 400. C
 by the server; clients treat them as opaque. Incoming transfers do not disclose the sender's id,
 and an operator is identified only as `operator`. The sender sees their chosen recipient.
 Retained Checkout requests, including unpaid ones, are in `state.checkout_requests`.
+Each identifies `requested_by` as `you` or `service:<name>`. Service-started signup requests for
+this account also identify their destination `allocate_service`; see [paid signups](paid-signups.md).
 
 `GET /v1/dba/summary` returns the configured `site`, `account`, status, free and held balances,
 service spend today/month (UTC), refundable amounts, per-service allowances, dashboard/deposit
@@ -197,6 +199,8 @@ and the argument-free `restart`, `lose_checkout_response`, `processor_forget_key
 `processor_state`. Processor counters are `checkouts_created`, `checkout_attempts`, `customers`
 and `deletion_attempts`. HTTP-shaped controls return status/body; completion delivers a verified
 paid callback and its result. Remaining controls return their declared fixture data.
+The [paid-signup suite](paid-signups.md) adds service-status and callback-type controls to this
+same adapter contract.
 
 The built-in adapter controls the test clock until `close`; scenarios run sequentially and each
 gets a fresh SQLite book and issuer. Its fake processor enforces parameter equality for repeated

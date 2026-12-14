@@ -76,6 +76,13 @@ export const OPS = {
     assert(!book.account(userAccount(a.account)), 409, 'account_exists', 'That account already exists; it adds money with a top-up');
     return { ok: true };
   },
+  prepare_signup: (book, a, env) => {
+    needs(a, 'service'); assertAcct(a.account); assertWithinBudget(book, limits(env));
+    return prepareCheckout(book, { ...a, agent: null, checkout: { ...a.checkout, allocate_service: a.principal.id } }, limits(env), () => {
+      assert(!book.account(userAccount(a.account)), 409, 'account_exists', 'That account already exists; it adds money with a top-up');
+    });
+  },
+  complete_signup: (book, a) => { needs(a, 'service'); return completeCheckout(book, a); },
 
   // Stripe's verified webhook (system:stripe) and the local dev route (system:local).
   topup: (book, a) => { assert(a.principal?.type === 'system', 403, 'forbidden', 'Top-ups come only from the payment processor'); return recordTopup(book, a, a.principal); },

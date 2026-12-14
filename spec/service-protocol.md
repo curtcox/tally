@@ -69,9 +69,10 @@ earned is `402`.
 
 The hold, lease and pending withdrawal for this service's own user.
 
-## Not covered yet
+## Related protocols
 
-Paid sign-ups (`POST /v1/service/signups`) depend on a payment processor, so they have no vectors.
+Paid sign-ups (`POST /v1/service/signups`) have a separate [protocol](paid-signups.md) and
+[portable vectors](vectors/paid-signups.json), with isolated fake payments.
 The client's behavior between requests has a separate [meter specification](client-meter.md)
 and [vectors](vectors/client-meter.json).
 The account owner's HTTP routes have a separate [user protocol](user-protocol.md).

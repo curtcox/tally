@@ -25,6 +25,7 @@ about a convention, do what those repos do.
 | Running your own | [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) |
 | What only a person can do, for lack of REST or MCP | [`docs/GAPS.md`](docs/GAPS.md) |
 | Service and client-meter conformance vectors | [`spec/service-protocol.md`](spec/service-protocol.md), [`spec/client-meter.md`](spec/client-meter.md) |
+| Paid-signup conformance and fake-payment vectors | [`spec/paid-signups.md`](spec/paid-signups.md) |
 | User HTTP contract and vectors | [`spec/user-protocol.md`](spec/user-protocol.md) |
 | What users are told about their data | [`frontend/privacy.html`](frontend/privacy.html); change it with any change to what is stored, shared or kept |
 
@@ -66,6 +67,7 @@ Node 22.19+ or 24+, then `npm install` (`.npmrc` sets `legacy-peer-deps`).
 | `npm run client:conformance -- /path/to/adapter.mjs` | Run the portable client vectors against an independent adapter (omit the path for this client). |
 | `npm run client:release` | Verify the client release manifest; see `packages/client/README.md` before changing vendored output. |
 | `npm run user:conformance -- /path/to/adapter.mjs` | Run all portable user-route vectors (omit the path for this Worker and its isolated test services). |
+| `npm run signup:conformance -- /path/to/adapter.mjs` | Run paid-signup vectors with fake payments (omit the path for this Worker). |
 
 Pushing to `main` deploys production once the repository variable `TALLY_DEPLOY_ENABLED` is
 `true`. This is money code: keep `main` green.
@@ -166,9 +168,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`,
   `system:stripe`). Plan: add a payments provider interface with provider-neutral account names
   (owner to decide). Task: `^payments-adapter`.
-- **§3.3.1** The service protocol, client meter and user routes have specs and vectors (`spec/`,
-  B13, `^client-vectors` and `^user-vectors`). Paid sign-ups still have none. Plan: specify that
-  remaining interface and add vectors. Task: `^signup-vectors`.
 - **§4.1.7** Nothing reconciles meters against the invoice. The per-operation costs, settlement
   included, are measured into `src/costs.js` by row counts on the real schema, but have not been
   checked against a bill. Plan: schedule monthly reconciliation against the Cloudflare invoice.

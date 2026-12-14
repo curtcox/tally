@@ -62,9 +62,15 @@ export async function createScenario(setup = {}) {
           case 'lose_checkout_response': loseCheckout = true; return {};
           case 'processor_forget_keys': t.stripe.forgetCheckoutKeys(); return {};
           case 'freeze': return t.operator('POST', '/v1/admin/freeze', { body: { account: input.account, frozen: input.frozen, reason: 'vector' } });
+          case 'service_status': return t.operator('POST', '/v1/admin/services', { body: { id: input.service, status: input.status } });
           case 'lease': return t.service(services.get(input.service), 'POST', '/v1/service/leases', { body: { account: input.account, want_microdollars: input.amount_microdollars } });
           case 'settle': return t.service(services.get(input.service), 'POST', '/v1/service/settlements', { body: { items: [{ settlement_id: input.id, account: input.account, amount_microdollars: input.amount_microdollars, ack_withdrawal: input.ack ?? false }] } });
           case 'complete_checkout': return t.send(await t.stripe.webhook(t.stripe.completed(input.session_id)));
+          case 'checkout_event': {
+            const event = t.stripe.completed(input.session_id, { payment_status: input.paid ? 'paid' : 'unpaid' });
+            event.type = input.type;
+            return t.send(await t.stripe.webhook(event));
+          }
           case 'processor_failure': t.stripe.fail = input.failure; return {};
           case 'processor_state': return {
             checkouts_created: t.stripe.sessions.size, customers: t.stripe.customers.size,
