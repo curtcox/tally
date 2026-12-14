@@ -9,8 +9,9 @@ import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { VECTORS, localAuth, runVector } from '../test-utils/conformance.mjs';
 import { createMeter, memoryStorage } from '../packages/client/src/index.js';
+import { runLocalUserVectors } from '../test-utils/local-user-conformance.mjs';
 
-const PORT = 8790;
+const PORT = Number(process.env.TALLY_E2E_PORT ?? 8790);
 const BASE = process.env.TALLY_E2E_URL ?? `http://localhost:${PORT}`;
 const OPERATOR = { Authorization: 'LocalDev local-operator', 'X-Operator-Key': 'local-operator-key-not-secret-0000' };
 const run = `e2e-${Date.now()}`;
@@ -22,11 +23,11 @@ function assert(condition, message, detail) {
 
 async function call(method, path, { body, headers = {}, key = method === 'GET' ? null : `${run}-${Math.random()}` } = {}) {
   const res = await fetch(`${BASE}${path}`, {
-    method, body: body === undefined ? undefined : JSON.stringify(body),
+    method, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}), ...headers }
   });
   const data = await res.json().catch(() => null);
-  return { status: res.status, body: data };
+  return { status: res.status, body: data, headers: Object.fromEntries(res.headers) };
 }
 
 async function waitForHealth(timeoutMs = 60_000) {
@@ -41,7 +42,7 @@ async function waitForHealth(timeoutMs = 60_000) {
 async function main() {
   let dev = null;
   if (!process.env.TALLY_E2E_URL) {
-    dev = spawn('npx', ['wrangler', 'dev', '-c', 'wrangler.local.toml', '--local', '--port', String(PORT), '--persist-to', `.wrangler/e2e-${run}`], {
+    dev = spawn('npx', ['wrangler', 'dev', '-c', 'wrangler.local.toml', '--local', '--port', String(PORT), '--var', `APP_ORIGIN:${BASE}`, '--persist-to', `.wrangler/e2e-${run}`], {
       stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }
     });
     let log = '';
@@ -74,6 +75,8 @@ async function main() {
       });
       assert(failures.length === 0, 'conformance', failures);
     }
+    const userCases = await runLocalUserVectors(BASE, call, OPERATOR);
+    console.log(`✓ ${userCases} core user-route vectors against workerd`);
 
     const statement = await call('GET', '/v1/statement', { headers: { Authorization: `LocalDev ${user}` } });
     assert(statement.status === 200 && statement.body.balance_microdollars === 15_000_000, 'statement balance', statement.body);

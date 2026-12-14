@@ -51,11 +51,12 @@ export yourself. The other side of a transaction (a service's revenue, say) isn'
 | `saved_card` | The Stripe customer holding your saved card. tally never sees the card number |
 | `recharge_rule`, `recharge_attempts` | Auto-recharge: the rule and each charge tried |
 | `agent_topups` | Top-ups an agent browser started |
+| `checkout_requests` | Retained Checkout preparations and successful replies, including unpaid attempts: idempotency key, account, credit/card cost, return URL, saved-card choice and selected customer, agent attribution, processor key, preparation time and `response` (null while unresolved) |
 
 ## What isn't in it
 
 - **Other people.** An incoming transfer doesn't say who sent it, and the operator isn't named.
-- **Stored request replies.** tally keeps its answer to each write so a retry is safe. What each one
+- **Other stored request replies.** Checkout preparations and results are included above. tally keeps its answer to each write so a retry is safe. What each one
   posted is in `history`. The reply to turning auto-recharge off also keeps the Stripe customer id
   of the card it forgot.
 - **The services' own records** of what you did there: export those from each service.

@@ -2,9 +2,9 @@
  * User routes (DBA credential). The account is always the caller's own: no route takes an account
  * id for the user it acts on.
  */
-import { ledger } from '../ledger-client.js';
+import { ledger, sha256Hex } from '../ledger-client.js';
 import { assert } from '../ledger/errors.js';
-import { cardCostCents, centsToMicro } from '../ledger/money.js';
+import { cardCostCents, centsToMicro, floorDiv, MICRO_PER_CENT } from '../ledger/money.js';
 import { limits } from '../config.js';
 import { createCheckoutSession, deleteCustomer } from '../payments/stripe.js';
 import { checkReturnUrl, topupCents } from '../payments/topups.js';
@@ -46,16 +46,22 @@ export async function topup({ request, env, principal, body, idempotency }) {
   const saveCard = body.save_card === true;
   // Saving a card is for auto-recharge, which only the user sets up (task B1).
   assert(!(saveCard && agent), 403, 'agent_cannot_save_card', 'An agent browser cannot save a card; save it yourself');
-  const cap = agent ? await ledger(env, 'agent_topup', { principal, key: idempotency.idempotency_key, credit_microdollars: centsToMicro(cents), agent: agent.agent ?? agent.name }) : null;
-  const session = await createCheckoutSession(env, {
-    account: principal.id, creditCents: cents, cardCostCents: card, returnUrl: checkReturnUrl(env, body.return_url),
-    idempotencyKey: `topup:${principal.id}:${idempotency.idempotency_key}`, ...(agent ? { startedBy: agent.name } : {}),
-    ...(saveCard ? { saveCard, customer: saved_customer } : {})
-  });
-  return {
-    checkout_url: session.url, session_id: session.id, credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card),
-    ...(cap ? { agent_topups: { started_by: agent.name, ...cap } } : {})
-  };
+  const legacyKey = `topup:${principal.id}:${idempotency.idempotency_key}`;
+  const prepared = await ledger(env, 'prepare_checkout', { principal, ...idempotency, agent,
+    checkout: { credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card),
+      return_url: checkReturnUrl(env, body.return_url), save_card: saveCard, customer: saveCard ? saved_customer : null,
+      started_by: agent?.name ?? null,
+      processor_key: legacyKey.length <= 255 ? legacyKey : `topup:${await sha256Hex(legacyKey)}` } });
+  if (prepared.response) return prepared.response;
+  const plan = prepared.checkout_plan;
+  const session = await createCheckoutSession(env, { account: plan.account,
+    creditCents: floorDiv(plan.credit_microdollars, MICRO_PER_CENT), cardCostCents: floorDiv(plan.card_cost_microdollars, MICRO_PER_CENT),
+    returnUrl: plan.return_url, idempotencyKey: plan.processor_key, saveCard: plan.save_card, customer: plan.customer,
+    ...(plan.started_by ? { startedBy: plan.started_by } : {}) });
+  return ledger(env, 'complete_checkout', { principal, ...idempotency, response: {
+    checkout_url: session.url, session_id: session.id, credit_microdollars: plan.credit_microdollars, card_cost_microdollars: plan.card_cost_microdollars,
+    ...(prepared.agent_topups ? { agent_topups: prepared.agent_topups } : {})
+  } });
 }
 
 /**

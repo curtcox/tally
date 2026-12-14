@@ -18,6 +18,7 @@ import { lastSeq, readCursor } from './export.js';
 import { payments, refundable } from './payments.js';
 import { savedCustomer } from './recharge.js';
 import { frozen } from './transfers.js';
+import { checkoutRequests } from './checkouts.js';
 
 export const USER_EXPORT_FORMAT = 'tally-user-export';
 export const USER_EXPORT_VERSION = 1;
@@ -40,12 +41,12 @@ export const EXPORTED_TABLES = Object.freeze({
   saved_cards: 'state.saved_card',
   recharge_rules: 'state.recharge_rule',
   recharge_attempts: 'state.recharge_attempts',
-  account_flags: 'state.frozen'
+  account_flags: 'state.frozen',
+  idempotency: 'state.checkout_requests (Checkout plans and results; other cached replies are described in docs/EXPORT.md)'
 });
 
 /** Tables with no user data of their own. */
 export const NOT_EXPORTED = Object.freeze({
-  idempotency: 'stored copies of answers already sent; what they posted is in history',
   services: 'the services on the ledger, not a user\'s data',
   archives: 'the hash chain of the monthly copies'
 });
@@ -73,6 +74,7 @@ function accountState(book, acct) {
   const customer = savedCustomer(book, acct);
   const rule = book.row('SELECT below, amount, status, reason, updated_at FROM recharge_rules WHERE account = ?', acct);
   return {
+    checkout_requests: checkoutRequests(book, acct),
     opened_at: iso(book.account(userAccount(acct))?.created_at),
     balance_microdollars: book.balance(userAccount(acct)),
     refundable_microdollars: refundable(book, acct),

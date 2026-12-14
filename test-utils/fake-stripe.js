@@ -10,6 +10,7 @@ import { hmacHex } from '../src/payments/stripe.js';
 export const WEBHOOK_SECRET = 'whsec_test_not_secret';
 
 export function fakeStripe() {
+  const checkoutForms = new Map();
   const calls = []; const sessions = new Map(); const refunds = new Map(); const intents = new Map(); const customers = new Set(); let n = 0;
   const stripe = {
     calls, sessions, refunds, intents, customers, fail: null, rechargeStatus: 'succeeded',
@@ -24,8 +25,13 @@ export function fakeStripe() {
       }
       if (u.pathname === '/v1/checkout/sessions' && init.method === 'POST') {
         const key = call.headers['Idempotency-Key'];
+        if (key?.length > 255) return Response.json({ error: { code: 'idempotency_key_too_long' } }, { status: 400 });
+        if (checkoutForms.has(key) && checkoutForms.get(key) !== form.toString()) {
+          return Response.json({ error: { type: 'idempotency_error', code: 'idempotency_mismatch' } }, { status: 400 });
+        }
         const existing = [...sessions.values()].find(s => s.idempotency_key === key);
         if (existing) return Response.json(existing);
+        checkoutForms.set(key, form.toString());
         const id = `cs_test_${++n}`;
         const amounts = [...form.entries()].filter(([k]) => /line_items\[\d+\]\[price_data\]\[unit_amount\]/.test(k)).map(([, v]) => Number(v));
         const metadata = Object.fromEntries([...form.entries()].filter(([k]) => /^metadata\[/.test(k)).map(([k, v]) => [k.slice(9, -1), v]));
@@ -65,6 +71,8 @@ export function fakeStripe() {
       }
       return Response.json({ error: { code: 'resource_missing' } }, { status: 404 });
     },
+    /** Simulates expiry of processor keys without deleting the Checkout objects themselves. */
+    forgetCheckoutKeys() { checkoutForms.clear(); for (const session of sessions.values()) delete session.idempotency_key; },
     /** A webhook request for `event`, signed with WEBHOOK_SECRET (or `secret`). */
     async webhook(event, { secret = WEBHOOK_SECRET, timestamp = Math.floor(Date.now() / 1000), origin = 'https://tally.test' } = {}) {
       const body = JSON.stringify(event);

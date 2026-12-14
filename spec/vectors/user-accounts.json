@@ -1,0 +1,1492 @@
+{
+  "format": "tally-http-v1",
+  "vectors": [
+    {
+      "id": "allowance-idempotency-is-scoped-to-the-user",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 3000000
+            },
+            "key": "same"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "service": "demo",
+              "held_microdollars": 3000000
+            }
+          },
+          "capture": {
+            "allocation": "body.txn_id"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 3000000
+            },
+            "key": "same"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "service": "demo",
+              "held_microdollars": 3000000,
+              "txn_id": "{{allocation}}"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 4000000
+            },
+            "key": "same"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "key": "same"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1000000
+            },
+            "key": "same"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "service": "demo",
+              "held_microdollars": 1000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "alice",
+              "balance_microdollars": 7000000,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 3000000
+                }
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "bob",
+              "balance_microdollars": 4000000,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 1000000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          },
+          {
+            "account": "bob",
+            "amount_microdollars": 5000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/allowances/{service}"
+      ],
+      "local": true
+    },
+    {
+      "id": "allowance-amounts-must-be-positive-safe-integers",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": -1
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 0
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1.5
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": "1"
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 9007199254740992
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {}
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/absent",
+            "body": {
+              "amount_microdollars": 1
+            }
+          },
+          "expect": {
+            "status": 404,
+            "body": {
+              "code": "unknown_service"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 10000001
+            }
+          },
+          "expect": {
+            "status": 402,
+            "body": {
+              "code": "insufficient_funds",
+              "required_microdollars": 10000001
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000,
+              "history": [
+                {
+                  "kind": "opening",
+                  "amount_microdollars": 10000000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/allowances/{service}"
+      ],
+      "local": true
+    },
+    {
+      "id": "authenticated-account-overrides-body-account",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "account": "bob",
+              "amount_microdollars": 3000000
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "service": "demo",
+              "held_microdollars": 3000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "bob",
+              "balance_microdollars": 0,
+              "holds": []
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 7000000,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 3000000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/allowances/{service}"
+      ],
+      "local": true
+    },
+    {
+      "id": "withdraw-unleased-credit-immediately-and-replay",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 3000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw",
+            "body": {
+              "amount_microdollars": 2000000
+            },
+            "key": "withdraw"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "moved_microdollars": 2000000,
+              "pending_microdollars": 0,
+              "due_at": null,
+              "held_microdollars": 1000000
+            }
+          },
+          "capture": {
+            "withdrawal": "body.withdrawal_id"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw",
+            "body": {
+              "amount_microdollars": 2000000
+            },
+            "key": "withdraw"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "withdrawal_id": "{{withdrawal}}",
+              "moved_microdollars": 2000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw",
+            "body": {
+              "amount_microdollars": 2000000
+            }
+          },
+          "expect": {
+            "status": 402,
+            "body": {
+              "code": "insufficient_funds",
+              "available_microdollars": 1000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 9000000,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 1000000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/allowances/{service}/withdraw"
+      ],
+      "local": true
+    },
+    {
+      "id": "withdraw-leased-credit-only-after-service-acknowledges",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 8000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "lease",
+            "service": "demo",
+            "account": "alice",
+            "amount_microdollars": 6000000
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw",
+            "body": {
+              "amount_microdollars": 8000000
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "moved_microdollars": 2000000,
+              "pending_microdollars": 6000000,
+              "withdrawal_pending": true
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 4000000,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 6000000,
+                  "leased_microdollars": 6000000,
+                  "pending_withdrawal_microdollars": 6000000
+                }
+              ]
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "settle",
+            "service": "demo",
+            "account": "alice",
+            "amount_microdollars": 1000000,
+            "ack": true,
+            "id": "ack"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "results": [
+                {
+                  "accepted_microdollars": 1000000,
+                  "withdrawal_pending": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 9000000,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 0,
+                  "leased_microdollars": 0,
+                  "pending_withdrawal_microdollars": 0
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/allowances/{service}/withdraw"
+      ],
+      "local": true
+    },
+    {
+      "id": "move-between-allowances-without-free-balance",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/move",
+            "body": {
+              "from": "demo",
+              "to": "other",
+              "amount_microdollars": 4000000
+            },
+            "key": "move"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "moved_microdollars": 4000000,
+              "pending_microdollars": 0
+            }
+          },
+          "capture": {
+            "move": "body.withdrawal_id"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/move",
+            "body": {
+              "from": "demo",
+              "to": "other",
+              "amount_microdollars": 4000000
+            },
+            "key": "move"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "withdrawal_id": "{{move}}"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/move",
+            "body": {
+              "from": "demo",
+              "to": "demo",
+              "amount_microdollars": 1
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_target"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 6000000
+                },
+                {
+                  "service": "other",
+                  "held_microdollars": 4000000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/allowances/move"
+      ],
+      "local": true
+    },
+    {
+      "id": "allowance-rule-refills-with-monthly-cap-and-can-be-removed",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/allowances/demo/rule",
+            "body": {
+              "refill_to": 4000000,
+              "when_below": 1000000,
+              "max_per_month": 5000000
+            },
+            "key": "rule"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "rule": {
+                "refill_to": 4000000,
+                "when_below": 1000000,
+                "max_per_month": 5000000
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000,
+              "holds": []
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "lease",
+            "service": "demo",
+            "account": "alice",
+            "amount_microdollars": 4000000
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 4000000
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "settle",
+            "service": "demo",
+            "account": "alice",
+            "amount_microdollars": 4000000,
+            "id": "spent"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "lease",
+            "service": "demo",
+            "account": "alice",
+            "amount_microdollars": 4000000
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 1000000,
+              "leased_microdollars": 1000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 5000000,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 1000000
+                }
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/allowances/demo/rule",
+            "body": {
+              "refill_to": 0
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "rule": null
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 1000000,
+                  "rule": null
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "PUT /v1/allowances/{service}/rule"
+      ],
+      "local": true
+    },
+    {
+      "id": "invalid-rule-never-arms-refill",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/allowances/demo/rule",
+            "body": {
+              "refill_to": -1
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/allowances/demo/rule",
+            "body": {
+              "refill_to": 10,
+              "when_below": 11,
+              "max_per_month": 10
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_rule"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/allowances/demo/rule",
+            "body": {
+              "refill_to": 10,
+              "when_below": 0,
+              "max_per_month": 0
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "lease",
+            "service": "demo",
+            "account": "alice",
+            "amount_microdollars": 100
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "held_microdollars": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "PUT /v1/allowances/{service}/rule"
+      ],
+      "local": true
+    },
+    {
+      "id": "transfer-is-once-and-recipient-must-exist",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 404,
+            "body": {
+              "code": "unknown_recipient"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000,
+              "memo": "vector transfer"
+            },
+            "key": "transfer"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 9000000
+            }
+          },
+          "capture": {
+            "transfer": "body.txn_id"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000,
+              "memo": "vector transfer"
+            },
+            "key": "transfer"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "txn_id": "{{transfer}}",
+              "balance_microdollars": 9000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 2000000
+            },
+            "key": "transfer"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 1000000,
+              "history": [
+                {
+                  "kind": "transfer",
+                  "amount_microdollars": 1000000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/transfers"
+      ],
+      "local": true
+    },
+    {
+      "id": "transfer-minimum-self-and-recipient-validation",
+      "steps": [
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 999999
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "transfer_too_small",
+              "minimum_microdollars": 1000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "alice",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_transfer"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bad:account",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_account"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/transfers"
+      ],
+      "local": true
+    },
+    {
+      "id": "transfers-cannot-spend-holds-or-exceed-daily-limit",
+      "steps": [
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 8000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw",
+            "body": {
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 402,
+            "body": {
+              "code": "transfer_limit",
+              "available_microdollars": 0
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 86400000
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 3000000
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ],
+        "config": {
+          "transfer_daily_microdollars": 2000000
+        }
+      },
+      "covers": [
+        "POST /v1/transfers"
+      ]
+    },
+    {
+      "id": "frozen-account-refuses-transfers-without-changing-money",
+      "steps": [
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "freeze",
+            "account": "alice",
+            "frozen": true
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "account_frozen"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000,
+              "frozen": true
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/transfers"
+      ],
+      "local": true
+    },
+    {
+      "id": "request-hash-binds-raw-json-not-only-decoded-values",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "key": "raw",
+            "raw": "{\"amount_microdollars\":1}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "key": "raw",
+            "raw": "{\"amount_microdollars\": 1}"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 9999999,
+              "holds": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 1
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/allowances/{service}"
+      ],
+      "local": true
+    }
+  ]
+}

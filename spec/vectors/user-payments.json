@@ -1,0 +1,2015 @@
+{
+  "format": "tally-http-v1",
+  "vectors": [
+    {
+      "id": "checkout-does-not-credit-until-payment-and-books-once",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "checkout"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "credit_microdollars": 10000000,
+              "card_cost_microdollars": 610000,
+              "checkout_url": {
+                "$type": "string"
+              },
+              "session_id": {
+                "$type": "string"
+              }
+            }
+          },
+          "capture": {
+            "session": "body.session_id"
+          },
+          "save": "checkout"
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "checkout"
+          },
+          "expect": {
+            "status": 200
+          },
+          "same_as": "checkout"
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0,
+              "history": [],
+              "payments": []
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "result": {
+                "duplicate": false
+              }
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "result": {
+                "duplicate": true
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000,
+              "refundable_microdollars": 10000000,
+              "transferable_microdollars": 0,
+              "payments": [
+                {
+                  "id": "{{session}}",
+                  "credit": 10000000,
+                  "card_cost": 610000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "topup-validation-makes-no-checkout",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 0
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": -1
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 4990000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 5000001
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 20010000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": "5000000"
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 9007199254740992
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 5000000,
+              "return_url": "https://outside.test/"
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_return_url"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 0,
+            "checkout_attempts": 0
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "first-week-topup-cap-expires-at-seven-days",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 20010000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount",
+              "maximum_microdollars": 20000000
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 604800000
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 50000000
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "credit_microdollars": 50000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 1000010000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount",
+              "maximum_microdollars": 1000000000
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "recent-paid-credit-is-not-transferable-until-the-hold-ends",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 402,
+            "body": {
+              "code": "transfer_limit",
+              "available_microdollars": 0
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 604799999
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 402,
+            "body": {
+              "code": "transfer_limit"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 1
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 9000000
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/transfers"
+      ]
+    },
+    {
+      "id": "closed-launch-only-stops-new-payment-setup",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 503,
+            "body": {
+              "code": "topups_closed"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": 1000000,
+              "amount_microdollars": 5000000
+            }
+          },
+          "expect": {
+            "status": 503,
+            "body": {
+              "code": "topups_closed"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw",
+            "body": {
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "DELETE",
+            "path": "/v1/recharge"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "card_saved": false,
+              "card_deleted_at_processor": null
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkout_attempts": 0
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ],
+        "config": {
+          "launch_approved": false
+        }
+      },
+      "covers": [
+        "POST /v1/topups",
+        "DELETE /v1/recharge"
+      ]
+    },
+    {
+      "id": "processor-failure-does-not-mint-credit",
+      "steps": [
+        {
+          "control": {
+            "op": "processor_failure",
+            "failure": {
+              "path": "/v1/checkout/sessions",
+              "status": 500
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "failed"
+          },
+          "expect": {
+            "status": 502,
+            "body": {
+              "code": "payment_processor_error"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 5000000
+            },
+            "key": "failed"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 0,
+            "checkout_attempts": 1
+          }
+        },
+        {
+          "control": {
+            "op": "processor_failure",
+            "failure": null
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "failed"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "credit_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0,
+              "payments": [],
+              "history": []
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 2
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "agent-payment-setup-is-capped-per-account-per-day",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "agent-1",
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "agent_topups": {
+                "used_microdollars": 10000000,
+                "cap_microdollars": 20000000
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "agent-1",
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "agent_topups": {
+                "used_microdollars": 10000000
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "agent-2",
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "agent_topups": {
+                "used_microdollars": 20000000
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 5000000
+            },
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "agent_topup_cap",
+              "used_microdollars": 20000000
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 2
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 5000000
+            },
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "agent_topups": {
+                "used_microdollars": 5000000
+              }
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 86400000
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 5000000
+            },
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "agent_topups": {
+                "used_microdollars": 5000000
+              }
+            }
+          }
+        }
+      ],
+      "setup": {
+        "config": {
+          "agent_topup_daily_microdollars": 20000000
+        }
+      },
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "only-a-person-can-save-a-card-and-enable-recharge",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000,
+              "save_card": true
+            },
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "agent_cannot_save_card"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": 1000000,
+              "amount_microdollars": 5000000
+            },
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "agent_cannot_set_recharge"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 0,
+            "customers": 0
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups",
+        "PUT /v1/recharge"
+      ]
+    },
+    {
+      "id": "recharge-rule-needs-a-saved-card-and-valid-amounts",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": 5000000,
+              "amount_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "no_saved_card"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000,
+              "save_card": true
+            }
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": -1,
+              "amount_microdollars": 10000000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": 5000000,
+              "amount_microdollars": 5000001
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": 5000000,
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_amount"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "recharge": {
+                "card_saved": true,
+                "rule": null
+              }
+            }
+          }
+        }
+      ],
+      "covers": [
+        "PUT /v1/recharge"
+      ]
+    },
+    {
+      "id": "recharge-settings-replay-and-cancellation-forgets-card",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000,
+              "save_card": true
+            }
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": 5000000,
+              "amount_microdollars": 10000000
+            },
+            "key": "enable"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "rule": {
+                "below_microdollars": 5000000,
+                "amount_microdollars": 10000000,
+                "status": "active"
+              }
+            }
+          },
+          "save": "enabled"
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": 5000000,
+              "amount_microdollars": 10000000
+            },
+            "key": "enable"
+          },
+          "expect": {
+            "status": 200
+          },
+          "same_as": "enabled",
+          "same_fields": [
+            "body.rule",
+            "body.card_saved"
+          ]
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "PUT",
+            "path": "/v1/recharge",
+            "body": {
+              "below_microdollars": 4000000,
+              "amount_microdollars": 10000000
+            },
+            "key": "enable"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "DELETE",
+            "path": "/v1/recharge",
+            "key": "disable"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "card_saved": false,
+              "card_deleted_at_processor": true
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "DELETE",
+            "path": "/v1/recharge",
+            "key": "disable"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "card_saved": false
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "recharge": {
+                "card_saved": false,
+                "rule": null
+              }
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "customers": 0
+          }
+        }
+      ],
+      "covers": [
+        "PUT /v1/recharge",
+        "DELETE /v1/recharge"
+      ]
+    },
+    {
+      "id": "checkout-key-cannot-change-the-request",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "bound"
+          },
+          "expect": {
+            "status": 200
+          },
+          "save": "first"
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 5000000
+            },
+            "key": "bound"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 1
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "completed-checkout-replays-after-restart-and-processor-key-expiry",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "durable"
+          },
+          "expect": {
+            "status": 200
+          },
+          "save": "first",
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 345600000
+          }
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "control": {
+            "op": "processor_forget_keys"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "durable"
+          },
+          "expect": {
+            "status": 200
+          },
+          "same_as": "first"
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 1
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000,
+              "payments": [
+                {
+                  "id": "{{session}}",
+                  "credit": 10000000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "unknown-checkout-outcome-fails-closed-outside-retry-window",
+      "steps": [
+        {
+          "control": {
+            "op": "lose_checkout_response"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "unknown"
+          },
+          "expect": {
+            "status": 502,
+            "body": {
+              "code": "payments_unavailable"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "advance",
+            "ms": 82800000
+          }
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "control": {
+            "op": "processor_forget_keys"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "unknown"
+          },
+          "expect": {
+            "status": 503,
+            "body": {
+              "code": "checkout_outcome_unknown"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 1
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "state": {
+                "checkout_requests": [
+                  {
+                    "credit_microdollars": 10000000,
+                    "response": null
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "lost-checkout-response-retries-the-original-parameters",
+      "steps": [
+        {
+          "control": {
+            "op": "lose_checkout_response"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000,
+              "save_card": true
+            },
+            "key": "lost"
+          },
+          "expect": {
+            "status": 502,
+            "body": {
+              "code": "payments_unavailable"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000,
+              "save_card": true
+            },
+            "key": "lost"
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "customers": 1,
+            "checkout_attempts": 2
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "checkout-idempotency-key-is-shared-with-other-user-writes",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "global"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "key": "global"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "key": "allocation"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "allocation"
+          },
+          "expect": {
+            "status": 409,
+            "body": {
+              "code": "idempotency_key_reused"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1,
+            "checkout_attempts": 1
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "rejected-agent-return-url-does-not-consume-the-cap",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 20000000,
+              "return_url": "https://outside.test/"
+            },
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            },
+            "key": "bad"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_return_url"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 20000000
+            },
+            "headers": {
+              "Signature-Agent": "\"https://chatgpt.com\""
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "agent_topups": {
+                "used_microdollars": 20000000,
+                "cap_microdollars": 20000000
+              }
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkout_attempts": 1
+          }
+        }
+      ],
+      "setup": {
+        "config": {
+          "agent_topup_daily_microdollars": 20000000
+        }
+      },
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "full-length-checkout-key-is-supported",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "credit_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "checkout-export-is-owned-by-the-authenticated-user",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "own"
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "state": {
+                "checkout_requests": [
+                  {
+                    "account": "alice",
+                    "idempotency_key": "own",
+                    "credit_microdollars": 10000000,
+                    "card_cost_microdollars": 610000,
+                    "return_url": "{{origin}}/",
+                    "response": {
+                      "session_id": "{{session}}"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "state": {
+                "checkout_requests": []
+              }
+            }
+          },
+          "forbid": [
+            "alice",
+            "{{session}}"
+          ]
+        }
+      ],
+      "covers": [
+        "GET /v1/export"
+      ]
+    },
+    {
+      "id": "concurrent-retries-create-one-checkout-and-bind-one-reply",
+      "steps": [
+        {
+          "parallel": [
+            {
+              "as": "alice",
+              "method": "POST",
+              "path": "/v1/topups",
+              "body": {
+                "credit_microdollars": 10000000
+              },
+              "key": "parallel"
+            },
+            {
+              "as": "alice",
+              "method": "POST",
+              "path": "/v1/topups",
+              "body": {
+                "credit_microdollars": 10000000
+              },
+              "key": "parallel"
+            }
+          ],
+          "expect": [
+            {
+              "status": 200,
+              "body": {
+                "credit_microdollars": 10000000
+              }
+            },
+            {
+              "status": 200,
+              "body": {
+                "credit_microdollars": 10000000
+              }
+            }
+          ],
+          "capture": {
+            "session": "0.body.session_id"
+          },
+          "save": "parallel"
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "key": "parallel"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "session_id": "{{session}}"
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 1
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 0
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "pending-checkout-keeps-its-customer-choice-after-another-card-is-saved",
+      "steps": [
+        {
+          "control": {
+            "op": "lose_checkout_response"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000,
+              "save_card": true
+            },
+            "key": "original"
+          },
+          "expect": {
+            "status": 502,
+            "body": {
+              "code": "payments_unavailable"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000,
+              "save_card": true
+            }
+          },
+          "expect": {
+            "status": 200
+          },
+          "capture": {
+            "session": "body.session_id"
+          }
+        },
+        {
+          "control": {
+            "op": "complete_checkout",
+            "session_id": "{{session}}"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "restart"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000,
+              "save_card": true
+            },
+            "key": "original"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "credit_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "control": {
+            "op": "processor_state"
+          },
+          "expect": {
+            "checkouts_created": 2,
+            "customers": 2,
+            "checkout_attempts": 3
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    },
+    {
+      "id": "unrecognized-agent-markers-still-restrict-setup-without-granting-access",
+      "steps": [
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 10000000
+            },
+            "headers": {
+              "Signature-Input": "sig=();tag=\"web-bot-auth\""
+            }
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/topups",
+            "body": {
+              "credit_microdollars": 5000000
+            },
+            "headers": {
+              "Signature-Input": "sig=();tag=\"web-bot-auth\""
+            }
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "agent_topups": {
+                "started_by": "an agent browser",
+                "used_microdollars": 5000000
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "agent_topups": [
+                {
+                  "credit_microdollars": 5000000,
+                  "agent": "an agent browser"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "covers": [
+        "POST /v1/topups"
+      ]
+    }
+  ]
+}

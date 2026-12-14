@@ -145,7 +145,7 @@ export async function handleApi(request, env) {
         idempotency = { idempotency_key: key, request_hash: await sha256Hex(`${route.method} ${url.pathname}\n${read.raw}`) };
       }
     }
-    if (body === null || typeof body !== 'object') throw new LedgerError(400, 'invalid_json', 'Request body must be a JSON object');
+    if (body === null || typeof body !== 'object' || (route.access === USER && Array.isArray(body))) throw new LedgerError(400, 'invalid_json', 'Request body must be a JSON object');
     return json(await route.handler({ request, env, url, params, body, principal, idempotency }));
   } catch (error) {
     return errorResponse(error, env);

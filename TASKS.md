@@ -72,8 +72,9 @@ its deviation from AGENTS.md in the same commit.
   Published immutable annotated client-v0.1.1 at d554c98; remote tag verified. Manifest pins five files; sync is reproducible and refuses source drift. 338 tests and 24 vectors pass, including a fresh vendored copy.
 - [ ] Answer topups_12mo_microdollars only while the user has an allowance for that service ^topups-12mo-scope needs:decide who:curt
   §10.2. Every service may read it for its user (DECISIONS T13), and the user can't revoke that. Plan: owner to decide.
-- [/] Specify user-route conformance and add portable vectors ^user-vectors needs:js who:claude
+- [x] Specify user-route conformance and add portable vectors ^user-vectors needs:js who:claude done:2026-12-13
   Specify the user HTTP contract and add portable request/response vectors with independent setup and payment hooks; preserve open production top-ups.
+  Published user HTTP specification, 46 portable cases and independent-adapter CLI; every USER route has success/auth coverage. 19 core cases also pass against workerd. Fixed user JSON-array validation and the separately approved Checkout gap. 391 tests, lint and size checks pass; production top-ups stay open.
 - [ ] Specify paid signup conformance and add portable vectors ^signup-vectors needs:js
 
 ## Phase 1: the ledger
@@ -211,6 +212,7 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
 - [x] Roll out client-v0.1.1 to the four services ^client-0-1-1-rollout needs:js after:client-releases who:claude done:2026-12-13
   Owner approved updating and deploying all four services. Sync exact client-v0.1.1 bytes, validate each service, verify deployed commits and preserve open production top-ups.
   Deployed client-v0.1.1 to all four services through green PR checks and production workflows; independent live verification passed. Per-service checks, merge commits and workflow links are in docs/CLIENT_ROLLOUT.md. Production top-ups remain open.
-- [/] Bind user Checkout idempotency before contacting the processor ^checkout-idempotency needs:js who:claude
+- [x] Bind user Checkout idempotency before contacting the processor ^checkout-idempotency needs:js who:claude done:2026-12-13
   User vectors reproduce a changed-credit request accepted under the same key: the fake processor reuses the old session while the route reports new credit. Need durable request binding and first-result replay; preserve append-only history and document stored replies.
   Owner approved the fix. Keep claims and completed responses in the existing append-only idempotency store, bind keys across user routes and preserve the original Checkout parameters and successful result.
+  Owner-approved fix binds raw user requests and original parameters before the processor, atomically reserves agent caps and permanently replays successful replies. Unknown pending outcomes stop after 23 hours. Retained Checkout records are exported and disclosed; recovery/concurrency vectors and append-only tests pass.

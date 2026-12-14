@@ -27,6 +27,7 @@ import { exportAccount } from '../ledger/user-export.js';
 import { accountSummary } from '../ledger/summary.js';
 import { archivePage, listArchives, nextArchive, recordArchive } from '../ledger/archive.js';
 import { claimRecharges, clearRecharge, finishRecharge, rechargeAttempt, saveCard, savedCustomer, setRecharge } from '../ledger/recharge.js';
+import { completeCheckout, prepareCheckout } from '../ledger/checkouts.js';
 
 /** Writes keyed by the caller's Idempotency-Key; `args` carry `idempotency_key` and `request_hash`. */
 const once = fn => (book, args, env) => book.idempotent(args.principal, args.idempotency_key, args.request_hash, () => fn(book, args, env));
@@ -40,6 +41,8 @@ export const OPS = {
   export_account: (book, a) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return exportAccount(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit }); },
   // When the account opened: the first week's deposit cap (PLAN §4.5) counts from here.
   topup_context: (book, a, env) => { needs(a, 'user'); assertWithinBudget(book, limits(env)); return { account_created_at: book.ensureAccount(userAccount(a.principal.id)).created_at, saved_customer: savedCustomer(book, a.principal.id) }; },
+  prepare_checkout: (book, a, env) => { needs(a, 'user'); return prepareCheckout(book, a, limits(env)); },
+  complete_checkout: (book, a) => { needs(a, 'user'); return completeCheckout(book, a); },
   // Auto-recharge (task B1). Clearing returns the forgotten Stripe customer for the Worker to delete.
   set_recharge: once((book, a, env) => { needs(a, 'user'); return setRecharge(book, a.principal.id, a, limits(env)); }),
   clear_recharge: once((book, a) => { needs(a, 'user'); return clearRecharge(book, a.principal.id); }),

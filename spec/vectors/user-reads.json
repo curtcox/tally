@@ -1,0 +1,1300 @@
+{
+  "format": "tally-http-v1",
+  "vectors": [
+    {
+      "id": "new-account-statement-and-export-are-empty",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "alice",
+              "balance_microdollars": 0,
+              "refundable_microdollars": 0,
+              "transferable_microdollars": 0,
+              "holds": [],
+              "payments": [],
+              "history": [],
+              "next_cursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "format": "tally-user-export",
+              "version": 1,
+              "account": "alice",
+              "as_of_seq": 0,
+              "state": {
+                "balance_microdollars": 0,
+                "holds": [],
+                "payments": [],
+                "saved_card": null
+              },
+              "history": [],
+              "next_cursor": null
+            }
+          }
+        }
+      ],
+      "covers": [
+        "GET /v1/statement",
+        "GET /v1/export"
+      ]
+    },
+    {
+      "id": "statement-pages-do-not-skip-entries-within-a-transaction",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 3000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement?limit=1"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "history": [
+                {
+                  "kind": "allocate",
+                  "account": "hold:alice:demo",
+                  "amount_microdollars": 3000000
+                }
+              ]
+            }
+          },
+          "capture": {
+            "cursor": "body.next_cursor",
+            "txn": "body.history.0.txn_id"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement?limit=1&cursor={{cursor}}"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "history": [
+                {
+                  "txn_id": "{{txn}}",
+                  "account": "user:alice",
+                  "amount_microdollars": -3000000
+                }
+              ]
+            }
+          },
+          "capture": {
+            "cursor2": "body.next_cursor"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement?limit=1&cursor={{cursor2}}"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "history": [
+                {
+                  "kind": "opening",
+                  "amount_microdollars": 10000000
+                }
+              ],
+              "next_cursor": null
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "GET /v1/statement"
+      ],
+      "local": true
+    },
+    {
+      "id": "export-pages-keep-snapshot-while-new-postings-arrive",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 3000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/move",
+            "body": {
+              "from": "demo",
+              "to": "other",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?limit=1"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "state": {
+                "balance_microdollars": 7000000
+              },
+              "history": [
+                {
+                  "kind": "opening",
+                  "posted_by": "operator"
+                }
+              ]
+            }
+          },
+          "capture": {
+            "snapshot": "body.as_of_seq",
+            "cursor": "body.next_cursor"
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/other",
+            "body": {
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?limit=1&cursor={{cursor}}"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "as_of_seq": "{{snapshot}}",
+              "history": [
+                {
+                  "kind": "allocate",
+                  "posted_by": "you",
+                  "entries": [
+                    {
+                      "account": "hold:alice:demo",
+                      "amount_microdollars": 3000000,
+                      "balance_after_microdollars": 3000000
+                    },
+                    {
+                      "account": "user:alice",
+                      "amount_microdollars": -3000000,
+                      "balance_after_microdollars": 7000000
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "capture": {
+            "cursor2": "body.next_cursor"
+          },
+          "absent": [
+            "body.state",
+            "body.exported_at"
+          ]
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?limit=1&cursor={{cursor2}}"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "as_of_seq": "{{snapshot}}",
+              "history": [
+                {
+                  "kind": "hold_move",
+                  "entries": [
+                    {
+                      "account": "hold:alice:demo",
+                      "amount_microdollars": -1000000
+                    },
+                    {
+                      "account": "hold:alice:other",
+                      "amount_microdollars": 1000000
+                    }
+                  ]
+                }
+              ],
+              "next_cursor": null
+            }
+          },
+          "absent": [
+            "body.state"
+          ]
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "GET /v1/export"
+      ],
+      "local": true
+    },
+    {
+      "id": "incoming-transfer-export-does-not-identify-the-sender",
+      "steps": [
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/transfers",
+            "body": {
+              "to": "bob",
+              "amount_microdollars": 1000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": "bob",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "bob",
+              "state": {
+                "balance_microdollars": 1000000
+              },
+              "history": [
+                {
+                  "kind": "transfer",
+                  "posted_by": "another user",
+                  "meta": {},
+                  "entries": [
+                    {
+                      "account": "user:bob",
+                      "amount_microdollars": 1000000
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "absent": [
+            "body.history.0.to",
+            "body.history.0.principal"
+          ],
+          "forbid": [
+            "alice"
+          ]
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "history": [
+                {
+                  "kind": "opening"
+                },
+                {
+                  "kind": "transfer",
+                  "posted_by": "you",
+                  "to": "bob"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "GET /v1/export"
+      ],
+      "local": true
+    },
+    {
+      "id": "export-rejects-invalid-limits-and-cursors",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?limit=0"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_limit"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?limit=-1"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_limit"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?limit=1.5"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_limit"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?limit=NaN"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_limit"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?cursor=bad"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_cursor"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?cursor=-1.0"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_cursor"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?cursor=1.bad"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_cursor"
+            }
+          }
+        }
+      ],
+      "covers": [
+        "GET /v1/export"
+      ],
+      "local": true
+    },
+    {
+      "id": "joined-summary-shows-only-the-callers-allowances",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 3000000
+            }
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "lease",
+            "service": "demo",
+            "account": "alice",
+            "amount_microdollars": 1000000
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "control": {
+            "op": "settle",
+            "service": "demo",
+            "account": "alice",
+            "amount_microdollars": 250000,
+            "id": "summary"
+          },
+          "expect": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "token": "joined",
+              "actions": [
+                "tally:account:read"
+              ]
+            },
+            "method": "GET",
+            "path": "/v1/dba/summary"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "site": "{{site}}",
+              "account": "alice",
+              "status": "active",
+              "balance_microdollars": 7000000,
+              "held_microdollars": 2750000,
+              "spent_today_microdollars": 250000,
+              "spent_month_microdollars": 250000,
+              "allowances": [
+                {
+                  "service": "demo",
+                  "held_microdollars": 2750000,
+                  "leased_microdollars": 750000
+                }
+              ],
+              "links": {
+                "dashboard": "{{origin}}/",
+                "deposit": "{{origin}}/?topup=1"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "bob",
+              "actions": [
+                "tally:account:read"
+              ]
+            },
+            "method": "GET",
+            "path": "/v1/dba/summary"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "bob",
+              "balance_microdollars": 0,
+              "allowances": []
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "GET /v1/dba/summary"
+      ]
+    },
+    {
+      "id": "joined-token-is-short-read-only-and-route-limited",
+      "steps": [
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "token": "joined",
+              "actions": [
+                "tally:account:read"
+              ],
+              "lifetime": 301
+            },
+            "method": "GET",
+            "path": "/v1/dba/summary"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "invalid_credential"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "token": "joined",
+              "actions": [
+                "tally:account:read"
+              ],
+              "service": "wrong-service"
+            },
+            "method": "GET",
+            "path": "/v1/dba/summary"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "invalid_credential"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "token": "joined",
+              "actions": [
+                "tally:account:read",
+                "tally:topup"
+              ]
+            },
+            "method": "GET",
+            "path": "/v1/dba/summary"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "invalid_credential"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "token": "joined",
+              "actions": [
+                "tally:account:read",
+                "tally:statement:read"
+              ]
+            },
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "invalid_credential"
+            }
+          }
+        }
+      ],
+      "covers": [
+        "GET /v1/dba/summary"
+      ]
+    },
+    {
+      "id": "every-user-route-needs-authentication",
+      "steps": [
+        {
+          "request": {
+            "as": "none",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "GET",
+            "path": "/v1/dba/summary"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/topups"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "PUT",
+            "path": "/v1/recharge"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "DELETE",
+            "path": "/v1/recharge"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/allowances/move"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/allowances/demo"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "PUT",
+            "path": "/v1/allowances/demo/rule"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "POST",
+            "path": "/v1/transfers"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        }
+      ],
+      "local": true
+    },
+    {
+      "id": "every-user-route-checks-its-own-action",
+      "steps": [
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:statement:read"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "GET",
+            "path": "/v1/export"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:statement:read"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "GET",
+            "path": "/v1/dba/summary"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:account:read"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "POST",
+            "path": "/v1/topups"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:topup"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "PUT",
+            "path": "/v1/recharge"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:topup"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "DELETE",
+            "path": "/v1/recharge"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:topup"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "POST",
+            "path": "/v1/allowances/move"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:allowance:write"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "POST",
+            "path": "/v1/allowances/demo"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:allowance:write"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "POST",
+            "path": "/v1/allowances/demo/withdraw"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:allowance:write"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "PUT",
+            "path": "/v1/allowances/demo/rule"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:allowance:write"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "actions": [
+                "tally:unrelated"
+              ]
+            },
+            "method": "POST",
+            "path": "/v1/transfers"
+          },
+          "expect": {
+            "status": 403,
+            "body": {
+              "code": "forbidden",
+              "action": "tally:transfer:write"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "device-access-token-works-and-local-auth-does-not",
+      "steps": [
+        {
+          "request": {
+            "as": {
+              "account": "alice",
+              "token": "access",
+              "actions": [
+                "tally:statement:read"
+              ]
+            },
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "alice",
+              "balance_microdollars": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "none",
+            "method": "GET",
+            "path": "/v1/statement",
+            "headers": {
+              "Authorization": "LocalDev alice"
+            }
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "service:demo",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 401,
+            "body": {
+              "code": "unauthenticated"
+            }
+          }
+        }
+      ],
+      "covers": [
+        "GET /v1/statement"
+      ]
+    },
+    {
+      "id": "write-envelope-requires-a-key-and-json-object",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "key": null
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "idempotency_key_required"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "idempotency_key_required"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "raw": "{"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_json"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "raw": "null"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_json"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "raw": "42"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_json"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "POST",
+            "path": "/v1/allowances/demo",
+            "body": {
+              "amount_microdollars": 1
+            },
+            "raw": "[]"
+          },
+          "expect": {
+            "status": 400,
+            "body": {
+              "code": "invalid_json"
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "balance_microdollars": 10000000
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "POST /v1/allowances/{service}"
+      ],
+      "local": true
+    },
+    {
+      "id": "read-query-cannot-select-another-account",
+      "steps": [
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/statement?account=bob"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "alice",
+              "balance_microdollars": 10000000
+            }
+          }
+        },
+        {
+          "request": {
+            "as": "alice",
+            "method": "GET",
+            "path": "/v1/export?account=bob"
+          },
+          "expect": {
+            "status": 200,
+            "body": {
+              "account": "alice",
+              "state": {
+                "balance_microdollars": 10000000
+              }
+            }
+          }
+        }
+      ],
+      "setup": {
+        "openings": [
+          {
+            "account": "alice",
+            "amount_microdollars": 10000000
+          }
+        ]
+      },
+      "covers": [
+        "GET /v1/statement",
+        "GET /v1/export"
+      ],
+      "local": true
+    }
+  ]
+}
