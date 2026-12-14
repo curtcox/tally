@@ -175,8 +175,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   operator-only `GET /v1/admin/books`. Plan: a reserve model (excluding user balances), published
   aggregate books and a review log. Task: `^reserves`.
 
-- **§8.3.2** `@tally/client` is vendored by copy at 0.1.0, with no tagged releases. Plan: tag a
-  release each time `npm run client:sync` output changes. Task: `^client-releases`.
 - **§10.2** Every service may read `topups_12mo_microdollars` for its user (T13), and the user can't
   revoke that. Plan: answer it only while the user has an allowance for that service (owner to
   decide). Task: `^topups-12mo-scope`.
