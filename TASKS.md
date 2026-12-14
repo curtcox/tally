@@ -72,7 +72,8 @@ its deviation from AGENTS.md in the same commit.
   Published immutable annotated client-v0.1.1 at d554c98; remote tag verified. Manifest pins five files; sync is reproducible and refuses source drift. 338 tests and 24 vectors pass, including a fresh vendored copy.
 - [ ] Answer topups_12mo_microdollars only while the user has an allowance for that service ^topups-12mo-scope needs:decide who:curt
   §10.2. Every service may read it for its user (DECISIONS T13), and the user can't revoke that. Plan: owner to decide.
-- [ ] Specify user-route conformance and add portable vectors ^user-vectors needs:js
+- [/] Specify user-route conformance and add portable vectors ^user-vectors needs:js who:claude
+  Specify the user HTTP contract and add portable request/response vectors with independent setup and payment hooks; preserve open production top-ups.
 - [ ] Specify paid signup conformance and add portable vectors ^signup-vectors needs:js
 
 ## Phase 1: the ledger
