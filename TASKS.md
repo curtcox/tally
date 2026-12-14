@@ -59,6 +59,7 @@ its deviation from AGENTS.md in the same commit.
   Owner decided 2026-12-14: implement a provider interface and provider-neutral code names with compatibility mappings for existing ledger accounts; preserve append-only history and balances. Implementation authorized; owner sign-off remains separate.
   - [x] Introduce payment provider interface and ledger compatibility mappings ^provider-interface needs:js who:claude done:2026-12-14
     Implemented neutral payment operations and verified callback events, Stripe adapter, logical account/actor aliases mapped to unchanged legacy storage, and a durable provider binding that refuses unsafe configuration switches. Synthetic second adapter exercises payment lifecycle without Stripe. 425 tests, 46 user and 20 signup vectors, lint and real Worker e2e pass; no prices changed.
+  Implementation provider-interface is deployed at 75b631a. Production CI and independent exact-build/config verification passed with top-ups open. Provider-neutral operation tests and unchanged-history compatibility checks pass; owner sign-off remains open.
 - [x] Conformance vectors for @tally/client's meter ^client-vectors who:claude done:2026-12-13
   §3.3.1. The service protocol has vectors (`^B13`); the client's own behavior, the user routes and paid sign-ups have none.
   Add a portable client-meter specification, deterministic JSON vectors and an implementation-neutral runner; preserve production launch settings.
@@ -69,7 +70,8 @@ its deviation from AGENTS.md in the same commit.
   §4.3.3, §4.3.4, §4.3.5. Books exist only on the operator-only `GET /v1/admin/books`.
   - [ ] Decide a reserve model, excluding user balances ^reserve-model needs:decide who:curt
     Owner requested a research and recommendation todo for chargeback and incident buffers; amounts are not yet selected. Model must separately include twelve months of verified fixed costs and outstanding obligations, excluding user balances; the loss cutoff remains unchanged.
-    - [/] Research and recommend tally chargeback and incident reserve buffers ^reserve-buffer-research needs:docs who:claude
+    - [x] Research and recommend tally chargeback and incident reserve buffers ^reserve-buffer-research needs:docs who:claude done:2026-12-14
+      Researched current primary provider documentation and checked-in deposit/card-cost limits. Proposed separate ,100 single-payment chargeback floor and  incident floor, with portfolio stress/invoice review before a complete reserve model. Exact integer calculations and limitations are in docs/RESERVE_RECOMMENDATION.md; owner approval and actual reserve cash remain outstanding. No limits or prices changed.
   - [ ] Publish aggregate books ^published-books after:reserve-model
     Owner approved 2026-12-14: publish monthly aggregate costs, revenue kept after refunds/disputes and operator-confirmed reserve held versus target; omit user identities, individual balances, transaction identifiers and credentials. Reserve inputs still await research and owner confirmation.
   - [ ] Keep a review log ^review-log who:curt after:reserve-model
@@ -82,6 +84,7 @@ its deviation from AGENTS.md in the same commit.
   Owner decided 2026-12-14: disclose rolling top-ups only while the service allowance is funded; omit at zero and clear SubEtha cached totals to its base tier. Implementation authorized; owner sign-off remains separate.
   - [x] Gate rolling top-up totals on funded service allowances ^funded-topup-sharing needs:js who:claude done:2026-12-14
     Owner-approved funded-allowance gate implemented: omit rolling top-ups at zero, isolate services and stop after completed withdrawal. 417 tests and a new portable privacy vector pass, including real workerd e2e; protocol and disclosures updated. SubEtha cache companion tracked separately; owner sign-off remains open.
+  Tally's funded-sharing gate is deployed at 75b631a with top-ups open. SubEtha companion PR 5 includes cache revocation and approved prerequisite repairs; final deployment verification is pending. Owner sign-off remains open.
 - [x] Specify user-route conformance and add portable vectors ^user-vectors needs:js who:claude done:2026-12-13
   Specify the user HTTP contract and add portable request/response vectors with independent setup and payment hooks; preserve open production top-ups.
   Published user HTTP specification, 46 portable cases and independent-adapter CLI; every USER route has success/auth coverage. 19 core cases also pass against workerd. Fixed user JSON-array validation and the separately approved Checkout gap. 391 tests, lint and size checks pass; production top-ups stay open.
