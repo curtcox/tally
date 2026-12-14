@@ -27,6 +27,10 @@ You need:
 | A devicebasedauth.org issuer | Users and the operator sign in with it. Use the public one, or run your own |
 | A Stripe account | Card payments. Nothing else is supported yet |
 
+Stripe is the shipped adapter. The [payment-provider contract](PAYMENT_PROVIDERS.md) explains
+replacement adapters and the migration required for an existing book; changing the provider
+configuration alone cannot move payment or saved-card state.
+
 Change these in `wrangler.toml`:
 
 | Setting | To |

@@ -57,7 +57,8 @@ its deviation from AGENTS.md in the same commit.
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
   Owner decided 2026-12-14: implement a provider interface and provider-neutral code names with compatibility mappings for existing ledger accounts; preserve append-only history and balances. Implementation authorized; owner sign-off remains separate.
-  - [/] Introduce payment provider interface and ledger compatibility mappings ^provider-interface needs:js who:claude
+  - [x] Introduce payment provider interface and ledger compatibility mappings ^provider-interface needs:js who:claude done:2026-12-14
+    Implemented neutral payment operations and verified callback events, Stripe adapter, logical account/actor aliases mapped to unchanged legacy storage, and a durable provider binding that refuses unsafe configuration switches. Synthetic second adapter exercises payment lifecycle without Stripe. 425 tests, 46 user and 20 signup vectors, lint and real Worker e2e pass; no prices changed.
 - [x] Conformance vectors for @tally/client's meter ^client-vectors who:claude done:2026-12-13
   §3.3.1. The service protocol has vectors (`^B13`); the client's own behavior, the user routes and paid sign-ups have none.
   Add a portable client-meter specification, deterministic JSON vectors and an implementation-neutral runner; preserve production launch settings.

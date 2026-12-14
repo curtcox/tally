@@ -10,14 +10,15 @@
  *   opening:<service>       migration contra account                 may go negative
  */
 import { assert, LedgerError } from './errors.js';
+import { PAYMENT_ACCOUNTS, storedAccountId } from './payment-compat.js';
 
 /** A DBA account id (`acct`): 1–128 of [A-Za-z0-9_-] (DBA spec/credential.md). */
 export const ACCT_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 /** A service id: lowercase letters, digits and hyphens, starting with a letter. */
 export const SERVICE_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
 
-export const CLEARING = 'stripe:clearing';
-export const FEES = 'stripe:fees';
+export const CLEARING = PAYMENT_ACCOUNTS.clearing;
+export const FEES = PAYMENT_ACCOUNTS.fees;
 
 /** Account types whose balance may never go negative. */
 export const CONSTRAINED = new Set(['user', 'hold', 'revenue']);
@@ -49,8 +50,8 @@ export const openingAccount = service => `opening:${assertServiceId(service)}`;
 export function parseAccount(id) {
   const parts = typeof id === 'string' ? id.split(':') : [];
   const [type] = parts;
-  if (id === CLEARING) return { id, type: 'clearing', owner: null, service: null };
-  if (id === FEES) return { id, type: 'fees', owner: null, service: null };
+  if (storedAccountId(id) === storedAccountId(CLEARING)) return { id, type: 'clearing', owner: null, service: null };
+  if (storedAccountId(id) === storedAccountId(FEES)) return { id, type: 'fees', owner: null, service: null };
   if (type === 'user' && parts.length === 2 && isAcct(parts[1])) return { id, type, owner: parts[1], service: null };
   if (type === 'hold' && parts.length === 3 && isAcct(parts[1]) && isService(parts[2])) return { id, type, owner: parts[1], service: parts[2] };
   if ((type === 'revenue' || type === 'opening') && parts.length === 2 && isService(parts[1])) return { id, type, owner: null, service: parts[1] };

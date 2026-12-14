@@ -8,6 +8,8 @@
  * Operational tables (`services`, `leases`, `withdrawals`, `allowance_rules`, `account_flags`)
  * hold configuration and state, never money. A balance changes only by appending entries.
  */
+import { CLEARING, FEES } from './accounts.js';
+import { storedAccountId } from './payment-compat.js';
 
 const HISTORY = ['accounts', 'txns', 'entries', 'idempotency', 'payments', 'refunds', 'archives'];
 
@@ -105,7 +107,7 @@ export const SCHEMA = [
 /** Creates the schema (idempotent) and the two system accounts every book has. */
 export function migrate(sql, now) {
   for (const statement of SCHEMA) sql.exec(statement);
-  for (const [id, type] of [['stripe:clearing', 'clearing'], ['stripe:fees', 'fees']]) {
+  for (const [id, type] of [[storedAccountId(CLEARING), 'clearing'], [storedAccountId(FEES), 'fees']]) {
     sql.exec('INSERT OR IGNORE INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, NULL, NULL, ?)', id, type, now);
   }
 }

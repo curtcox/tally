@@ -17,7 +17,7 @@
 import { LedgerError } from '../ledger/errors.js';
 import { isAcct, isService } from '../ledger/accounts.js';
 import { ledger, sha256Hex } from '../ledger-client.js';
-import { safeEqual } from '../payments/stripe.js';
+import { safeEqual } from '../crypto.js';
 import { ACTIONS, authenticateDba } from './dba.js';
 import { limits } from '../config.js';
 

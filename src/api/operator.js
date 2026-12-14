@@ -4,9 +4,10 @@
 import { archiveReport } from '../archive/r2.js';
 import { ledger, sha256Hex } from '../ledger-client.js';
 import { LedgerError, assert } from '../ledger/errors.js';
-import { MICRO_PER_CENT, floorDiv } from '../ledger/money.js';
+import { MICRO_PER_CENT } from '../ledger/money.js';
 import { newServiceKey } from '../auth/principal.js';
-import { createStripeRefund } from '../payments/stripe.js';
+import { paymentProvider } from '../payments/provider.js';
+import { paymentReference } from '../payments/ledger.js';
 
 export const opening = ({ env, principal, body, idempotency }) =>
   ledger(env, 'opening', { principal, service: body.service, account: body.account, amount_microdollars: body.amount_microdollars, memo: body.memo, local_ref: body.local_ref, ...idempotency });
@@ -68,15 +69,17 @@ export async function refund({ env, principal, body, idempotency }) {
   const amount = body.amount_microdollars;
   assert(Number.isSafeInteger(amount) && amount > 0 && amount % MICRO_PER_CENT === 0, 400, 'invalid_amount', 'amount_microdollars must be a positive whole number of cents');
   const refundId = `tr_${(await sha256Hex(`${principal.id}:${idempotency.idempotency_key}`)).slice(0, 24)}`;
+  const provider = paymentProvider(env);
+  await provider.ready();
   const posted = await ledger(env, 'refund_create', { principal, refund_id: refundId, payment_id: body.payment_id, amount_microdollars: amount, ...idempotency });
   try {
-    const stripe = await createStripeRefund(env, { paymentIntent: posted.payment_intent, cents: floorDiv(amount, MICRO_PER_CENT), refundId });
-    return { ...posted, stripe_refund_id: stripe.id, stripe_status: stripe.status };
+    const result = await provider.refund({ payment_id: paymentReference(posted), amount_microdollars: amount, refund_id: refundId });
+    return { ...posted, processor_refund_id: result.id, processor_status: result.status, ...provider.legacyRefund?.(result) };
   } catch (error) {
     if (!(error instanceof LedgerError) || !error.details?.definitive) throw error;
     try { await ledger(env, 'refund_failed', { principal, txn_id: posted.txn_id, refund_id: refundId }); } catch (again) {
       if (again.code !== 'already_reversed') throw again;
     }
-    throw new LedgerError(502, 'refund_refused', 'Stripe refused the refund; the posting was reversed', { stripe_code: error.details.stripe_code ?? null, txn_id: posted.txn_id });
+    throw new LedgerError(502, 'refund_refused', 'The payment processor refused the refund; the posting was reversed', { processor_code: error.details.processor_code ?? null, ...provider.legacyFailure?.(error), txn_id: posted.txn_id });
   }
 }

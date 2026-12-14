@@ -26,6 +26,7 @@ about a convention, do what those repos do.
 | What only a person can do, for lack of REST or MCP | [`docs/GAPS.md`](docs/GAPS.md) |
 | Service and client-meter conformance vectors | [`spec/service-protocol.md`](spec/service-protocol.md), [`spec/client-meter.md`](spec/client-meter.md) |
 | Paid-signup conformance and fake-payment vectors | [`spec/paid-signups.md`](spec/paid-signups.md) |
+| Payment adapters and compatibility with existing books | [`docs/PAYMENT_PROVIDERS.md`](docs/PAYMENT_PROVIDERS.md) |
 | User HTTP contract and vectors | [`spec/user-protocol.md`](spec/user-protocol.md) |
 | What users are told about their data | [`frontend/privacy.html`](frontend/privacy.html); change it with any change to what is stored, shared or kept |
 
@@ -164,10 +165,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   T3). There is no top-up fee for fixed costs, and tally's own fixed costs are not published. Plan:
   publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost,
   set from those published fixed costs (§4.2.2a). Task: `^topup-fee`.
-- **§3.3.2** Stripe is not behind a payment-provider adapter. `src/api/user.js` calls Stripe
-  directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`,
-  `system:stripe`). Plan: add a payments provider interface with provider-neutral account names
-  (owner to decide). Task: `^payments-adapter`.
 - **§4.1.7** Nothing reconciles meters against the invoice. The per-operation costs, settlement
   included, are measured into `src/costs.js` by row counts on the real schema, but have not been
   checked against a bill. Plan: schedule monthly reconciliation against the Cloudflare invoice.

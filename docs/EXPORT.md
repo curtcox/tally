@@ -53,6 +53,10 @@ export yourself. The other side of a transaction (a service's revenue, say) isn'
 | `agent_topups` | Top-ups an agent browser started |
 | `checkout_requests` | Retained Checkout preparations and successful replies, including unpaid attempts: idempotency key, account, credit/card cost, return URL, saved-card choice and selected customer, agent attribution, processor key, preparation time and `response` (null while unresolved). `requested_by` is `you` or `service:<name>`; a service-started signup also names its destination `allocate_service` |
 
+New Checkout requests identify their `provider_id`. Existing `stripe_customer`,
+`stripe_refund_id` and `payment_intent` field names remain for export-format compatibility;
+see [payment provider compatibility](PAYMENT_PROVIDERS.md#binding-and-append-only-compatibility).
+
 Service-started signups belong to the recipient's export, including attempts not yet paid. They
 are not in the service owner's personal export. Checkout records are available for requests
 prepared after durable request retention was introduced; older replies cannot be reconstructed.

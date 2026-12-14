@@ -1,6 +1,6 @@
 /**
- * Payment bookkeeping (docs/PLAN.md §4.5): what tally posts when Stripe reports a payment, a fee,
- * a refund or a dispute. The Stripe HTTP calls themselves are in src/payments/stripe.js and run in
+ * Payment bookkeeping (docs/PLAN.md §4.5): what tally posts when the processor reports a payment, a fee,
+ * a refund or a dispute. The provider calls are behind src/payments/provider.js and run in
  * the Worker. These functions only post, synchronously, inside LedgerDO's transaction.
  *
  * Refunds go only to the original payment, at most its unrefunded credit and at most the user's
@@ -12,7 +12,7 @@ import { assertAmount, assertNonNegative } from './money.js';
 import { setFrozen } from './transfers.js';
 import { allocate } from './allowances.js';
 
-const STRIPE = Object.freeze({ type: 'system', id: 'stripe' });
+import { PAYMENT_PRINCIPAL } from './payment-compat.js';
 const AUTO = Object.freeze({ type: 'system', id: 'auto' });
 
 /** The payment row with its unrefunded credit, or null. */
@@ -45,7 +45,7 @@ export function refundable(book, acct) {
  * gross to clearing. It is idempotent on the session id: a repeat returns `duplicate: true`.
  * `principal` is Stripe's verified webhook, or `system:local` for the local dev route.
  */
-export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars, allocate_service, started_by = null, memo: stated = null }, principal = STRIPE) {
+export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars, allocate_service, started_by = null, memo: stated = null }, principal = PAYMENT_PRINCIPAL) {
   assertAcct(account); assertAmount(credit_microdollars, 'credit_microdollars'); assertNonNegative(card_cost_microdollars, 'card_cost_microdollars');
   assert(typeof session_id === 'string' && session_id.length > 0 && session_id.length <= 255, 400, 'invalid_payment', 'A top-up needs its payment id');
   const existing = book.row('SELECT txn_seq FROM payments WHERE id = ?', session_id);
@@ -70,7 +70,7 @@ export function recordTopup(book, { session_id, payment_intent = null, account, 
 }
 
 /** Books Stripe's actual processing fee for a balance transaction, once per `fee_id`. */
-export function recordProcessorFee(book, { fee_id, fee_microdollars }, principal = STRIPE) {
+export function recordProcessorFee(book, { fee_id, fee_microdollars }, principal = PAYMENT_PRINCIPAL) {
   assertAmount(fee_microdollars, 'fee_microdollars');
   return book.idempotent(principal, `fee:${fee_id}`, `fee:${fee_microdollars}`, () => {
     const posted = book.post({ kind: 'processor_fee', principal, meta: { fee: fee_id },
@@ -107,7 +107,7 @@ export function recordExternalRefund(book, { stripe_refund_id, payment_intent, a
   assert(paid, 503, 'payment_pending', 'The payment webhook has not been booked yet');
   if (book.row('SELECT 1 AS x FROM refunds WHERE stripe_refund_id = ?', stripe_refund_id)) return { duplicate: true };
   const recovered = Math.min(amount_microdollars, Math.max(book.balance(userAccount(paid.owner)), 0));
-  const posted = book.post({ kind: 'refund', principal: STRIPE, meta: { payment: paid.id, stripe_refund: stripe_refund_id, loss: amount_microdollars - recovered }, legs: [
+  const posted = book.post({ kind: 'refund', principal: PAYMENT_PRINCIPAL, meta: { payment: paid.id, stripe_refund: stripe_refund_id, loss: amount_microdollars - recovered }, legs: [
     { account: userAccount(paid.owner), amount: -recovered }, { account: FEES, amount: -(amount_microdollars - recovered) }, { account: CLEARING, amount: amount_microdollars }
   ] });
   book.sql.exec('INSERT INTO refunds (id, payment_id, owner, amount, stripe_refund_id, txn_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -130,7 +130,7 @@ export function recordFailedRefund(book, { tally_refund_id = null, stripe_refund
   const original = book.row('SELECT id FROM txns WHERE seq = ?', row.txn_seq).id;
   const done = book.row('SELECT id FROM txns WHERE reverses = ?', original);
   if (done) return { duplicate: true, refund_id: row.id, txn_id: done.id };
-  const reversed = book.reverse(original, STRIPE, `Stripe ${status === 'canceled' ? 'cancelled' : 'failed'} refund ${row.id}; the money is back in the balance`);
+  const reversed = book.reverse(original, PAYMENT_PRINCIPAL, `Payment processor ${status === 'canceled' ? 'cancelled' : 'failed'} refund ${row.id}; the money is back in the balance`);
   return { refund_id: row.id, reverses: original, txn_id: reversed.txn_id, balance_microdollars: book.balance(userAccount(row.owner)) };
 }
 
@@ -141,12 +141,12 @@ export function recordFailedRefund(book, { tally_refund_id = null, stripe_refund
  */
 export function recordDispute(book, { dispute_id, payment_intent, amount_microdollars, fee_microdollars }) {
   assertAmount(amount_microdollars); assertNonNegative(fee_microdollars, 'fee_microdollars');
-  return book.idempotent(STRIPE, `dispute:${dispute_id}`, `dispute:${amount_microdollars}:${fee_microdollars}`, () => {
+  return book.idempotent(PAYMENT_PRINCIPAL, `dispute:${dispute_id}`, `dispute:${amount_microdollars}:${fee_microdollars}`, () => {
     const paid = book.row('SELECT id, owner FROM payments WHERE payment_intent = ?', payment_intent);
     assert(paid, 503, 'payment_pending', 'The payment webhook has not been booked yet');
     const recovered = Math.min(amount_microdollars, Math.max(book.balance(userAccount(paid.owner)), 0));
     const loss = amount_microdollars - recovered + fee_microdollars;
-    const posted = book.post({ kind: 'dispute', principal: STRIPE, meta: { payment: paid.id, dispute: dispute_id, loss }, legs: [
+    const posted = book.post({ kind: 'dispute', principal: PAYMENT_PRINCIPAL, meta: { payment: paid.id, dispute: dispute_id, loss }, legs: [
       { account: userAccount(paid.owner), amount: -recovered }, { account: FEES, amount: -loss }, { account: CLEARING, amount: amount_microdollars + fee_microdollars }
     ] });
     setFrozen(book, paid.owner, true, `dispute ${dispute_id}`);

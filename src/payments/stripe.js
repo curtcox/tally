@@ -5,6 +5,8 @@
  * This file does no money arithmetic beyond whole cents ↔ micro-dollars. The card cost comes from
  * src/ledger/money.js.
  */
+import { safeEqual, hmacHex } from '../crypto.js';
+export { safeEqual, hmacHex } from '../crypto.js';
 import { LedgerError } from '../ledger/errors.js';
 import { centsToMicro } from '../ledger/money.js';
 
@@ -122,24 +124,6 @@ export function createStripeRefund(env, { paymentIntent, cents, refundId }) {
     idempotencyKey: refundId,
     form: { payment_intent: paymentIntent, amount: cents, metadata: { tally_refund_id: refundId } }
   });
-}
-
-const encoder = new TextEncoder();
-const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
-
-/** Constant-time comparison of two strings. */
-export function safeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
-  const x = encoder.encode(a); const y = encoder.encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
-
-/** HMAC-SHA256 of `payload` with `secret`, as hex. */
-export async function hmacHex(secret, payload) {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return hex(await crypto.subtle.sign('HMAC', key, encoder.encode(payload)));
 }
 
 /**

@@ -11,6 +11,7 @@ import { CONSTRAINED, parseAccount } from './accounts.js';
 import { checkPosting, principalKey } from './rules.js';
 import { sum } from './money.js';
 import { migrate } from './schema.js';
+import { storedAccountId } from './payment-compat.js';
 
 /** Most bytes a memo may have; longer ones are cut. */
 const MEMO_MAX = 280;
@@ -31,13 +32,14 @@ export class Book {
   row(query, ...bindings) { return this.rows(query, ...bindings)[0] ?? null; }
 
   /** The account row, or null. */
-  account(id) { return this.row('SELECT id, type, owner, service, created_at FROM accounts WHERE id = ?', id); }
+  account(id) { return this.row('SELECT id, type, owner, service, created_at FROM accounts WHERE id = ?', storedAccountId(id)); }
 
   /**
    * Creates a `user:` or `hold:` account if it does not exist yet. Revenue and opening accounts
    * exist only for registered services (`createServiceAccounts`); a hold needs an active service.
    */
   ensureAccount(id) {
+    id = storedAccountId(id);
     const existing = this.account(id);
     if (existing) return existing;
     const parsed = parseAccount(id);
@@ -60,7 +62,7 @@ export class Book {
 
   /** The account's current balance (0 for an account with no entries). */
   balance(id) {
-    return this.row('SELECT balance_after FROM entries WHERE account_id = ? ORDER BY seq DESC LIMIT 1', id)?.balance_after ?? 0;
+    return this.row('SELECT balance_after FROM entries WHERE account_id = ? ORDER BY seq DESC LIMIT 1', storedAccountId(id))?.balance_after ?? 0;
   }
 
   /**
@@ -75,7 +77,8 @@ export class Book {
     const netted = new Map();
     for (const leg of legs) {
       assert(Number.isSafeInteger(leg.amount), 500, 'invalid_amount', 'Leg amounts must be integers');
-      netted.set(leg.account, sum([netted.get(leg.account) ?? 0, leg.amount]));
+      const account = storedAccountId(leg.account);
+      netted.set(account, sum([netted.get(account) ?? 0, leg.amount]));
     }
     const final = [...netted].filter(([, amount]) => amount !== 0).map(([id, amount]) => {
       const row = this.account(id);

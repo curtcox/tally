@@ -4,8 +4,8 @@
  */
 import { ledger, sha256Hex } from '../ledger-client.js';
 import { assert } from '../ledger/errors.js';
-import { cardCostCents, centsToMicro, floorDiv, MICRO_PER_CENT } from '../ledger/money.js';
-import { createCheckoutSession } from '../payments/stripe.js';
+import { cardCostCents, centsToMicro } from '../ledger/money.js';
+import { paymentProvider } from '../payments/provider.js';
 import { checkReturnUrl, topupCents } from '../payments/topups.js';
 
 export const lease = ({ env, principal, body, idempotency }) =>
@@ -38,16 +38,16 @@ export async function signup({ env, principal, body, idempotency }) {
   assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
   const cents = topupCents(env, body.credit_microdollars, true);
   const card = cardCostCents(cents);
+  const provider = paymentProvider(env);
+  await provider.ready();
   const prepared = await ledger(env, 'prepare_signup', { principal, account: body.account, ...idempotency,
     export_key: `signup:${await sha256Hex(`${principal.id}:${idempotency.idempotency_key}`)}`,
-    checkout: { credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card),
+    checkout: { provider_id: provider.id, credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card),
       return_url: checkReturnUrl(env, body.return_url), save_card: false, customer: null, started_by: null,
       processor_key: `signup:${principal.id}:${body.account}:${cents}` } });
   if (prepared.response) return prepared.response;
   const plan = prepared.checkout_plan;
-  const session = await createCheckoutSession(env, { account: plan.account,
-    creditCents: floorDiv(plan.credit_microdollars, MICRO_PER_CENT), cardCostCents: floorDiv(plan.card_cost_microdollars, MICRO_PER_CENT),
-    returnUrl: plan.return_url, allocateService: plan.allocate_service, idempotencyKey: plan.processor_key });
+  const session = await provider.checkout(plan);
   return ledger(env, 'complete_signup', { principal, ...idempotency, response: {
     checkout_url: session.url, session_id: session.id, account: plan.account,
     credit_microdollars: plan.credit_microdollars, card_cost_microdollars: plan.card_cost_microdollars

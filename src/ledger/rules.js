@@ -15,6 +15,7 @@
  * Revenue never leaves the ledger.
  */
 import { LedgerError } from './errors.js';
+import { isPaymentPrincipal, storedPrincipalId } from './payment-compat.js';
 
 
 /**
@@ -25,10 +26,10 @@ import { LedgerError } from './errors.js';
 
 /** A principal's stable string form, stored on every transaction. */
 export function principalKey(principal) {
-  return `${principal.type}:${principal.id}`;
+  return `${principal.type}:${storedPrincipalId(principal)}`;
 }
 
-const STRIPE = p => p.type === 'system' && (p.id === 'stripe' || p.id === 'local');
+const PROCESSOR = isPaymentPrincipal;
 const OPERATOR = p => p.type === 'operator';
 const AUTO = p => p.type === 'system' && p.id === 'auto';
 
@@ -49,7 +50,7 @@ function pair(legs, debitType, creditType) {
 export const RULES = Object.freeze({
   topup: {
     debit: ['clearing'], credit: ['user', 'fees'],
-    allowed: STRIPE,
+    allowed: PROCESSOR,
     check(legs) {
       const users = legs.filter(l => l.account.type === 'user');
       if (users.length !== 1) refuse('invalid_posting', 'A top-up credits exactly one user');
@@ -57,7 +58,7 @@ export const RULES = Object.freeze({
   },
   processor_fee: {
     debit: ['fees'], credit: ['clearing'],
-    allowed: p => STRIPE(p) || OPERATOR(p)
+    allowed: p => PROCESSOR(p) || OPERATOR(p)
   },
   allocate: {
     debit: ['user'], credit: ['hold'],
@@ -119,14 +120,14 @@ export const RULES = Object.freeze({
   refund: {
     // The shortfall of a refund made in Stripe's dashboard after the credit was spent is a loss.
     debit: ['user', 'fees'], credit: ['clearing'],
-    allowed: p => STRIPE(p) || OPERATOR(p),
+    allowed: p => PROCESSOR(p) || OPERATOR(p),
     check(legs) {
       if (legs.filter(l => l.account.type === 'user').length > 1) refuse('invalid_posting', 'A refund debits at most one user');
     }
   },
   dispute: {
     debit: ['user', 'fees'], credit: ['clearing'],
-    allowed: STRIPE,
+    allowed: PROCESSOR,
     check(legs) {
       if (legs.filter(l => l.account.type === 'user').length > 1) refuse('invalid_posting', 'A dispute debits at most one user');
     }
@@ -155,7 +156,7 @@ export function checkPosting(kind, principal, legs, reversing) {
   if (kind === 'reversal') {
     // The verified Stripe webhook may reverse a refund Stripe failed after accepting it (T25): that
     // only returns the money to the user's balance. Every other reversal is the operator's.
-    if (!OPERATOR(principal) && !(STRIPE(principal) && reversing === 'refund')) refuse('forbidden', 'Only the operator may post reversals');
+    if (!OPERATOR(principal) && !(PROCESSOR(principal) && reversing === 'refund')) refuse('forbidden', 'Only the operator may post reversals');
     const original = RULES[reversing];
     if (!original) refuse('invalid_posting', 'Unknown kind to reverse');
     for (const leg of legs) {

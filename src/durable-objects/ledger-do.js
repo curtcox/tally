@@ -11,6 +11,8 @@
  * principal, and the posting rules (src/ledger/rules.js) check it again.
  */
 import { Book } from '../ledger/book.js';
+import { isPaymentPrincipal } from '../ledger/payment-compat.js';
+import { bindPaymentProvider } from '../ledger/payment-provider.js';
 import { LedgerError, assert } from '../ledger/errors.js';
 import { registerService, serviceByKeyHash, listServices, getService } from '../ledger/services.js';
 import { allocate, lease, processDueWithdrawals, requestWithdrawal, setRule, settle } from '../ledger/allowances.js';
@@ -35,6 +37,7 @@ const system = (args, ...ids) => assert(args.principal?.type === 'system' && ids
 const needs = (args, type) => assert(args.principal?.type === type, 403, 'forbidden', `Only ${type} principals may do this`);
 
 export const OPS = {
+  bind_payment_provider: (book, a) => bindPaymentProvider(book, a),
   // Users
   statement: (book, a, env) => { needs(a, 'user'); book.ensureAccount(userAccount(a.principal.id)); return statement(book, a.principal.id, { cursor: a.cursor ?? null, limit: a.limit, limits: limits(env) }); },
   // Everything tally holds for the user (task B9).
@@ -88,13 +91,13 @@ export const OPS = {
   topup: (book, a) => { assert(a.principal?.type === 'system', 403, 'forbidden', 'Top-ups come only from the payment processor'); return recordTopup(book, a, a.principal); },
   processor_fee: (book, a) => recordProcessorFee(book, a, a.principal),
   external_refund: (book, a) => recordExternalRefund(book, a),
-  failed_refund: (book, a) => { assert(a.principal?.type === 'system' && ['stripe', 'local'].includes(a.principal.id), 403, 'forbidden', 'Only Stripe reports failed refunds'); return recordFailedRefund(book, a); },
+  failed_refund: (book, a) => { assert(isPaymentPrincipal(a.principal), 403, 'forbidden', 'Only the verified processor reports failed refunds'); return recordFailedRefund(book, a); },
   dispute: (book, a) => recordDispute(book, a),
-  save_card: (book, a) => { system(a, 'stripe', 'local'); return saveCard(book, a); },
+  save_card: (book, a) => { assert(isPaymentPrincipal(a.principal), 403, 'forbidden', 'Only the verified processor may report payments'); return saveCard(book, a); },
   // The Worker's scheduled run (system:recharge) claims what to charge; Stripe's answer books it.
   recharge_claim: (book, a, env) => { system(a, 'recharge'); return claimRecharges(book, { limits: limits(env), newId: () => `rch_${crypto.randomUUID()}` }); },
   recharge_paid: (book, a) => {
-    system(a, 'stripe', 'local');
+    assert(isPaymentPrincipal(a.principal), 403, 'forbidden', 'Only the verified processor may report payments');
     const attempt = rechargeAttempt(book, a.recharge_id);
     assert(attempt, 404, 'not_found', 'No such recharge');
     // Book what Stripe says it received: the attempt's credit at most, and the rest as card cost.
@@ -109,7 +112,7 @@ export const OPS = {
   archive_page: (book, a) => { system(a, 'archive'); return archivePage(book, a); },
   archive_record: (book, a) => { system(a, 'archive'); return recordArchive(book, a); },
   archives: (book, a) => { assert(a.principal?.type === 'operator' || (a.principal?.type === 'system' && a.principal.id === 'archive'), 403, 'forbidden', 'Operator only'); return { archives: listArchives(book) }; },
-  recharge_failed: (book, a) => { system(a, 'stripe', 'recharge', 'local'); return finishRecharge(book, { id: a.recharge_id, status: 'failed', code: a.code }); },
+  recharge_failed: (book, a) => { assert(isPaymentPrincipal(a.principal) || (a.principal?.type === 'system' && a.principal.id === 'recharge'), 403, 'forbidden', 'Only recharge or the verified processor may report failure'); return finishRecharge(book, { id: a.recharge_id, status: 'failed', code: a.code }); },
 
   // Operator
   register_service: (book, a) => { needs(a, 'operator'); return registerService(book, a); },

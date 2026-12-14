@@ -2,14 +2,14 @@
  * Auto-recharge from a saved card (task B1, T12). A user who saved a card at a top-up may set a
  * rule: when the free balance falls below `below`, charge `amount` of credit (plus the card cost,
  * T3) to that card off-session. The Worker's scheduled run claims due recharges here, charges them
- * through Stripe outside any transaction, and books the payment like any other top-up.
+ * through the processor outside any transaction, and books the payment like any other top-up.
  *
  * Limits: at most RECHARGE_DAILY_COUNT attempts per account in any 24 hours, paid or not, one at a
  * time. A refused charge pauses the rule until the user saves it again, so a declined card is not
  * charged again and again. A frozen account (a chargeback, T18) is never charged.
  *
  * These tables are settings and an attempt log, not money: they are not append-only. The money
- * moves only in the `topup` posting Stripe's answer books.
+ * moves only in the `topup` posting the processor's answer books.
  */
 import { assert } from './errors.js';
 import { assertAcct, userAccount } from './accounts.js';
@@ -18,19 +18,19 @@ import { lossBudget } from './loss-budget.js';
 import { frozen } from './transfers.js';
 
 export const RECHARGE_WINDOW_MS = 86_400_000;
-/** A pending attempt is sent again (same id, so Stripe makes one charge) after this long. */
+/** A pending attempt is sent again (same id, so the processor makes one charge) after this long. */
 export const RECHARGE_RETRY_MS = 60_000;
 
-/** Saves (or replaces) the Stripe customer whose card `acct` saved at a top-up. */
+/** Saves (or replaces) the processor customer whose card `acct` saved at a top-up. */
 export function saveCard(book, { account, customer }) {
   assertAcct(account);
-  assert(typeof customer === 'string' && /^cus_[A-Za-z0-9_]{1,250}$/.test(customer), 400, 'invalid_customer', 'A saved card needs its Stripe customer');
+  assert(typeof customer === 'string' && /^[A-Za-z0-9][A-Za-z0-9_:-]{0,254}$/.test(customer), 400, 'invalid_customer', 'A saved card needs its processor customer reference');
   book.ensureAccount(userAccount(account));
   book.sql.exec('INSERT INTO saved_cards (account, customer, saved_at) VALUES (?, ?, ?) ON CONFLICT (account) DO UPDATE SET customer = excluded.customer, saved_at = excluded.saved_at', account, customer, book.now());
   return { card_saved: true };
 }
 
-/** The Stripe customer holding `acct`'s saved card, or null. */
+/** The processor customer holding `acct`'s saved card, or null. */
 export const savedCustomer = (book, acct) => book.row('SELECT customer FROM saved_cards WHERE account = ?', acct)?.customer ?? null;
 
 /**
@@ -53,7 +53,7 @@ export function setRecharge(book, acct, { below_microdollars: below, amount_micr
   return rechargeState(book, acct, limits);
 }
 
-/** Turns auto-recharge off and forgets the saved card. Returns the customer, so the Worker can delete it at Stripe. */
+/** Turns auto-recharge off and forgets the saved card. Returns the customer, so the Worker can delete it at the processor. */
 export function clearRecharge(book, acct) {
   assertAcct(acct);
   const customer = savedCustomer(book, acct);
@@ -108,7 +108,7 @@ export function claimRecharges(book, { limits, newId }) {
 export const rechargeAttempt = (book, id) => book.row('SELECT id, account, credit, card_cost, status FROM recharge_attempts WHERE id = ?', id) ?? null;
 
 /**
- * Records how attempt `id` ended. A failure pauses the account's rule with Stripe's code (a
+ * Records how attempt `id` ended. A failure pauses the account's rule with the processor's code (a
  * declined card, or one that needs the cardholder: `authentication_required`). Only the first
  * answer counts.
  */
