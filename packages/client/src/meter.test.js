@@ -183,6 +183,32 @@ describe('settlement retries', () => {
     expect(book().balance('revenue:cronly')).toBe(21_000);
   });
 
+  it('preserves renewal intent when a lost sync answer is retried after restart', async () => {
+    let lose = true;
+    const lossy = createMeter({
+      service: 'cronly', storage, now: () => clock, jitter: () => 0, policy: { leaseWant: 1_000 },
+      ledger: { key, origin: 'https://tally.test', fetch: async request => {
+        const res = await worker.fetch(request, t.env);
+        if (lose && new URL(request.url).pathname.endsWith('/settlements')) {
+          lose = false;
+          throw new Error('connection reset after tally committed');
+        }
+        return res;
+      } }
+    });
+    await lossy.authorize('alice', 800);
+    expect((await lossy.authorize('alice', 300)).ok).toBe(true);
+    expect(book().balance('revenue:cronly')).toBe(800);
+    const restarted = meter({ leaseWant: 1_000 });
+    clock += 400;
+    expect(await restarted.flush()).toMatchObject({ sent: 1, failed: 0 });
+    expect(await restarted.state('alice')).toMatchObject({ consumed_microdollars: 300, settling_microdollars: 0 });
+    expect(book().balance('revenue:cronly')).toBe(800);
+    await restarted.flush('alice');
+    expect(book().balance('revenue:cronly')).toBe(1_100);
+    expect(t.ledger.call('check').ok).toBe(true);
+  });
+
   it('concurrent actions on one account never overspend the lease', async () => {
     const m = meter({ leaseWant: 10_000 });
     const results = await Promise.all(Array.from({ length: 50 }, () => m.authorize('alice', 50_000)));

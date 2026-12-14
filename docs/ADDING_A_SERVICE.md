@@ -168,6 +168,9 @@ Record the new prices in the service's pricing doc and add a dated bullet to PLA
 
 ## 8. Test
 
+- **Client conformance:** `npm run client:conformance` in tally runs the portable
+  [meter vectors](../spec/client-meter.md). Pass an adapter module path to check a compatible
+  implementation. These supplement the ledger's [service protocol vectors](../spec/service-protocol.md).
 - **Unit:** give the service a fake tally (an in-memory one answering `leases`, `settlements`,
   `credits` and `accounts`; subetha's `test/fake-tally.ts` is a full example) installed through a
   test transport. Test:

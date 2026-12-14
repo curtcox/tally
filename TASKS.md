@@ -55,9 +55,10 @@ its deviation from AGENTS.md in the same commit.
 - [ ] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
-- [/] Conformance vectors for @tally/client's meter ^client-vectors who:claude
+- [x] Conformance vectors for @tally/client's meter ^client-vectors who:claude done:2026-12-13
   §3.3.1. The service protocol has vectors (`^B13`); the client's own behavior, the user routes and paid sign-ups have none.
   Add a portable client-meter specification, deterministic JSON vectors and an implementation-neutral runner; preserve production launch settings.
+  24 portable JSON vectors and public-API runner pass; fixed reservation replay, renewal-item retry and zero-charge deadlines. 334 tests, lint, size limits and real Worker e2e pass; production launch settings preserved.
 - [ ] Monthly reconciliation of metered costs against the Cloudflare invoice ^invoice-reconcile needs:ops who:curt #external
   §4.1.7. Per-operation costs are measured into `src/costs.js` by row counts on the real schema, but have not been checked against a bill.
 - [ ] Reserve target, published aggregate books and a review log ^reserves
@@ -69,6 +70,8 @@ its deviation from AGENTS.md in the same commit.
   §8.3.2. The client is vendored by copy at 0.1.0, with no tagged releases.
 - [ ] Answer topups_12mo_microdollars only while the user has an allowance for that service ^topups-12mo-scope needs:decide who:curt
   §10.2. Every service may read it for its user (DECISIONS T13), and the user can't revoke that. Plan: owner to decide.
+- [ ] Specify user-route conformance and add portable vectors ^user-vectors needs:js
+- [ ] Specify paid signup conformance and add portable vectors ^signup-vectors needs:js
 
 ## Phase 1: the ledger
 

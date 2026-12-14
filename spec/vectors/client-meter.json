@@ -1,0 +1,2931 @@
+{
+ "format": "tally-client-meter-v1",
+ "defaults": {
+  "service": "demo",
+  "origin": "https://ledger.test",
+  "key": "vector-key-not-secret",
+  "now": 1000,
+  "policy": {
+   "leaseWant": 10000,
+   "settleCount": 5,
+   "settleAmount": 1000,
+   "settleMaxAgeMs": 5000,
+   "retry": {
+    "baseMs": 10,
+    "maxMs": 40
+   }
+  }
+ },
+ "vectors": [
+  {
+   "id": "empty-local-meter-fails-closed",
+   "steps": [
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "leased_microdollars": 0,
+      "consumed_microdollars": 0,
+      "reserved_microdollars": 0,
+      "settling_microdollars": 0,
+      "remaining_microdollars": 0,
+      "allowance_microdollars": 0,
+      "expires_at": 0,
+      "withdrawal_pending": false,
+      "settle_due": false,
+      "flush_at": null
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": false,
+      "code": "lease_short",
+      "required_microdollars": 1,
+      "available_microdollars": 0
+     },
+     "target": "local"
+    },
+    {
+     "op": "refund",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": true,
+      "refunded_microdollars": 0,
+      "remainder_microdollars": 1
+     }
+    },
+    {
+     "op": "nextFlushAt",
+     "args": [],
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "local-actions-use-one-lease",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": false,
+      "flush_at": 6000
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      200
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": false,
+      "flush_at": 6000
+     },
+     "target": "local"
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 300,
+      "remaining_microdollars": 9700,
+      "allowance_microdollars": 99700
+     }
+    },
+    {
+     "op": "nextFlushAt",
+     "args": [],
+     "expect": 6000
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 0,
+      "failed": 0,
+      "next_at": 6000
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "count-threshold-settles",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": false
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": true,
+      "flush_at": 1000
+     }
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": null
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "settling_microdollars": 0,
+      "remaining_microdollars": 9800,
+      "allowance_microdollars": 99800
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 2,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 200
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 99800,
+         "leased_microdollars": 9800,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 2,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 200,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "amount-threshold-is-inclusive",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      600
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": false
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      400
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": true,
+      "flush_at": 1000
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 1000,
+      "remaining_microdollars": 9000
+     }
+    },
+    {
+     "op": "nextFlushAt",
+     "args": [],
+     "expect": 1000
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "age-threshold-is-inclusive",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true,
+      "flush_at": 6000
+     }
+    },
+    {
+     "op": "advance",
+     "ms": 4999
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "settle_due": false
+     }
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 0,
+      "failed": 0,
+      "next_at": 6000
+     }
+    },
+    {
+     "op": "advance",
+     "ms": 1
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "settle_due": true
+     }
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": null
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 100
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 99900,
+         "leased_microdollars": 9900,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 100,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "reservations-commit-actual-and-release-remainder",
+   "steps": [
+    {
+     "op": "ensure",
+     "args": [
+      "alice",
+      5000
+     ],
+     "expect": {
+      "ok": true,
+      "remaining_microdollars": 10000
+     }
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      4000,
+      {
+       "id": "run-1"
+      }
+     ],
+     "expect": {
+      "ok": true,
+      "id": "run-1",
+      "account": "alice",
+      "amount": 4000
+     },
+     "target": "local"
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      9000,
+      {
+       "id": "run-1"
+      }
+     ],
+     "expect": {
+      "ok": true,
+      "duplicate": true,
+      "amount": 4000
+     },
+     "target": "local"
+    },
+    {
+     "op": "commit",
+     "args": [
+      {
+       "id": "run-1",
+       "account": "alice"
+      },
+      1500
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": true
+     },
+     "target": "local"
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      2000,
+      {
+       "id": "run-2"
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "release",
+     "args": [
+      {
+       "id": "run-2",
+       "account": "alice"
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "commit",
+     "args": [
+      {
+       "id": "run-2",
+       "account": "alice"
+      },
+      0
+     ],
+     "expect": {
+      "ok": false,
+      "code": "unknown_reservation"
+     }
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      1000,
+      {
+       "id": "run-3"
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "commit",
+     "args": [
+      {
+       "id": "run-3",
+       "account": "alice"
+      },
+      1001
+     ],
+     "expect_error": true
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "reserved_microdollars": 1000,
+      "consumed_microdollars": 1500
+     }
+    },
+    {
+     "op": "release",
+     "args": [
+      {
+       "id": "run-3",
+       "account": "alice"
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "reserved_microdollars": 0,
+      "consumed_microdollars": 1500,
+      "remaining_microdollars": 8500,
+      "allowance_microdollars": 98500
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "existing-reservation-replays-without-renewal",
+   "steps": [
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      10000,
+      {
+       "id": "full"
+      }
+     ],
+     "expect": {
+      "ok": true,
+      "amount": 10000
+     }
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      10000,
+      {
+       "id": "full"
+      }
+     ],
+     "expect": {
+      "ok": true,
+      "duplicate": true,
+      "amount": 10000
+     }
+    },
+    {
+     "op": "advance",
+     "ms": 10000
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      10000,
+      {
+       "id": "full"
+      }
+     ],
+     "expect": {
+      "ok": true,
+      "duplicate": true,
+      "amount": 10000
+     }
+    },
+    {
+     "op": "commit",
+     "args": [
+      {
+       "id": "full",
+       "account": "alice"
+      },
+      500
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "reserved_microdollars": 0,
+      "consumed_microdollars": 500,
+      "remaining_microdollars": 0
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "refund-only-unsettled-consumption",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      900
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      100,
+      {
+       "id": "held"
+      }
+     ],
+     "expect": {
+      "ok": true
+     },
+     "target": "local"
+    },
+    {
+     "op": "refund",
+     "args": [
+      "alice",
+      300
+     ],
+     "expect": {
+      "ok": true,
+      "refunded_microdollars": 300,
+      "remainder_microdollars": 0
+     }
+    },
+    {
+     "op": "refund",
+     "args": [
+      "alice",
+      1000
+     ],
+     "expect": {
+      "ok": true,
+      "refunded_microdollars": 600,
+      "remainder_microdollars": 400
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "reserved_microdollars": 100,
+      "remaining_microdollars": 9900,
+      "allowance_microdollars": 99900,
+      "settle_due": false,
+      "flush_at": null
+     }
+    },
+    {
+     "op": "release",
+     "args": [
+      {
+       "id": "held",
+       "account": "alice"
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "flush",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "sent": 0,
+      "failed": 0,
+      "next_at": null
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "expired-lease-stops-work-during-outage",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      200
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "advance",
+     "ms": 1000
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": false,
+      "code": "lease_short",
+      "available_microdollars": 0
+     },
+     "target": "local"
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": false,
+      "code": "ledger_unavailable",
+      "required_microdollars": 1
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "settling_microdollars": 300,
+      "remaining_microdollars": 0
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 2000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 300
+        }
+       ]
+      }
+     },
+     "response": {
+      "transport_error": "network down"
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 20000
+      }
+     },
+     "response": {
+      "transport_error": "network down"
+     }
+    }
+   ]
+  },
+  {
+   "id": "cannot-consume-more-than-the-allowance",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1001
+     ],
+     "expect": {
+      "ok": false,
+      "code": "allowance_exhausted",
+      "required_microdollars": 1001,
+      "available_microdollars": 1000
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "remaining_microdollars": 1000
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1000
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 1000,
+      "remaining_microdollars": 0
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 1000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "http-errors-and-invalid-json-are-unavailable",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": false,
+      "code": "ledger_unavailable",
+      "required_microdollars": 1
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": false,
+      "code": "ledger_unavailable",
+      "required_microdollars": 1
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": false,
+      "code": "ledger_unavailable",
+      "required_microdollars": 1
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "reserved_microdollars": 0,
+      "remaining_microdollars": 0
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "status": 401,
+      "body": {
+       "code": "invalid_auth"
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "status": 503,
+      "body": {
+       "code": "unavailable"
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "raw": "not JSON"
+     }
+    }
+   ]
+  },
+  {
+   "id": "dispatch-checkpoint-replays-durable-settlement",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "flush",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "sent": 0,
+      "failed": 1,
+      "next_at": 1020
+     }
+    },
+    {
+     "op": "restart",
+     "checkpoint": "dispatch"
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "settling_microdollars": 100
+     }
+    },
+    {
+     "op": "nextFlushAt",
+     "args": [],
+     "expect": 0
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": null
+     }
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 0,
+      "failed": 0,
+      "next_at": null
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "settling_microdollars": 0,
+      "allowance_microdollars": 99900
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 100
+        }
+       ]
+      }
+     },
+     "response": {
+      "transport_error": "answer lost"
+     },
+     "id": "first",
+     "checkpoint": "dispatch"
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 100
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 99900,
+         "leased_microdollars": 9900,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 100,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     },
+     "same_body_as": "first"
+    }
+   ]
+  },
+  {
+   "id": "retry-backoff-survives-restart-and-is-capped",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "flush",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "sent": 0,
+      "failed": 1,
+      "next_at": 1020
+     }
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 0,
+      "failed": 0,
+      "next_at": 1020
+     }
+    },
+    {
+     "op": "advance",
+     "ms": 20
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 0,
+      "failed": 1,
+      "next_at": 1060
+     }
+    },
+    {
+     "op": "advance",
+     "ms": 40
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": null
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 100
+        }
+       ]
+      }
+     },
+     "response": {
+      "transport_error": "timeout"
+     },
+     "id": "first"
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 100
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 503,
+      "body": {
+       "code": "busy"
+      }
+     },
+     "same_body_as": "first"
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 100
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 99900,
+         "leased_microdollars": 9900,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 100,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     },
+     "same_body_as": "first"
+    }
+   ]
+  },
+  {
+   "id": "renewal-settlement-retry-keeps-identical-item",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      800
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      300
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 300,
+      "settling_microdollars": 800
+     }
+    },
+    {
+     "op": "advance",
+     "ms": 20
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": 6000
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 300,
+      "settling_microdollars": 0,
+      "remaining_microdollars": 1700,
+      "allowance_microdollars": 8900
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 10000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 800,
+         "lease_want_microdollars": 2000
+        }
+       ]
+      }
+     },
+     "response": {
+      "transport_error": "renewal answer lost"
+     },
+     "id": "renewal"
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 2000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 9200,
+       "leased_microdollars": 2000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 800
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 9200,
+         "leased_microdollars": 2000,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 800,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     },
+     "same_body_as": "renewal"
+    }
+   ],
+   "config": {
+    "policy": {
+     "leaseWant": 1000
+    }
+   }
+  },
+  {
+   "id": "partial-acceptance-is-final-not-user-debt",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      900
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "flush",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": null
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "settling_microdollars": 0,
+      "remaining_microdollars": 400,
+      "allowance_microdollars": 9400
+     }
+    },
+    {
+     "op": "flush",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "sent": 0,
+      "failed": 0,
+      "next_at": null
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 10000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 900
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 9400,
+         "leased_microdollars": 400,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 600,
+         "rejected_microdollars": 300
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "config": {
+    "policy": {
+     "leaseWant": 1000
+    }
+   }
+  },
+  {
+   "id": "terminal-item-refusal-is-not-retried",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "flush",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": null
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "settling_microdollars": 0,
+      "consumed_microdollars": 0
+     }
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 0,
+      "failed": 0,
+      "next_at": null
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 10000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 100000,
+       "leased_microdollars": 10000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 100
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "status": 409,
+         "code": "idempotency_conflict"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "batch-results-and-retries-stay-with-their-accounts",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      10
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "bob",
+      20
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "flush",
+     "args": [
+      null,
+      {
+       "all": true
+      }
+     ],
+     "expect": {
+      "sent": 1,
+      "failed": 1,
+      "next_at": 1020
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "allowance_microdollars": 9990,
+      "remaining_microdollars": 990,
+      "settling_microdollars": 0
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "bob"
+     ],
+     "expect": {
+      "allowance_microdollars": 9980,
+      "remaining_microdollars": 980,
+      "settling_microdollars": 20
+     }
+    },
+    {
+     "op": "advance",
+     "ms": 20
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": null
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "bob"
+     ],
+     "expect": {
+      "allowance_microdollars": 9980,
+      "remaining_microdollars": 980,
+      "settling_microdollars": 0
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 10000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "bob",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "bob",
+       "held_microdollars": 10000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": {
+        "$unorderedBy": "account",
+        "items": [
+         {
+          "settlement_id": "$alice",
+          "account": "alice",
+          "amount_microdollars": 10
+         },
+         {
+          "settlement_id": "$bob",
+          "account": "bob",
+          "amount_microdollars": 20
+         }
+        ]
+       }
+      }
+     },
+     "response": {
+      "by_account": {
+       "alice": {
+        "account": "alice",
+        "held_microdollars": 9990,
+        "leased_microdollars": 990,
+        "lease_expires_at": 10000,
+        "withdrawal_pending": false,
+        "policy": {
+         "settle_count": 5,
+         "settle_amount_microdollars": 1000,
+         "settle_max_age_ms": 5000
+        },
+        "accepted_microdollars": 10,
+        "rejected_microdollars": 0
+       },
+       "bob": {
+        "status": 503,
+        "code": "busy"
+       }
+      }
+     },
+     "id": "batch"
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$bob",
+         "account": "bob",
+         "amount_microdollars": 20
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "bob",
+         "held_microdollars": 9980,
+         "leased_microdollars": 980,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 20,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     },
+     "same_items_as": "batch"
+    }
+   ],
+   "config": {
+    "policy": {
+     "leaseWant": 1000
+    }
+   }
+  },
+  {
+   "id": "withdrawal-acknowledges-only-after-consumption-settles",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      300
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      800
+     ],
+     "expect": {
+      "ok": false,
+      "code": "allowance_exhausted",
+      "available_microdollars": 0
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "settling_microdollars": 0,
+      "leased_microdollars": 0,
+      "remaining_microdollars": 0,
+      "withdrawal_pending": false,
+      "allowance_microdollars": 0
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 5000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$used",
+         "account": "alice",
+         "amount_microdollars": 300
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 700,
+         "leased_microdollars": 700,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": true,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 300,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$ack",
+         "account": "alice",
+         "amount_microdollars": 0,
+         "ack_withdrawal": true,
+         "lease_want_microdollars": 0
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 0,
+         "leased_microdollars": 0,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 0,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 2000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 0,
+       "leased_microdollars": 0,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ],
+   "config": {
+    "policy": {
+     "leaseWant": 1000
+    }
+   }
+  },
+  {
+   "id": "withdrawal-waits-for-running-reservations",
+   "steps": [
+    {
+     "op": "ensure",
+     "args": [
+      "alice",
+      1000
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      800,
+      {
+       "id": "running"
+      }
+     ],
+     "expect": {
+      "ok": true
+     },
+     "target": "local"
+    },
+    {
+     "op": "refresh",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "ok": true,
+      "withdrawal_pending": true,
+      "reserved_microdollars": 800
+     }
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": false,
+      "code": "lease_short"
+     },
+     "target": "local"
+    },
+    {
+     "op": "flush",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "sent": 0,
+      "failed": 0
+     }
+    },
+    {
+     "op": "commit",
+     "args": [
+      {
+       "id": "running",
+       "account": "alice"
+      },
+      600
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": true
+     },
+     "target": "local"
+    },
+    {
+     "op": "flush",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "sent": 1,
+      "failed": 0,
+      "next_at": null
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "reserved_microdollars": 0,
+      "settling_microdollars": 0,
+      "withdrawal_pending": false,
+      "allowance_microdollars": 0
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 5000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 0
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 1000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": true,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 600,
+         "ack_withdrawal": true,
+         "lease_want_microdollars": 0
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 0,
+         "leased_microdollars": 0,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 600,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "config": {
+    "policy": {
+     "leaseWant": 1000
+    }
+   }
+  },
+  {
+   "id": "local-transactions-rollback-and-commit-atomically",
+   "steps": [
+    {
+     "op": "ensure",
+     "args": [
+      "alice",
+      1000
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "transaction",
+     "commit": false,
+     "steps": [
+      {
+       "op": "reserve",
+       "args": [
+        "alice",
+        400,
+        {
+         "id": "discarded"
+        }
+       ],
+       "expect": {
+        "ok": true
+       }
+      },
+      {
+       "op": "commit",
+       "args": [
+        {
+         "id": "discarded",
+         "account": "alice"
+        },
+        300
+       ],
+       "expect": {
+        "ok": true
+       }
+      }
+     ]
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "reserved_microdollars": 0,
+      "remaining_microdollars": 1000,
+      "allowance_microdollars": 10000
+     }
+    },
+    {
+     "op": "transaction",
+     "commit": true,
+     "steps": [
+      {
+       "op": "authorize",
+       "args": [
+        "alice",
+        100
+       ],
+       "expect": {
+        "ok": true
+       }
+      },
+      {
+       "op": "reserve",
+       "args": [
+        "alice",
+        200,
+        {
+         "id": "kept"
+        }
+       ],
+       "expect": {
+        "ok": true
+       }
+      }
+     ]
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 100,
+      "reserved_microdollars": 200,
+      "remaining_microdollars": 700
+     }
+    },
+    {
+     "op": "commit",
+     "args": [
+      {
+       "id": "kept",
+       "account": "alice"
+      },
+      150
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 250,
+      "reserved_microdollars": 0,
+      "remaining_microdollars": 750,
+      "allowance_microdollars": 9750
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 10000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ],
+   "config": {
+    "policy": {
+     "leaseWant": 1000
+    }
+   }
+  },
+  {
+   "id": "concurrent-authorizations-do-not-overspend",
+   "steps": [
+    {
+     "op": "parallel",
+     "steps": [
+      {
+       "op": "authorize",
+       "args": [
+        "alice",
+        400
+       ]
+      },
+      {
+       "op": "authorize",
+       "args": [
+        "alice",
+        400
+       ]
+      },
+      {
+       "op": "authorize",
+       "args": [
+        "alice",
+        400
+       ]
+      }
+     ],
+     "expect_counts": {
+      "ok": 2,
+      "refused": 1
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "settling_microdollars": 0,
+      "remaining_microdollars": 200,
+      "allowance_microdollars": 200
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 1000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/settlements",
+      "body": {
+       "items": [
+        {
+         "settlement_id": "$settlement",
+         "account": "alice",
+         "amount_microdollars": 800,
+         "lease_want_microdollars": 2000
+        }
+       ]
+      }
+     },
+     "response": {
+      "body": {
+       "results": [
+        {
+         "account": "alice",
+         "held_microdollars": 200,
+         "leased_microdollars": 200,
+         "lease_expires_at": 10000,
+         "withdrawal_pending": false,
+         "policy": {
+          "settle_count": 5,
+          "settle_amount_microdollars": 1000,
+          "settle_max_age_ms": 5000
+         },
+         "accepted_microdollars": 800,
+         "rejected_microdollars": 0
+        }
+       ]
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 2000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 200,
+       "leased_microdollars": 200,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ],
+   "config": {
+    "policy": {
+     "leaseWant": 1000
+    }
+   }
+  },
+  {
+   "id": "invalid-money-never-starts-work",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      -1
+     ],
+     "expect_error": true
+    },
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      0.5
+     ],
+     "expect_error": true
+    },
+    {
+     "op": "reserve",
+     "args": [
+      "alice",
+      "1"
+     ],
+     "expect_error": true
+    },
+    {
+     "op": "refund",
+     "args": [
+      "alice",
+      null
+     ],
+     "expect_error": true
+    },
+    {
+     "op": "ensure",
+     "args": [
+      "alice",
+      9007199254740992
+     ],
+     "expect_error": true
+    },
+    {
+     "op": "commit",
+     "args": [
+      {
+       "id": "run-1",
+       "account": "alice"
+      },
+      true
+     ],
+     "expect_error": true
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "reserved_microdollars": 0,
+      "remaining_microdollars": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "zero-charge-does-not-arm-an-empty-settlement",
+   "steps": [
+    {
+     "op": "authorize",
+     "args": [
+      "alice",
+      0
+     ],
+     "expect": {
+      "ok": true,
+      "settle_due": false,
+      "flush_at": null
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "reserved_microdollars": 0,
+      "settle_due": false,
+      "flush_at": null
+     }
+    },
+    {
+     "op": "nextFlushAt",
+     "args": [],
+     "expect": null
+    },
+    {
+     "op": "flush",
+     "args": [],
+     "expect": {
+      "sent": 0,
+      "failed": 0,
+      "next_at": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "refresh-observes-new-allowance-without-leasing-it",
+   "steps": [
+    {
+     "op": "ensure",
+     "args": [
+      "alice",
+      1
+     ],
+     "expect": {
+      "ok": false,
+      "code": "allowance_exhausted"
+     }
+    },
+    {
+     "op": "refresh",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "ok": true,
+      "allowance_microdollars": 5000,
+      "leased_microdollars": 0,
+      "remaining_microdollars": 0
+     }
+    },
+    {
+     "op": "ensure",
+     "args": [
+      "alice",
+      100
+     ],
+     "expect": {
+      "ok": true,
+      "remaining_microdollars": 1000
+     }
+    },
+    {
+     "op": "state",
+     "args": [
+      "alice"
+     ],
+     "expect": {
+      "consumed_microdollars": 0,
+      "allowance_microdollars": 5000
+     }
+    }
+   ],
+   "ledger": [
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 0,
+       "leased_microdollars": 0,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 0
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 5000,
+       "leased_microdollars": 0,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "path": "/v1/service/leases",
+      "body": {
+       "account": "alice",
+       "want_microdollars": 1000
+      }
+     },
+     "response": {
+      "body": {
+       "account": "alice",
+       "held_microdollars": 5000,
+       "leased_microdollars": 1000,
+       "lease_expires_at": 10000,
+       "withdrawal_pending": false,
+       "policy": {
+        "settle_count": 5,
+        "settle_amount_microdollars": 1000,
+        "settle_max_age_ms": 5000
+       }
+      }
+     }
+    }
+   ],
+   "config": {
+    "policy": {
+     "leaseWant": 1000
+    }
+   }
+  }
+ ]
+}

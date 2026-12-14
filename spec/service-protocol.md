@@ -72,7 +72,8 @@ The hold, lease and pending withdrawal for this service's own user.
 ## Not covered yet
 
 Paid sign-ups (`POST /v1/service/signups`) depend on a payment processor, so they have no vectors.
-Neither does the client library's behavior between requests.
+The client's behavior between requests has a separate [meter specification](client-meter.md)
+and [vectors](vectors/client-meter.json).
 
 ## Running the vectors
 
