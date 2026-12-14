@@ -10,7 +10,7 @@ settle with tally in batches, so no ledger entry is written per action.
 - **Users** sign in with devicebasedauth.org and see their statement at
   https://tally.devicebasedauth.org: balance, allowances, history, top-ups and transfers.
 - **Services** use `@tally/client` (`packages/client`), vendored with `npm run client:sync`.
-  See [docs/PLAN.md](docs/PLAN.md) §6.
+  See the [client release guide](packages/client/README.md) and [docs/PLAN.md](docs/PLAN.md) §6.
 - **Contributors and agents:** start with [AGENTS.md](AGENTS.md). Work is tracked in [TASKS.md](TASKS.md).
 
 Runs on Cloudflare Workers, with the whole book in one SQLite-backed Durable Object. Money is

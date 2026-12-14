@@ -17,6 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run client:release
       - run: npm run check:file-sizes
       - run: npm test
       - run: npm audit --omit=dev

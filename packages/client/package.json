@@ -1,6 +1,6 @@
 {
   "name": "@tally/client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Meter for services on the tally ledger: local metering against a leased allowance, batched settlement, fail closed.",
   "type": "module",

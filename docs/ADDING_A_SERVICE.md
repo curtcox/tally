@@ -71,7 +71,8 @@ Put the key in the service's `.dev.vars`.
 ## 4. Wire the client
 
 1. **Vendor it**, unmodified: `npm run client:sync -- ../<service>/src/vendor/tally`. TypeScript
-   services get `index.d.ts` with it.
+   services get `index.d.ts` with it. Pin the release tag and SHA-256 hashes in its generated README;
+   see the [release procedure](../packages/client/README.md) before changing the copied files.
 2. **Reach tally** through a `TALLY` service binding, or `fetch` to an HTTPS `TALLY_ORIGIN`. Allow
    plain http only to localhost, and only in local mode.
 3. **Make the meter** in the object that owns the account (its Durable Object), on that object's

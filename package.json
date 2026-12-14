@@ -18,6 +18,7 @@
     "test:e2e": "node scripts/e2e-local.mjs",
     "client:sync": "node scripts/sync-client.mjs",
     "client:conformance": "node scripts/check-client-conformance.mjs",
+    "client:release": "node scripts/client-release.mjs",
     "prepare": "node scripts/install-git-hooks.mjs"
   },
   "devDependencies": {

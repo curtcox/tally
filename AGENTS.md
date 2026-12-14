@@ -63,6 +63,7 @@ Node 22+, then `npm install` (`.npmrc` sets `legacy-peer-deps`).
 | `npm run test:e2e` | Starts `wrangler dev --local` and runs top-up → allowance → metering → settlement → statement against it. |
 | `npm run client:sync -- ../cronly/src/vendor/tally` | Copy the client library into a service, unmodified. |
 | `npm run client:conformance -- /path/to/adapter.mjs` | Run the portable client vectors against an independent adapter (omit the path for this client). |
+| `npm run client:release` | Verify the client release manifest; see `packages/client/README.md` before changing vendored output. |
 
 Pushing to `main` deploys production once the repository variable `TALLY_DEPLOY_ENABLED` is
 `true`. This is money code: keep `main` green.
