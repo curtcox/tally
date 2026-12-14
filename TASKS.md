@@ -207,5 +207,6 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
   Found 2026-12-12 while adopting Tasklines; already there before. npm audit: 8 (5 moderate, 3 high), all in devDependencies; tally ships no production dependencies.
   Refresh the npm audit evidence, update vulnerable development dependencies with compatible versions and validate the full toolchain; keep production top-ups open.
   Updated Wrangler to 4.173.1 and ESLint to 10.17.0 with flat config; npm audit now reports zero vulnerabilities, including dev dependencies. CI audits the full tree. 338 tests, lint, manifest/vector checks, real Worker e2e and deployment dry run pass.
-- [/] Roll out client-v0.1.1 to the four services ^client-0-1-1-rollout needs:js after:client-releases who:claude
+- [x] Roll out client-v0.1.1 to the four services ^client-0-1-1-rollout needs:js after:client-releases who:claude done:2026-12-13
   Owner approved updating and deploying all four services. Sync exact client-v0.1.1 bytes, validate each service, verify deployed commits and preserve open production top-ups.
+  Deployed client-v0.1.1 to all four services through green PR checks and production workflows; independent live verification passed. Per-service checks, merge commits and workflow links are in docs/CLIENT_ROLLOUT.md. Production top-ups remain open.
