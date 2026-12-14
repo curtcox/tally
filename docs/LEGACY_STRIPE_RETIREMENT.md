@@ -50,7 +50,7 @@ route returned HTTP 404. Tally's public health remained healthy, production mode
 enabled, and `/v1/config` reported `topups_open: true`. These checks started no payment and
 moved no credit.
 
-The retirement tasks in [TASKS.md](../TASKS.md) retain their owner assignment and `#external`
-status for owner sign-off, as required by AGENTS.md. Hashbin's subsequent live paid settlement
-check passed; see [SERVICE_ACCEPTANCE.md](SERVICE_ACCEPTANCE.md). Cronly's live settlement
-acceptance is tracked separately in TASKS.md.
+The owner approved the completed checks on 2026-12-13 and explicitly requested closing the
+corresponding sign-off tasks in [TASKS.md](../TASKS.md). Their owner assignments and `#external`
+tags are preserved. Hashbin's and cronly's subsequent live paid settlement checks passed;
+see [SERVICE_ACCEPTANCE.md](SERVICE_ACCEPTANCE.md).

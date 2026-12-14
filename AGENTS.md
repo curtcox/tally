@@ -158,9 +158,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   T3). There is no top-up fee for fixed costs, and tally's own fixed costs are not published. Plan:
   publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost,
   set from those published fixed costs (§4.2.2a). Task: `^topup-fee`.
-- **§4.3.1, §4.3.2** The loss budget (`LOSS_BUDGET_MICRODOLLARS`, B11) stops new money at $500, a
-  provisional figure. No Stripe or Cloudflare alert exists. Plan: the owner confirms the figure and
-  sets the alerts. Tasks: `^loss-budget-figure`, `^loss-alerts`.
 - **§3.3.2** Stripe is not behind a payment-provider adapter. `src/api/user.js` calls Stripe
   directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`,
   `system:stripe`). Plan: add a payments provider interface with provider-neutral account names

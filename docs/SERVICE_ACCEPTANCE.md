@@ -24,8 +24,9 @@ balances are recorded here. Operator access used the existing Keychain credentia
 owner-approved recent confirmation; its pending approval used the owner's 96-hour preference.
 
 Hashbin's live paid settlement check passed. Its separate legacy Stripe retirement evidence
-is in [LEGACY_STRIPE_RETIREMENT.md](LEGACY_STRIPE_RETIREMENT.md). External owner sign-off remains
-in [TASKS.md](../TASKS.md).
+is in [LEGACY_STRIPE_RETIREMENT.md](LEGACY_STRIPE_RETIREMENT.md). The owner approved the completed
+checks on 2026-12-13 and explicitly requested closing the corresponding sign-offs in
+[TASKS.md](../TASKS.md).
 
 ## Cronly live paid settlement
 
@@ -59,7 +60,8 @@ including public build and signed-out browser verification.
 No scheduled job was created, adopted or enabled. The existing scheduled job remains paused
 for its separate creator-authority reason. The test used the normal on-demand action path.
 Private exports and reconciliation evidence remain mode 0600 outside the repository. The
-owner-assigned migration and retirement tasks retain their external sign-off status.
+owner approved the completed migration and retirement checks on 2026-12-13; their corresponding
+sign-off tasks are complete in TASKS.md.
 
 The owner also approved the corresponding payment disclosures in cronly's Terms and Privacy.
 [Policy commit 80e2649](https://github.com/curtcox/cronly/commit/80e2649) identifies tally as the

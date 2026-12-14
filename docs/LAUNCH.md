@@ -267,6 +267,10 @@ Hashbin's owner-approved live $1 purchase and immediate settlement passed on 202
 see [service acceptance](SERVICE_ACCEPTANCE.md).
 Cronly's owner-approved allowance move, first DBA link, live HTTP 200 run and both settlements
 also passed. Its normal settlement policy was restored and production top-ups stayed open.
+The owner approved the completed checks on 2026-12-13 and explicitly closed the corresponding
+service migration, Stripe retirement and policy sign-offs in TASKS.md. The existing $500 loss
+cutoff is now owner-confirmed, and provider email alerts are verified; see
+[loss monitoring](LOSS_MONITORING.md). Production top-ups remain open.
 
 ## If something goes wrong
 

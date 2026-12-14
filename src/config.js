@@ -18,7 +18,7 @@ const DEFAULTS = Object.freeze({
   // Auto-recharge charges per account in any 24 hours, paid or not (task B1; Q12: at most 3 a day).
   RECHARGE_DAILY_COUNT: 3,
   // The most card fees, refund losses and chargebacks may cost in all before top-ups stop (task B11).
-  // Provisional ($500) until the owner sets it.
+  // The owner confirmed the existing $500 cutoff on 2026-12-13.
   LOSS_BUDGET_MICRODOLLARS: 500_000_000
 });
 

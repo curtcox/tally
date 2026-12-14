@@ -13,53 +13,36 @@ authorized it (`^L5`). Design: [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Phase 2: services onto tally (PLAN §8)
 
-Each service's progress log, as `STATUS.md` had it, is in
-[`todo/phase2_status.md`](todo/phase2_status.md).
+All four service migrations and their owner sign-offs are complete. On 2026-12-13 the owner
+approved the completed checks and explicitly instructed marking the corresponding tasks done.
+Historical progress logs are in [`todo/phase2_status.md`](todo/phase2_status.md).
 
-- [/] cronly runs on tally ^cronly who:curt
-  Code done on cronly main (282c137); registered, key stored and production redeployed 2026-12-12.
-  Left (owner): the owner chose a zero starting allowance; a live settlement awaits funding.
-  Log: todo/phase2_status.md
-  - [ ] Retire cronly's legacy Stripe webhook ^cronly-stripe-retired needs:ops who:curt #external
-    Found active in the live Stripe destination list on 2026-12-13: https://cronly.org/webhooks/stripe (2 events). Not changed during hashbin/subetha retirement; verify unused runtime secrets before retiring it.
-    Owner explicitly approved retirement on 2026-12-13. Inventorying unused Stripe copies before changing this destination; this external owner task remains unticked.
-    Retirement verified 2026-12-13 after owner approval: live destination disabled; two unused Worker Stripe bindings, two production-environment secret copies and two repository product-ID variables removed; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
-  Owner approved a small reallocation from hashbin for live acceptance on 2026-12-13, replacing the earlier zero-allowance choice. A four-day statement/allowance-only Keychain credential is awaiting DBA issuance approval with a 96-hour window; no card charge. Keep production top-ups open.
+- [x] cronly runs on tally ^cronly who:curt done:2026-12-13
+  Registered, provisioned and live on tally; first-link fix ee2a1e1 and approved payment disclosures 80e2649 are deployed.
+  Owner-approved allowance move, DBA link, HTTP 200 execution and separate link/run settlements passed; books and export replay reconcile. Normal settlement settings restored. Evidence: docs/SERVICE_ACCEPTANCE.md.
+  - [x] Retire cronly's legacy Stripe webhook ^cronly-stripe-retired needs:ops who:curt #external done:2026-12-13
+    Live destination disabled; unused Worker bindings, GitHub production secrets and repository product-ID variables removed. Other bindings preserved; health 200 and retired route 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md.
   - [x] Fix cronly's first DBA link billing deadlock ^cronly-link-bootstrap needs:js who:claude done:2026-12-13
-    Owner approved fixing and deploying this blocker on 2026-12-13; the approved cronly allowance move completed, but the unlinked live account cannot use it.
-    Owner approved the bounded first-link bootstrap exception: initial start free, 100 µ$ charged after OIDC verification and before atomic activation; failed or abandoned first links free within existing request limits. Cronly also supports 15-minute default / 96-hour preferred link approval windows.
-    Fixed and deployed in cronly ee2a1e1; 1296 unit tests, 41 browser checks and production CI passed. Owner-approved first link completed and charged once; normal paid HTTP run and both settlements reconciled. Evidence: docs/SERVICE_ACCEPTANCE.md.
-  The owner-approved cent moved immediately from hashbin, with no pending withdrawal. Live acceptance found the existing cronly account unlinked; first-link billing deadlock and its bounded bootstrap exception were explicitly approved. Fix is in the isolated cronly worktree; no cronly acceptance spending yet.
-  Live acceptance passed 2026-12-13: the approved reallocation completed, DBA account linked with a 96-hour window, HTTP run succeeded once with status 200, and link/execution charges each settled exactly once within the approved budget. Books and full export replay pass; normal settlement settings restored and acceptance lease expired. Evidence: docs/SERVICE_ACCEPTANCE.md. Owner sign-off and cronly policy revision remain.
-  - [ ] Review cronly's tally payment disclosures in Terms and Privacy ^cronly-policy-review needs:decide who:curt #external
-    Cronly L3 and privacy-tally still name owner revision of the old per-service deposit/Stripe wording. Prepare the factual shared-ledger wording for review; do not publish policy changes without owner approval.
-    Owner explicitly approved publishing the prepared revision on 2026-12-13; committed in cronly 80e2649. Terms and Privacy now identify tally, the exchanged data, allowances/refunds and the first-link exception. The corrected privacy deviation was removed. External owner-assigned checkbox remains unticked.
-- [/] devicebasedauth.org runs on tally ^dba who:curt
-  Code done on DBA main (1d47082); registered, key stored, production redeployed, opening credit and allowance restored, live summary acceptance passed.
-  STATUS.md kept it at 🟨 but names no step left: the owner confirms and ticks it.
-  Log: todo/phase2_status.md
-  - [ ] Retire DBA's legacy Stripe webhook ^dba-stripe-retired needs:ops who:curt #external
-    Found active in the live Stripe destination list on 2026-12-13: https://devicebasedauth.org/webhooks/stripe (2 events). Not changed during hashbin/subetha retirement; verify unused runtime secrets before retiring it.
-    Owner explicitly approved retirement on 2026-12-13. Inventorying unused Stripe copies before changing this destination; this external owner task remains unticked.
-    Retirement verified 2026-12-13 after owner approval: live destination disabled; four unused Worker Stripe bindings, two repository secret copies and two product-ID variables removed; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
-- [ ] hashbin.org runs on tally ^hashbin
-  Code done on hashbin main (5611b97, 34397ad, 874f87a); registered, key stored, production repaired (40762be), opening credit and allowance restored.
-  Prices checked against tally's overhead (3f3d0f6, was B8): at most 0.23% of a charge; none changed.
-  Log: todo/phase2_status.md
-  - [ ] Retire hashbin's legacy Stripe (hashbin task L24) ^hashbin-stripe-retired who:curt #external
-    Owner requested retirement on 2026-12-13; agent is inventorying the exact legacy endpoint and unused secret names. This external owner task stays unticked; evidence will be recorded here.
-    Retirement verified 2026-12-13: live destination disabled; unused Worker and repository Stripe secret copies removed; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
-  Requested Stripe retirement is verified; handing back for external owner sign-off and the separate live paid settlement check. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md.
-  Owner requested live paid settlement acceptance on 2026-12-13; preserve open production top-ups and record evidence without production identifiers.
-  Live paid settlement passed 2026-12-13: owner-approved purchase settled once through the normal service route; equal hold debit and hashbin revenue credit; previous journal and other balances unchanged; books and full export replay pass. Auto-renew off. Evidence: docs/SERVICE_ACCEPTANCE.md. External retirement sign-off remains with owner.
-  Live paid settlement and Stripe retirement are verified; returning the migration for owner sign-off on its external retirement child. Evidence: docs/SERVICE_ACCEPTANCE.md and docs/LEGACY_STRIPE_RETIREMENT.md.
-- [ ] subetha.us runs on tally ^subetha
-  Code done on subetha main (9901e97); registered, key stored and redeployed, opening credit and allowance restored.
-  Log: todo/phase2_status.md
-  - [ ] Retire subetha's legacy Stripe (subetha infra/secrets.md) ^subetha-stripe-retired who:curt #external
-    Owner requested retirement on 2026-12-13; agent is inventorying the exact legacy endpoint and unused secret names. This external owner task stays unticked; evidence will be recorded here.
-    Retirement verified 2026-12-13: live destination disabled; unused production Worker Stripe secret copies removed; GitHub and staging already had none; other bindings preserved; health 200 and old webhook 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md. External owner sign-off remains unticked.
-  Requested Stripe retirement is verified; handing back for external owner sign-off on the service migration. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md.
+    Fixed and deployed in cronly ee2a1e1: OIDC verifies the first payer, then the charge and activation commit atomically. Owner approved the bounded bootstrap exception and the 96-hour approval preference.
+    1296 unit tests, 41 browser checks and production CI passed; live first link charged once. Evidence: docs/SERVICE_ACCEPTANCE.md.
+  - [x] Review cronly's tally payment disclosures in Terms and Privacy ^cronly-policy-review needs:decide who:curt #external done:2026-12-13
+    Owner approved the exact Terms/Privacy revision, published in cronly 80e2649. Live pages identify tally, the exchanged data, allowances/refunds and the first-link exception; CI and deployment passed.
+
+- [x] devicebasedauth.org runs on tally ^dba who:curt done:2026-12-13
+  Registered, provisioned and deployed (migration 1d47082); reconciled opening credit and allowance restored; live joined-view summary acceptance passed. Owner approved completion. Evidence: docs/LAUNCH.md.
+  - [x] Retire DBA's legacy Stripe webhook ^dba-stripe-retired needs:ops who:curt #external done:2026-12-13
+    Live destination disabled; four unused Worker bindings, two repository secret copies and two product-ID variables removed. Other bindings preserved; health 200 and retired route 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md.
+
+- [x] hashbin.org runs on tally ^hashbin done:2026-12-13
+  Migration and production repair deployed (40762be); reconciled opening credit and allowance restored. Prices checked against tally overhead; none changed.
+  Owner-approved live purchase settled once; books and full export replay reconcile, auto-renew off. Evidence: docs/SERVICE_ACCEPTANCE.md.
+  - [x] Retire hashbin's legacy Stripe (hashbin task L24) ^hashbin-stripe-retired who:curt #external done:2026-12-13
+    Live destination disabled; unused production Worker and repository Stripe secret copies removed. Other bindings preserved; health 200 and retired route 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md.
+
+- [x] subetha.us runs on tally ^subetha done:2026-12-13
+  Migration 9901e97 deployed; service registered, key stored, reconciled opening credit and allowance restored. Owner approved completion. Historical detail: todo/phase2_status.md.
+  - [x] Retire subetha's legacy Stripe (subetha infra/secrets.md) ^subetha-stripe-retired who:curt #external done:2026-12-13
+    Live destination disabled; unused production Worker Stripe bindings removed. GitHub and staging already had none; other bindings preserved; health 200 and retired route 404. Evidence: docs/LEGACY_STRIPE_RETIREMENT.md.
 
 ## Ecosystem principles
 
@@ -166,14 +149,16 @@ its deviation from AGENTS.md in the same commit.
   `/privacy` (`frontend/privacy.html`): what tally records, for how long, and who sees it.
   The statement page links it before sign-in, at the top-up form and in the footer.
   Tests: `frontend/js/privacy.test.js`
-- [/] Loss budget (B11; PRINCIPLES §4.3.1) ^B11
-  Once `stripe:fees` is more than `LOSS_BUDGET_MICRODOLLARS` negative ($500, provisional until the owner sets it), top-ups and sign-ups answer `503 loss_budget_reached` and no new recharge starts.
+- [x] Loss budget (B11; PRINCIPLES §4.3.1) ^B11 done:2026-12-13
+  Once `stripe:fees` is more than `LOSS_BUDGET_MICRODOLLARS` negative ($500, owner-confirmed on 2026-12-13), top-ups and sign-ups answer `503 loss_budget_reached` and no new recharge starts.
   Everything else goes on.
   `GET /v1/admin/books` shows it.
   Tests: `src/ledger/loss-budget.test.js`
-  Deviation §4.3.1, §4.3.2 in AGENTS.md: no Stripe or Cloudflare alert exists either.
-  - [ ] Confirm the loss budget figure ($500 is provisional) ^loss-budget-figure needs:decide who:curt
-  - [ ] Set Stripe and Cloudflare alerts ^loss-alerts needs:ops who:curt #external
+  - [x] Confirm the loss budget figure ^loss-budget-figure needs:decide who:curt done:2026-12-13
+    Owner explicitly confirmed the existing $500 cutoff on 2026-12-13. LOSS_BUDGET_MICRODOLLARS remains 500000000; this is a policy confirmation with no limit increase. Production top-ups remain open.
+  - [x] Set Stripe and Cloudflare alerts ^loss-alerts needs:ops who:curt #external done:2026-12-13
+    Stripe dispute/resolution, Radar fraud and unexpected-refund email alerts verified enabled; elevated-risk payment email enabled and persistence verified after reload. Cloudflare already has an enabled $10 account-wide budget email alert with an email destination and enabled R2 usage alerts. Configuration verified; no test messages or payment events sent. Evidence: docs/LOSS_MONITORING.md.
+  Owner confirmed the existing $500 cutoff; Stripe risk/dispute emails and Cloudflare budget/usage email alerts are configured and verified. Ledger loss-budget enforcement already passes tests. Evidence: docs/LOSS_MONITORING.md.
 - [x] Service protocol spec and vectors (B13; PRINCIPLES §3.3.1) ^B13
   [`spec/`](spec/service-protocol.md): 14 vectors, run in `npm test` and, against workerd, in `npm run test:e2e`
 - [x] Machine-readable prices (B14; PRINCIPLES §4.2.4) ^B14
