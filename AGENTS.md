@@ -71,7 +71,10 @@ Node 22.19+ or 24+, then `npm install` (`.npmrc` sets `legacy-peer-deps`).
 | `npm run signup:conformance -- /path/to/adapter.mjs` | Run paid-signup vectors with fake payments (omit the path for this Worker). |
 
 Pushing to `main` deploys production once the repository variable `TALLY_DEPLOY_ENABLED` is
-`true`. This is money code: keep `main` green.
+`true`. Work directly on `main`: commit and push without asking, in small commits. There is one
+real user (the owner), and easy iteration matters more than keeping the site up, so fix a broken
+deploy forward. This is money code, so run the tests before every push. Use a branch or pull
+request only when the owner asks for one or a change needs their review first.
 
 DBA approval windows default to 15 minutes and support preferences up to 96 hours. For owner
 launch operations, explicitly use `--wait 345600` (96 hours) and credential lifetimes of at least
