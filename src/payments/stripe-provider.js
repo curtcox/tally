@@ -4,10 +4,10 @@ import { MICRO_PER_CENT, centsToMicro, floorDiv } from '../ledger/money.js';
 
 const cents = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 const micros = n => centsToMicro(cents(n));
-const recharge = intent => ({ id: intent.id, status: intent.status,
-  amount_microdollars: micros(intent.amount_received ?? intent.amount),
-  recharge_id: intent.metadata?.product === 'tally' ? intent.metadata.recharge_id : null,
-  failure_code: intent.last_payment_error?.code ?? 'payment_failed' });
+const recharge = intent => ({ id: intent?.id, status: intent?.status,
+  amount_microdollars: micros(intent?.amount_received ?? intent?.amount),
+  recharge_id: intent?.metadata?.product === 'tally' ? intent.metadata.recharge_id : null,
+  failure_code: intent?.last_payment_error?.code ?? 'payment_failed' });
 
 /** Returns a neutral, Worker-side adapter. It never posts to or reads the ledger. */
 export function stripeProvider(env) {

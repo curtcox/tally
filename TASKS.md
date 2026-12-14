@@ -59,6 +59,7 @@ its deviation from AGENTS.md in the same commit.
   Owner decided 2026-12-14: implement a provider interface and provider-neutral code names with compatibility mappings for existing ledger accounts; preserve append-only history and balances. Implementation authorized; owner sign-off remains separate.
   - [x] Introduce payment provider interface and ledger compatibility mappings ^provider-interface needs:js who:claude done:2026-12-14
     Implemented neutral payment operations and verified callback events, Stripe adapter, logical account/actor aliases mapped to unchanged legacy storage, and a durable provider binding that refuses unsafe configuration switches. Synthetic second adapter exercises payment lifecycle without Stripe. 425 tests, 46 user and 20 signup vectors, lint and real Worker e2e pass; no prices changed.
+    Final compatibility review also preserved the legacy ignored response for signed recharge callbacks missing a payment object. The added regression passes with all 426 tests; malformed callbacks create no postings.
   Implementation provider-interface is deployed at 75b631a. Production CI and independent exact-build/config verification passed with top-ups open. Provider-neutral operation tests and unchanged-history compatibility checks pass; owner sign-off remains open.
 - [x] Conformance vectors for @tally/client's meter ^client-vectors who:claude done:2026-12-13
   §3.3.1. The service protocol has vectors (`^B13`); the client's own behavior, the user routes and paid sign-ups have none.

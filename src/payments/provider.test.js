@@ -69,3 +69,11 @@ it('refuses an unknown provider instead of falling back to Stripe', async () => 
   expect(r.status).toBe(503);
   expect(t.stripe.calls).toEqual([]);
 });
+
+it('preserves the legacy ignore response for a signed recharge event without a payment object', async () => {
+  const t = await makeEnv();
+  const r = await t.send(await t.stripe.webhook({ type: 'payment_intent.succeeded', data: { object: null } }));
+  expect(r.status).toBe(200);
+  expect(r.body.result).toEqual({ ignored: 'not_a_recharge' });
+  expect(t.ledger.book.rows('SELECT * FROM txns')).toEqual([]);
+});
