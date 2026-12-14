@@ -20,6 +20,6 @@ jobs:
       - run: npm run client:release
       - run: npm run check:file-sizes
       - run: npm test
-      - run: npm audit --omit=dev
+      - run: npm audit
       - run: npm run test:e2e
       - run: WRANGLER_LOG_PATH=/tmp/tally-build.log npx wrangler deploy --dry-run --outdir /tmp/tally-build

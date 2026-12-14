@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Shared double-entry ledger for the devicebasedauth.org, hashbin.org, cronly.org and subetha.us services",
   "engines": {
-    "node": ">=22"
+    "node": "^22.19.0 || >=24.0.0"
   },
   "scripts": {
     "dev": "wrangler dev",
@@ -22,11 +22,13 @@
     "prepare": "node scripts/install-git-hooks.mjs"
   },
   "devDependencies": {
-    "eslint": "8.57.1",
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
     "fast-check": "4.11.0",
+    "globals": "17.15.0",
     "todo": "github:curtcox/todo#v0.1.0",
     "vite": "^8.4.2",
     "vitest": "5.0.3",
-    "wrangler": "4.153.0"
+    "wrangler": "4.173.1"
   }
 }

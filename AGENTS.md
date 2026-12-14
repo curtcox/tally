@@ -52,7 +52,7 @@ frontend/                 Statement page (no framework, no bundler); frontend/ve
 
 ## Commands
 
-Node 22+, then `npm install` (`.npmrc` sets `legacy-peer-deps`).
+Node 22.19+ or 24+, then `npm install` (`.npmrc` sets `legacy-peer-deps`).
 
 | Command | Use it for |
 |---------|-----------|
