@@ -211,3 +211,6 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
 - [x] Roll out client-v0.1.1 to the four services ^client-0-1-1-rollout needs:js after:client-releases who:claude done:2026-12-13
   Owner approved updating and deploying all four services. Sync exact client-v0.1.1 bytes, validate each service, verify deployed commits and preserve open production top-ups.
   Deployed client-v0.1.1 to all four services through green PR checks and production workflows; independent live verification passed. Per-service checks, merge commits and workflow links are in docs/CLIENT_ROLLOUT.md. Production top-ups remain open.
+- [/] Bind user Checkout idempotency before contacting the processor ^checkout-idempotency needs:js who:claude
+  User vectors reproduce a changed-credit request accepted under the same key: the fake processor reuses the old session while the route reports new credit. Need durable request binding and first-result replay; preserve append-only history and document stored replies.
+  Owner approved the fix. Keep claims and completed responses in the existing append-only idempotency store, bind keys across user routes and preserve the original Checkout parameters and successful result.
