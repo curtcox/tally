@@ -60,12 +60,15 @@ its deviation from AGENTS.md in the same commit.
   Owner approved 2026-12-15 (asked in session): 5% of credit, at most $5.00, rounded up to a cent, built and deployed live. Owner says both Twilio and Apple Developer bill today; Twilio's amount is still needed.
   - [x] Build the approved top-up fee ^topup-fee-build who:claude needs:js done:2026-12-15
     5% of credit, at most $5.00, own Checkout line and own account revenue:tally (DECISIONS T27); top-ups, paid sign-ups and auto-recharge; live quote on the page. Off until STRIPE_TOPUP_FEE_PRODUCT_ID is set. 452 tests, 46 user and 20 signup vectors and the workerd e2e pass.
-  - [/] Correct the services' pages that say or quote a top-up without tally's fee ^fee-disclosures who:claude needs:js
+  - [x] Correct the services' pages that say or quote a top-up without tally's fee ^fee-disclosures who:claude needs:js done:2026-12-15
     DBA src/api/signup.js and frontend/js/signup.js (quoted total); SubEtha apps/site/src/tools.ts, apps/site/src/web.ts, docs/legal/terms.md, docs/pricing.md, pricing/src/generate.ts; hashbin frontend/docs/deposits.html, docs/business/pricing.org. Ask the owner before changing SubEtha's terms.
     Owner approved 2026-12-15: update DBA, SubEtha (terms included) and hashbin, pushing to their main.
-  - [ ] Create the Stripe fee products and switch the top-up fee on ^topup-fee-on who:curt after:fee-disclosures needs:ops
+    Live and checked 2026-12-15: DBA 4e58fe4 (sign-up quote reads tally's prices; 503 rather than a guess), hashbin a0e8e73, SubEtha ed41450 (terms, pricing, console, calculator).
+  - [ ] Create the Stripe fee products and switch the top-up fee on ^topup-fee-on who:curt after:fee-disclosures after:cronly-fee-wording needs:ops
     Steps in docs/FIXED_COSTS.md: test product and preview Checkout first, then the live product and TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID.
   Apple Developer ($99 a year) added on the owner's word: $236.50 a year so far. Still needed from the owner: Twilio's monthly amount.
+  - [ ] Name the top-up fee in cronly's terms and getting-started page ^cronly-fee-wording who:claude needs:docs
+    Found while doing fee-disclosures, which covered the other three. frontend/terms.html says only the card payment cost is non-refundable; docs/pages/index.md says only card costs are shown on top. Ask the owner first.
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.

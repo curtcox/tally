@@ -68,8 +68,9 @@ don't grow with a payment's size. Review the rate each quarter against the
 The fee is charged only where `STRIPE_TOPUP_FEE_PRODUCT_ID` is set, so deploying the code changes no
 price. In order:
 
-1. The services' own pages must stop promising otherwise. DBA quotes the first payment's total
-   itself, and SubEtha's terms, pricing page and console say tally adds only card processing.
+1. The services' own pages must not promise otherwise. Done on 2026-12-15 for DBA (its sign-up
+   quote reads the fee from `GET /v1/prices`), SubEtha and hashbin. cronly's terms still name only
+   the card cost as non-refundable.
 2. Create a Stripe product named "Fixed cost fee" in test mode. Set
    `TALLY_STRIPE_TEST_TOPUP_FEE_PRODUCT_ID` and check a Checkout on the preview.
 3. Do the same in live mode with `TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID` in GitHub's `production`
