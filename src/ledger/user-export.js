@@ -87,7 +87,7 @@ function accountState(book, acct) {
       };
     }),
     payments: payments(book, acct).map(p => ({
-      id: p.id, payment_intent: p.payment_intent, credit_microdollars: p.credit, card_cost_microdollars: p.card_cost,
+      id: p.id, payment_intent: p.payment_intent, credit_microdollars: p.credit, card_cost_microdollars: p.card_cost, topup_fee_microdollars: p.topup_fee,
       unrefunded_microdollars: p.refundable, created_at: iso(p.created_at)
     })),
     refunds: book.rows(
@@ -99,8 +99,8 @@ function accountState(book, acct) {
       .map(w => ({ id: w.id, from: w.service, to: w.target === 'user' ? 'balance' : w.target.split(':')[2], remaining_microdollars: w.remaining, status: w.status, requested_at: iso(w.requested_at), due_at: iso(w.due_at) })),
     saved_card: customer ? { stripe_customer: customer, saved_at: iso(book.row('SELECT saved_at FROM saved_cards WHERE account = ?', acct).saved_at) } : null,
     recharge_rule: rule ? { below_microdollars: rule.below, amount_microdollars: rule.amount, status: rule.status, paused_reason: rule.reason, updated_at: iso(rule.updated_at) } : null,
-    recharge_attempts: book.rows('SELECT id, credit, card_cost, status, code, started_at, finished_at FROM recharge_attempts WHERE account = ? ORDER BY started_at, id', acct)
-      .map(a => ({ id: a.id, credit_microdollars: a.credit, card_cost_microdollars: a.card_cost, status: a.status, code: a.code, started_at: iso(a.started_at), finished_at: iso(a.finished_at) })),
+    recharge_attempts: book.rows('SELECT id, credit, card_cost, topup_fee, status, code, started_at, finished_at FROM recharge_attempts WHERE account = ? ORDER BY started_at, id', acct)
+      .map(a => ({ id: a.id, credit_microdollars: a.credit, card_cost_microdollars: a.card_cost, topup_fee_microdollars: a.topup_fee, status: a.status, code: a.code, started_at: iso(a.started_at), finished_at: iso(a.finished_at) })),
     agent_topups: book.rows('SELECT credit, agent, started_at FROM agent_topups WHERE account = ? ORDER BY started_at, key', acct)
       .map(a => ({ credit_microdollars: a.credit, agent: a.agent, started_at: iso(a.started_at) }))
   };

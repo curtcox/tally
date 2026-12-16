@@ -58,7 +58,13 @@ its deviation from AGENTS.md in the same commit.
     Verified 2026-12-15 on Cloudflare's billing and registrar pages and Clerk's plan page: $137.50 a year, $60 of it shared. src/fixed-costs.js, published by GET /v1/prices; evidence, exclusions and a fee proposal in docs/FIXED_COSTS.md.
   Bills are verified and published. Proposed for approval: 5% of credit, at most $5.00, on top of the card cost (docs/FIXED_COSTS.md). Owner also to confirm that neither Twilio nor Apple Developer bills anything today.
   Owner approved 2026-12-15 (asked in session): 5% of credit, at most $5.00, rounded up to a cent, built and deployed live. Owner says both Twilio and Apple Developer bill today; Twilio's amount is still needed.
-  - [/] Build the approved top-up fee ^topup-fee-build who:claude needs:js
+  - [x] Build the approved top-up fee ^topup-fee-build who:claude needs:js done:2026-12-15
+    5% of credit, at most $5.00, own Checkout line and own account revenue:tally (DECISIONS T27); top-ups, paid sign-ups and auto-recharge; live quote on the page. Off until STRIPE_TOPUP_FEE_PRODUCT_ID is set. 452 tests, 46 user and 20 signup vectors and the workerd e2e pass.
+  - [ ] Correct the services' pages that say or quote a top-up without tally's fee ^fee-disclosures who:claude needs:js,decide
+    DBA src/api/signup.js and frontend/js/signup.js (quoted total); SubEtha apps/site/src/tools.ts, apps/site/src/web.ts, docs/legal/terms.md, docs/pricing.md, pricing/src/generate.ts; hashbin frontend/docs/deposits.html, docs/business/pricing.org. Ask the owner before changing SubEtha's terms.
+  - [ ] Create the Stripe fee products and switch the top-up fee on ^topup-fee-on who:curt after:fee-disclosures needs:ops
+    Steps in docs/FIXED_COSTS.md: test product and preview Checkout first, then the live product and TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID.
+  Apple Developer ($99 a year) added on the owner's word: $236.50 a year so far. Still needed from the owner: Twilio's monthly amount.
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
@@ -90,7 +96,9 @@ its deviation from AGENTS.md in the same commit.
     - [x] Document the approved reserve model and initialize its review log ^reserve-review-setup who:claude needs:docs done:2026-12-15
       Model and monthly/quarterly procedures in docs/business/reserve.md; log opened in docs/business/reviews.md. Cash held and service obligations are still unverified.
     Log opened 2026-12-15 (docs/business/reviews.md). Owner: confirm the operator-owned reserve cash, and hold the first review in January 2027.
-  - [/] Collect each service's outstanding prepaid obligations for the reserve target ^service-obligations who:claude needs:docs
+    Owner confirmed 2026-12-15 that nothing is set aside yet: reserve held is published as $0. Left: hold the first review in January 2027.
+  - [x] Collect each service's outstanding prepaid obligations for the reserve target ^service-obligations who:claude needs:docs done:2026-12-15
+    Owner chose the upper bound 2026-12-15: 78.2% of settled revenue, from closed months (docs/business/reserve.md). Null until the first month closes; excludes prepaid work sold before 2026-12-12.
 - [x] Tag a @tally/client release each time `npm run client:sync` output changes ^client-releases who:claude done:2026-12-13
   §8.3.2. The client is vendored by copy at 0.1.0, with no tagged releases.
   Tag a versioned client release, make sync output reproducible and refuse drift from its release manifest; document the release procedure.

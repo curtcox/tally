@@ -6,7 +6,7 @@ The recurring bills behind tally and the services it keeps, checked on 2026-12-1
 
 ## Verified bills
 
-Each was read on the provider's own billing or registrar page, with auto-renewal on.
+All but the last were read on the provider's own billing or registrar page, with auto-renewal on.
 
 | Bill | Belongs to | A year | Evidence |
 |------|------------|--------|----------|
@@ -19,7 +19,8 @@ Each was read on the provider's own billing or registrar page, with auto-renewal
 | `hashbin.us` | hashbin | $6.50 | Registrar renewal price; Pages preview |
 | `cronly.org` | cronly | $11.20 | Registrar renewal price |
 | `subetha.us` | subetha | $6.50 | Registrar renewal price |
-| **Total** | | **$137.50** | $60.00 shared, $77.50 for single services |
+| Apple Developer Program | subetha | $99.00 | The owner confirmed on 2026-12-15 that it is billed; the amount is Apple's US list price |
+| **Total so far** | | **$236.50** | $60.00 shared, $176.50 for single services. Twilio is still to add |
 
 Two free plans are confirmed: Clerk is on its free Hobby plan, for every application in the
 workspace ($0.00 upcoming invoice), and Cloudflare's December 2026 usage was within the plan's
@@ -27,10 +28,8 @@ allowances on the day of the check ($0.00).
 
 ## Left out, and why
 
-- **Planned, with no sign of a bill:** SubEtha's cost file also lists Clerk Pro, a Twilio number, a
-  10DLC campaign and the Apple Developer Program. Clerk is on the free plan. SubEtha's own task list
-  still has the Twilio and Apple accounts to open, and no Twilio or Apple billing page was seen, so
-  the owner should confirm neither charges anything today.
+- **Amount not known yet:** Twilio, for SubEtha. The owner confirmed on 2026-12-15 that it is billed.
+- **Planned, not billed:** SubEtha's cost file also lists Clerk Pro, but Clerk is on the free plan.
 - **Not a separate bill:** Cloudflare Containers are used within Workers Paid and have
   [no base fee of their own](https://developers.cloudflare.com/containers/platform/pricing/).
 - **Not started:** Hashbin's DMCA agent registration ($6 every three years) is still an open task there.
@@ -41,35 +40,40 @@ Where the services' own files differ from this, theirs are the older estimates: 
 $55.65 a month, Hashbin's counts the shared $60 as its own and leaves out three domains, and DBA's
 rounds its domain to $11.04.
 
-## The top-up fee: proposed, not live
+## The top-up fee
 
-PRINCIPLES §4.2.2a recovers fixed costs with a fee on top-ups, beside the card cost. No fee is
-charged today (`tally_fee_microdollars: 0`), and none will be until the owner approves one.
+PRINCIPLES §4.2.2a recovers fixed costs with a fee on top-ups, beside the card cost. The owner
+approved one on 2026-12-15 (DECISIONS T27): **5% of the credit, rounded up to a whole cent, at most
+$5.00.**
 
-The whole $137.50 a year has to come from whatever is topped up, so the fee that breaks even
-depends on volume nobody can know yet:
+| Credit | Fee | Card cost | The payer pays |
+|--------|-----|-----------|----------------|
+| $5.00 | $0.25 | $0.47 | $5.72 |
+| $20.00 | $1.00 | $0.94 | $21.94 |
+| $100.00 | $5.00 | $3.45 | $108.45 |
+| $1,000.00 | $5.00 | $30.33 | $1,035.33 |
 
-| Fee | On $5 | On $20 | On $100 | Covers $137.50 at |
-|-----|-------|--------|---------|-------------------|
-| 2% of credit | $0.10 | $0.40 | $2.00 | $6,875 of credit a year |
-| **5% of credit** | **$0.25** | **$1.00** | **$5.00** | **$2,750 of credit a year** |
-| 10% of credit | $0.50 | $2.00 | $10.00 | $1,375 of credit a year |
-| $0.50 flat | $0.50 | $0.50 | $0.50 | 275 top-ups a year |
-| $1.00 flat | $1.00 | $1.00 | $1.00 | 138 top-ups a year |
+The card cost covers Stripe's 2.9% + 30¢ of the whole payment, the fee included.
 
-The table leaves out the card processor's 2.9% on the fee itself, which the card cost rule would
-add on top.
+At 5%, bills of $236.50 a year are covered by $4,730 of top-ups, or more where payments reach the
+cap. A flat fee would take most from the smallest top-ups, and the cap is there because the bills
+don't grow with a payment's size. Review the rate each quarter against the
+[published books](https://tally.devicebasedauth.org/books).
 
-**Recommendation: 5% of credit, at most $5.00, rounded up to a whole cent.** A flat fee takes most
-from the smallest top-ups: $0.50 is 10% of the $5 minimum. The cap fits because the bills don't
-grow with a payment's size. Until top-ups reach a few thousand
-dollars a year no reasonable fee covers the bills, and one that tried would put people off. The cap also means large top-ups cover less than the table says. Review it
-each quarter against the [published books](https://tally.devicebasedauth.org/books).
+`TOPUP_FEE` in [`src/prices.js`](../src/prices.js) is the rule, and `GET /v1/prices` publishes it as
+`topup.topup_fee` (null where it is off).
 
-Building it needs, beyond the number:
+### Turning it on
 
-- a posting rule that credits the fee to an account of its own. Putting it in `stripe:fees` would
-  hide payment losses from the loss budget;
-- the fee as its own line at Checkout, for paid sign-ups and auto-recharge too, and the same
-  treatment as the card cost when a payment is refunded;
-- each service then taking its fixed costs out of its action prices, so nobody pays them twice.
+The fee is charged only where `STRIPE_TOPUP_FEE_PRODUCT_ID` is set, so deploying the code changes no
+price. In order:
+
+1. The services' own pages must stop promising otherwise. DBA quotes the first payment's total
+   itself, and SubEtha's terms, pricing page and console say tally adds only card processing.
+2. Create a Stripe product named "Fixed cost fee" in test mode. Set
+   `TALLY_STRIPE_TEST_TOPUP_FEE_PRODUCT_ID` and check a Checkout on the preview.
+3. Do the same in live mode with `TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID` in GitHub's `production`
+   environment, and deploy.
+4. Each service then takes its fixed costs out of its action prices, so nobody pays them twice.
+
+To turn it off, clear the variable and deploy. Payments already started keep the price they quoted.

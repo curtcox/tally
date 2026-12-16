@@ -5,6 +5,7 @@
  *   user:<acct>             a DBA identity's free balance            constrained (never < 0)
  *   hold:<acct>:<service>   that identity's allowance for a service  constrained
  *   revenue:<service>       a first-party service's revenue          constrained
+ *   revenue:tally           tally's own top-up fees (T27)            constrained
  *   stripe:clearing         money collected through Stripe           may go negative
  *   stripe:fees             card costs collected less fees and losses
  *   opening:<service>       migration contra account                 may go negative
@@ -41,6 +42,9 @@ export function assertServiceId(service, field = 'service') {
 export const userAccount = acct => `user:${assertAcct(acct)}`;
 export const holdAccount = (acct, service) => `hold:${assertAcct(acct)}:${assertServiceId(service)}`;
 export const revenueAccount = service => `revenue:${assertServiceId(service)}`;
+/** tally's own id. No service may register it: only top-up fees reach `revenue:tally`. */
+export const LEDGER_SERVICE = 'tally';
+export const TOPUP_FEES = `revenue:${LEDGER_SERVICE}`;
 export const openingAccount = service => `opening:${assertServiceId(service)}`;
 
 /**

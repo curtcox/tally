@@ -238,7 +238,7 @@ enforced here:**
 
 | Kind | Moves | Who may post |
 |------|-------|--------------|
-| `topup` | `stripe:clearing` → `user:A` (credit) + `stripe:fees` (card cost charged on top) | tally's verified Stripe webhook only |
+| `topup` | `stripe:clearing` → `user:A` (credit) + `stripe:fees` (card cost) + `revenue:tally` (fee, T27) | tally's verified Stripe webhook only |
 | `processor_fee` | `stripe:fees` → `stripe:clearing` (Stripe's actual fee) | webhook only |
 | `allocate` | `user:A` → `hold:A:S` | A, or A's auto-allowance rule when S asks for a lease |
 | `withdraw` | `hold:A:S` → `user:A` | A (lease-gated, §4.4) or S |
@@ -298,7 +298,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 
 - **Only tally talks to Stripe.** It uses its own restricted key, one webhook endpoint, one "credit"
   product and one "card payment cost" product.
-- **Top-up:** `POST /v1/topups` creates a Checkout Session with credit plus card cost. The
+- **Top-up:** `POST /v1/topups` creates a Checkout Session with credit, card cost and any fee. The
   `checkout.session.completed` and `async_payment_succeeded` events post `topup`, keyed by
   session id, and record a `payments` row. The fee from the charge's balance transaction posts
   `processor_fee`.
@@ -358,7 +358,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 ### 4.8 No floats
 
 - All arithmetic is integer.
-- Card cost is `ceilDiv((credit¢ + 30) × 1000, 971) − credit¢` in integers.
+- With credit + fee as `c` cents, the card cost is `ceilDiv((c + 30) × 1000, 971) − c`.
 - A lint rule and a test refuse `parseFloat`, `toFixed`, `Math.round` and bare `/` on money values
   in `src/ledger/`.
 
@@ -525,8 +525,8 @@ service's pricing doc and here.
   `docs/business/pricing.md`.
 - **SubEtha (2026-12-09):** SubEtha keeps its own floor (every SKU at least a 15% margin at every
   tier), with tally's term added: every SKU passes after the 0.21% proportional share. A direct
-  account charge (`site_event`) also writes four rows when it draws on the meter: the pool entry,
-  its balance and ref rows, and the meter state. That put it at 7%, so it went from 44 to 49 µ$.
+  account charge (`site_event`) also writes four rows when it draws on the meter. That put it at
+  7%, so it went from 44 to 49 µ$.
   Publishes and deliveries draw through topic leases and reservations, and pay the meter's row
   writes once per lease or reservation. The 4.5% + $0.35 top-up fee is gone (Q3). Details are in
   SubEtha's `pricing/costs.yaml` and `docs/pricing.md`.

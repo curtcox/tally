@@ -12,17 +12,19 @@ in [RESERVE_RECOMMENDATION.md](../RESERVE_RECOMMENDATION.md). Reviews are logged
 | Part | Amount | Why |
 |------|--------|-----|
 | Twelve months of shared fixed costs | $60 | Cloudflare Workers Paid ([FIXED_COSTS.md](../FIXED_COSTS.md)). Each service's own bills are in its own reserve, so counting them here would double them |
-| Outstanding service obligations | not known | Work users have paid for and not yet received, such as prepaid storage. Each service has to state its own |
+| Outstanding service obligations | at most 78.2% of everything the services settled | Work users have paid for and not yet received, such as prepaid storage. 0.92 of revenue is kept and every price leaves at least a 15% margin, so the work behind it costs at most 0.92 × 0.85 of the price. The owner chose this bound on 2026-12-15 |
 | Chargebacks | $1,100 | One largest allowed payment, its fees and a margin. tally takes every card payment, so the buffer belongs here; DBA's reserve counts $0 for that reason |
 | Incidents and bill spikes | $500 | A starting floor until there are three months of invoices |
-| **Known parts** | **$1,660** | The target itself stays unpublished (null) until the obligations are known |
+| **Before any obligations** | **$1,660** | The target stays null until the first month closes, because the bound counts closed months only |
 
 Rules:
 
 - Users' unspent balances and allowances are the users' money. They are never part of the reserve,
   and neither `stripe:clearing` nor `revenue:` balances prove what cash is held.
-- **Held** is operator-owned cash, and only the owner can confirm it. `RESERVE_HELD` stays null, and
-  the books say "Not verified", until a review records an amount and a date.
+- **Held** is operator-owned cash, and only the owner can confirm it. The owner confirmed $0 on
+  2026-12-15: nothing is set aside yet. `RESERVE_HELD` holds the amount and the date.
+- The obligations bound leaves out prepaid work sold before tally opened on 2026-12-12. A service that
+  publishes its own measured figure is more exact.
 - An unknown input is null, never zero.
 - The $500 loss cutoff (`LOSS_BUDGET_MICRODOLLARS`) is separate and unchanged: it stops new top-ups,
   but can't limit a chargeback on money already taken.

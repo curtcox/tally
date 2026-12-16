@@ -66,7 +66,9 @@ Also set `STRIPE_WEBHOOK_SECRET` and `OPERATOR_KEY`. Services join as in
 
 ## Running costs
 
-tally adds nothing to a top-up but the card cost. `GET /v1/prices` publishes what your deployment
+tally adds the card cost to a top-up, and nothing else until you set `STRIPE_TOPUP_FEE_PRODUCT_ID`.
+That turns on the fee in `TOPUP_FEE` (`src/prices.js`), shown at Checkout under the Stripe product
+you name. Set the rate from your own bills ([`FIXED_COSTS.md`](FIXED_COSTS.md)). `GET /v1/prices` publishes what your deployment
 charges. If Stripe charges you something other than 2.9% + 30¢, change `CARD_COST` in
 `src/prices.js`: otherwise you pay the difference. `GET /v1/books` and `/v1/prices` also publish
 recurring bills, a reserve target and usage costs: replace this deployment's figures in

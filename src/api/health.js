@@ -7,8 +7,8 @@ import { limits } from '../config.js';
 import { settlementCost } from '../costs.js';
 import { FIXED_COSTS } from '../fixed-costs.js';
 import { ledger } from '../ledger-client.js';
-import { cardCostCents, centsToMicro } from '../ledger/money.js';
-import { CARD_COST } from '../prices.js';
+import { centsToMicro, topupCharges } from '../ledger/money.js';
+import { CARD_COST, topupFeeRule } from '../prices.js';
 
 export const VERSION = '0.1.0';
 
@@ -41,20 +41,22 @@ export function config({ env }) {
 
 /**
  * `GET /v1/prices`: what tally charges and what it costs to run, for programs (PRINCIPLES §4.2.4).
- * The operator and platform label the numbers: another deployment's may differ. tally adds no fee
- * of its own; the services' prices are theirs to publish.
+ * The operator and platform label the numbers: another deployment's may differ. A null
+ * `topup_fee` means this deployment charges none; the services' prices are theirs to publish.
  */
 export function prices({ env }) {
   const lim = limits(env);
   const example = lim.DEPOSIT_MIN_CENTS;
+  const rule = topupFeeRule(env); const charges = topupCharges(example, rule);
   return {
     operator: env.APP_ORIGIN ?? null, platform: 'cloudflare-workers', currency: 'usd', unit: 'microdollars',
     topup: {
       minimum_microdollars: centsToMicro(lim.DEPOSIT_MIN_CENTS), maximum_microdollars: centsToMicro(lim.DEPOSIT_MAX_CENTS),
       new_account: { maximum_microdollars: centsToMicro(lim.NEW_ACCOUNT_DEPOSIT_CAP_CENTS), days: lim.NEW_ACCOUNT_DAYS },
-      // Added on top of the credit: gross = ceil((credit + fixed) / (1 - per_mille/1000)), in cents.
-      card_cost: { ...CARD_COST, example: { credit_microdollars: centsToMicro(example), card_cost_microdollars: centsToMicro(cardCostCents(example)) } },
-      tally_fee_microdollars: 0
+      // Recovers fixed costs (docs/FIXED_COSTS.md): fee = min(ceil(credit × per_mille/1000), maximum), in cents.
+      topup_fee: rule.per_mille ? { per_mille: rule.per_mille, maximum_microdollars: centsToMicro(rule.max_cents) } : null,
+      // On top of both: gross = ceil((credit + fee + fixed) / (1 - per_mille/1000)), in cents.
+      card_cost: { ...CARD_COST, example: { credit_microdollars: centsToMicro(example), topup_fee_microdollars: centsToMicro(charges.fee), card_cost_microdollars: centsToMicro(charges.card) } }
     },
     charges: { statement: 0, allowance: 0, transfer: 0, export: 0, settlement: 0 },
     costs: { settlement_microdollars: settlementCost(), fixed: FIXED_COSTS }

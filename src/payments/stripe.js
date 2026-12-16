@@ -53,14 +53,17 @@ export async function stripeRequest(env, method, path, { form, idempotencyKey, q
 }
 
 /**
- * Creates a Checkout Session for a top-up. Credit and card cost are separate line items (T3).
+ * Creates a Checkout Session for a top-up. Credit, card cost (T3) and any top-up fee (T27) are
+ * separate line items. Without a fee the form is exactly what it was before fees existed, so
+ * Stripe still accepts a retry of an older request under its idempotency key.
  * Metadata on the session and on its PaymentIntent lets the webhook book the payment, and lets
  * later charge events (refunds, disputes) find it.
  */
-export async function createCheckoutSession(env, { account, creditCents, cardCostCents, returnUrl, idempotencyKey, allocateService, startedBy, saveCard = false, customer = null }) {
+export async function createCheckoutSession(env, { account, creditCents, cardCostCents, feeCents = 0, returnUrl, idempotencyKey, allocateService, startedBy, saveCard = false, customer = null }) {
   const metadata = {
     product: 'tally', account,
     credit_microdollars: centsToMicro(creditCents), card_cost_microdollars: centsToMicro(cardCostCents),
+    ...(feeCents > 0 ? { topup_fee_microdollars: centsToMicro(feeCents) } : {}),
     // A paid sign-up (T14): the webhook moves the credit into this service's allowance.
     ...(allocateService ? { allocate_service: allocateService } : {}),
     // An agent browser started it (task B7): its name goes on the booked top-up's memo.
@@ -77,7 +80,8 @@ export async function createCheckoutSession(env, { account, creditCents, cardCos
       mode: 'payment', client_reference_id: account,
       success_url: `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}topup=done`,
       cancel_url: `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}topup=cancelled`,
-      line_items: [line(env.STRIPE_CREDIT_PRODUCT_ID, creditCents), ...(cardCostCents > 0 ? [line(env.STRIPE_CARD_COST_PRODUCT_ID, cardCostCents)] : [])],
+      line_items: [line(env.STRIPE_CREDIT_PRODUCT_ID, creditCents), ...(cardCostCents > 0 ? [line(env.STRIPE_CARD_COST_PRODUCT_ID, cardCostCents)] : []),
+        ...(feeCents > 0 ? [line(env.STRIPE_TOPUP_FEE_PRODUCT_ID, feeCents)] : [])],
       ...saving, metadata, payment_intent_data: { metadata, ...(saveCard ? { setup_future_usage: 'off_session' } : {}) }
     }
   });
@@ -85,18 +89,18 @@ export async function createCheckoutSession(env, { account, creditCents, cardCos
 }
 
 /**
- * Charges a saved card off-session for an auto-recharge (task B1): `credit` plus `cardCost`, in
- * cents, to the customer's newest card. The recharge id is the idempotency key, so sending it
+ * Charges a saved card off-session for an auto-recharge (task B1): `credit` plus `cardCost` and
+ * any fee, in cents, to the customer's newest card. The recharge id is the idempotency key, so sending it
  * again never charges twice. Returns the PaymentIntent, or `{ status: 'no_card' }`.
  */
-export async function chargeSavedCard(env, { rechargeId, account, customer, creditCents, cardCostCents }) {
+export async function chargeSavedCard(env, { rechargeId, account, customer, creditCents, cardCostCents, feeCents = 0 }) {
   const methods = await stripeRequest(env, 'GET', '/payment_methods', { query: { customer, type: 'card', limit: 1 } });
   const method = methods?.data?.[0]?.id;
   if (!method) return { status: 'no_card' };
-  const metadata = { product: 'tally', account, recharge_id: rechargeId, credit_microdollars: centsToMicro(creditCents), card_cost_microdollars: centsToMicro(cardCostCents) };
+  const metadata = { product: 'tally', account, recharge_id: rechargeId, credit_microdollars: centsToMicro(creditCents), card_cost_microdollars: centsToMicro(cardCostCents), ...(feeCents > 0 ? { topup_fee_microdollars: centsToMicro(feeCents) } : {}) };
   return stripeRequest(env, 'POST', '/payment_intents', {
     idempotencyKey: `recharge:${rechargeId}`,
-    form: { amount: creditCents + cardCostCents, currency: 'usd', customer, payment_method: method, off_session: 'true', confirm: 'true', description: 'tally auto-recharge', metadata }
+    form: { amount: creditCents + cardCostCents + feeCents, currency: 'usd', customer, payment_method: method, off_session: 'true', confirm: 'true', description: 'tally auto-recharge', metadata }
   });
 }
 

@@ -41,6 +41,7 @@ service = "dba-worker-prod"
 # OPERATOR_RECENT_SECONDS, default 900).
 # Required vars: OPERATOR_ACCOUNT (the owner's DBA account id), STRIPE_CREDIT_PRODUCT_ID,
 # STRIPE_CARD_COST_PRODUCT_ID. LAUNCH_APPROVED=true opens top-ups.
+# STRIPE_TOPUP_FEE_PRODUCT_ID turns the top-up fee on (src/prices.js TOPUP_FEE); empty means no fee.
 # Optional vars (defaults in src/config.js): TRANSFER_MIN_MICRODOLLARS, TRANSFER_DAILY_MICRODOLLARS,
 # TRANSFER_HOLD_DAYS, DISPUTE_FEE_MICRODOLLARS, LOSS_BUDGET_MICRODOLLARS.
 

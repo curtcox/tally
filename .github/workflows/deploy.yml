@@ -21,6 +21,8 @@ jobs:
       OPERATOR_ACCOUNT: ${{ vars.TALLY_OPERATOR_ACCOUNT }}
       STRIPE_CREDIT_PRODUCT_ID: ${{ vars.TALLY_STRIPE_CREDIT_PRODUCT_ID }}
       STRIPE_CARD_COST_PRODUCT_ID: ${{ vars.TALLY_STRIPE_CARD_COST_PRODUCT_ID }}
+      # Optional: setting it turns the top-up fee on (DECISIONS T27).
+      STRIPE_TOPUP_FEE_PRODUCT_ID: ${{ vars.TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID }}
       LAUNCH_APPROVED: ${{ vars.TALLY_LAUNCH_APPROVED }}
     steps:
       # Not actions/checkout: this repository's commit ids are SHA-256, which it does not support
@@ -49,5 +51,6 @@ jobs:
             --var OPERATOR_ACCOUNT:"$OPERATOR_ACCOUNT" \
             --var STRIPE_CREDIT_PRODUCT_ID:"$STRIPE_CREDIT_PRODUCT_ID" \
             --var STRIPE_CARD_COST_PRODUCT_ID:"$STRIPE_CARD_COST_PRODUCT_ID" \
+            --var STRIPE_TOPUP_FEE_PRODUCT_ID:"$STRIPE_TOPUP_FEE_PRODUCT_ID" \
             --var LAUNCH_APPROVED:"${LAUNCH_APPROVED:-false}"
       - run: node scripts/check-live-deployment.mjs

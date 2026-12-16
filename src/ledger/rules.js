@@ -14,6 +14,7 @@
  *
  * Revenue never leaves the ledger.
  */
+import { LEDGER_SERVICE } from './accounts.js';
 import { LedgerError } from './errors.js';
 import { isPaymentPrincipal, storedPrincipalId } from './payment-compat.js';
 
@@ -49,9 +50,11 @@ function pair(legs, debitType, creditType) {
 
 export const RULES = Object.freeze({
   topup: {
-    debit: ['clearing'], credit: ['user', 'fees'],
+    debit: ['clearing'], credit: ['user', 'fees', 'revenue'],
     allowed: PROCESSOR,
     check(legs) {
+      // The top-up fee (T27) is tally's; a payment never credits a service's revenue.
+      if (legs.some(l => l.account.type === 'revenue' && l.account.service !== LEDGER_SERVICE)) refuse('invalid_posting', 'A top-up fee goes only to tally');
       const users = legs.filter(l => l.account.type === 'user');
       if (users.length !== 1) refuse('invalid_posting', 'A top-up credits exactly one user');
     }

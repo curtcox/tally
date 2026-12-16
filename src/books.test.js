@@ -45,6 +45,19 @@ describe('GET /v1/books', () => {
     expect(loss).toBeGreaterThan(15_000_000);
   });
 
+  it('bounds what services may still owe by what they settled, once a month has closed', async () => {
+    settle(1_000_000); settle(200_000, 'service_credit');
+    expect((await books()).reserve.target_microdollars).toBeNull();
+    now = JAN + 3_600_000;
+    expect((await books()).reserve.parts.service_obligations_microdollars).toBe(782_000);
+  });
+
+  it('keeps top-up fees apart from what services took in', async () => {
+    t.ledger.call('topup', { principal: STRIPE, session_id: 'cs_2', account: 'bob', credit_microdollars: 10_000_000, card_cost_microdollars: 0, topup_fee_microdollars: 500_000 });
+    now = JAN + 3_600_000;
+    expect((await books()).months[0]).toMatchObject({ service_revenue_microdollars: 0, topup_fees_microdollars: 500_000, revenue_kept_microdollars: 510_000 });
+  });
+
   it('counts a reversal against the kind it reverses', async () => {
     t.ledger.call('external_refund', { principal: STRIPE, stripe_refund_id: 're_secret', payment_intent: 'pi_secret', amount_microdollars: 10_000_000 });
     const id = t.ledger.book.row("SELECT id FROM txns WHERE kind = 'refund'").id;
@@ -74,19 +87,20 @@ describe('reserve and costs', () => {
   it('leaves unverified figures null, never zero', () => {
     const b = buildBooks([month]);
     expect(b).toMatchObject({ format: BOOKS_FORMAT, months: [{ usage_costs_microdollars: null, surplus_microdollars: null }],
-      reserve: { target_microdollars: null, known_parts_microdollars: 1_660_000_000, held_microdollars: null, held_status: 'unverified' } });
-    expect(tables(b).reserve.rows.at(-1)).toEqual(['Held', 'Not verified']);
+      reserve: { target_microdollars: null, known_parts_microdollars: 1_660_000_000, held_microdollars: 0, held_status: 'confirmed_by_operator' } });
+    expect(buildBooks([], { held: null }).reserve).toMatchObject({ held_microdollars: null, held_status: 'unverified' });
+    expect(tables(buildBooks([], { held: null })).reserve.rows.at(-1)).toEqual(['Held', 'Not verified']);
   });
 
   it('completes the totals once the inputs are known', () => {
-    const b = buildBooks([month], { usage: { '2026-12': 0 }, obligations: { microdollars: 1_000_000 }, held: { microdollars: 7, confirmed_on: '2027-01-05' } });
+    const b = buildBooks([month], { usage: { '2026-12': 0 }, settled: 1_000_001, held: { microdollars: 7, confirmed_on: '2027-01-05' } });
     expect(b.months[0].surplus_microdollars).toBe(20_000_000 - monthlyShare(annualFixedCosts()));
-    expect(b.reserve).toMatchObject({ target_microdollars: 1_661_000_000, held_microdollars: 7, held_status: 'confirmed_by_operator' });
+    expect(b.reserve).toMatchObject({ target_microdollars: 1_660_782_001, held_microdollars: 7, held_status: 'confirmed_by_operator' });
     expect(reserveTarget().parts.shared_fixed_costs_12_months_microdollars).toBe(60_000_000);
   });
 
   it('publishes the same bills in the prices', async () => {
     expect((await t.call('GET', '/v1/prices')).body.costs.fixed).toEqual(FIXED_COSTS);
-    expect(annualFixedCosts()).toBe(137_500_000);
+    expect(annualFixedCosts()).toBe(236_500_000);
   });
 });

@@ -13,7 +13,7 @@
  */
 import { assert } from './errors.js';
 import { assertAcct, userAccount } from './accounts.js';
-import { MICRO_PER_CENT, assertAmount, cardCostCents, centsToMicro, floorDiv } from './money.js';
+import { MICRO_PER_CENT, assertAmount, centsToMicro, floorDiv, topupCharges } from './money.js';
 import { lossBudget } from './loss-budget.js';
 import { frozen } from './transfers.js';
 
@@ -76,16 +76,16 @@ export function rechargeState(book, acct, limits) {
   };
 }
 
-const charge = (row, customer) => ({ id: row.id, account: row.account, customer, credit_microdollars: row.credit, card_cost_microdollars: row.card_cost });
+const charge = (row, customer) => ({ id: row.id, account: row.account, customer, credit_microdollars: row.credit, card_cost_microdollars: row.card_cost, topup_fee_microdollars: row.topup_fee });
 
 /**
  * The recharges to send now: pending ones not yet answered (sent again with the same id), and a
  * new attempt for every active rule whose account is below its threshold, has a saved card, is
  * not frozen, has nothing pending and is under its daily count. `newId` names new attempts.
  */
-export function claimRecharges(book, { limits, newId }) {
+export function claimRecharges(book, { limits, newId, feeRule }) {
   const now = book.now(); const out = [];
-  for (const row of book.rows("SELECT a.id, a.account, a.credit, a.card_cost, a.started_at, c.customer FROM recharge_attempts a LEFT JOIN saved_cards c ON c.account = a.account WHERE a.status = 'pending' ORDER BY a.started_at")) {
+  for (const row of book.rows("SELECT a.id, a.account, a.credit, a.card_cost, a.topup_fee, a.started_at, c.customer FROM recharge_attempts a LEFT JOIN saved_cards c ON c.account = a.account WHERE a.status = 'pending' ORDER BY a.started_at")) {
     if (!row.customer || now - row.started_at > RECHARGE_WINDOW_MS) finishRecharge(book, { id: row.id, status: 'failed', code: row.customer ? 'abandoned' : 'no_saved_card' });
     else if (now - row.started_at >= RECHARGE_RETRY_MS) out.push(charge(row, row.customer));
   }
@@ -97,15 +97,16 @@ export function claimRecharges(book, { limits, newId }) {
     if (book.row("SELECT 1 AS p FROM recharge_attempts WHERE account = ? AND status = 'pending'", rule.account)) continue;
     if (attemptsSince(book, rule.account, now - RECHARGE_WINDOW_MS) >= limits.RECHARGE_DAILY_COUNT) continue;
     const id = newId();
-    const card = centsToMicro(cardCostCents(floorDiv(rule.amount, MICRO_PER_CENT)));
-    book.sql.exec("INSERT INTO recharge_attempts (id, account, credit, card_cost, status, code, started_at, finished_at) VALUES (?, ?, ?, ?, 'pending', NULL, ?, NULL)", id, rule.account, rule.amount, card, now);
-    out.push(charge({ id, account: rule.account, credit: rule.amount, card_cost: card }, rule.customer));
+    const cents = topupCharges(floorDiv(rule.amount, MICRO_PER_CENT), feeRule);
+    const card = centsToMicro(cents.card); const fee = centsToMicro(cents.fee);
+    book.sql.exec("INSERT INTO recharge_attempts (id, account, credit, card_cost, topup_fee, status, code, started_at, finished_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, NULL)", id, rule.account, rule.amount, card, fee, now);
+    out.push(charge({ id, account: rule.account, credit: rule.amount, card_cost: card, topup_fee: fee }, rule.customer));
   }
   return { recharges: out };
 }
 
 /** The attempt `id`, or null. */
-export const rechargeAttempt = (book, id) => book.row('SELECT id, account, credit, card_cost, status FROM recharge_attempts WHERE id = ?', id) ?? null;
+export const rechargeAttempt = (book, id) => book.row('SELECT id, account, credit, card_cost, topup_fee, status FROM recharge_attempts WHERE id = ?', id) ?? null;
 
 /**
  * Records how attempt `id` ended. A failure pauses the account's rule with the processor's code (a

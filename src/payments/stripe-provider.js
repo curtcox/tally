@@ -25,11 +25,11 @@ export function stripeProvider(env) {
     id: 'stripe',
     checkout: plan => call(() => stripe.createCheckoutSession(env, { account: plan.account,
       creditCents: floorDiv(plan.credit_microdollars, MICRO_PER_CENT), cardCostCents: floorDiv(plan.card_cost_microdollars, MICRO_PER_CENT),
-      returnUrl: plan.return_url, idempotencyKey: plan.processor_key, saveCard: plan.save_card,
+      feeCents: floorDiv(plan.topup_fee_microdollars ?? 0, MICRO_PER_CENT), returnUrl: plan.return_url, idempotencyKey: plan.processor_key, saveCard: plan.save_card,
       customer: plan.customer, startedBy: plan.started_by, allocateService: plan.allocate_service })),
     charge: plan => call(async () => recharge(await stripe.chargeSavedCard(env, { rechargeId: plan.id,
       account: plan.account, customer: plan.customer, creditCents: floorDiv(plan.credit_microdollars, MICRO_PER_CENT),
-      cardCostCents: floorDiv(plan.card_cost_microdollars, MICRO_PER_CENT) }))),
+      cardCostCents: floorDiv(plan.card_cost_microdollars, MICRO_PER_CENT), feeCents: floorDiv(plan.topup_fee_microdollars ?? 0, MICRO_PER_CENT) }))),
     forgetCustomer: customer => call(() => stripe.deleteCustomer(env, customer)),
     processingFee: paymentId => call(async () => {
       const fee = await stripe.processorFee(env, paymentId);
@@ -53,11 +53,13 @@ export function stripeProvider(env) {
         case 'checkout.session.async_payment_succeeded': {
           const paid = micros(o?.amount_total); const stated = Number(o?.metadata?.credit_microdollars);
           const credit = Number.isSafeInteger(stated) && stated > 0 ? Math.min(stated, paid) : 0;
+          // Sessions opened before the fee (T27), or without one, state none.
+          const fee = Math.min(cents(Number(o?.metadata?.topup_fee_microdollars)), paid - credit);
           actions = o?.metadata?.product !== 'tally' || o?.payment_status !== 'paid'
             ? [{ kind: 'ignored', reason: 'not_a_paid_tally_session' }]
             : credit <= 0 ? [{ kind: 'ignored', reason: 'no_credit' }]
               : [{ kind: 'checkout_paid', id: o.id, payment_id: o.payment_intent ?? null, account: o.metadata.account,
-                credit_microdollars: credit, card_cost_microdollars: paid - credit,
+                credit_microdollars: credit, card_cost_microdollars: paid - credit - fee, topup_fee_microdollars: fee,
                 allocate_service: o.metadata.allocate_service, started_by: o.metadata.started_by,
                 saved_customer: o.metadata.save_card === '1' && typeof o.customer === 'string' ? o.customer : null }];
           break;

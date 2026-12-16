@@ -17,6 +17,7 @@ export function prepareCheckout(book, args, limits, admit = () => {}) {
     admit();
     assertAmount(checkout.credit_microdollars);
     assertNonNegative(checkout.card_cost_microdollars);
+    assertNonNegative(checkout.topup_fee_microdollars ?? 0);
     const account = principal.type === 'user' ? principal.id : assertAcct(args.account);
     const cap = agent ? startAgentTopup(book, {
       account: principal.id, key, credit_microdollars: checkout.credit_microdollars,

@@ -86,6 +86,7 @@ future main pushes deploy. Production stayed closed through setup; the owner aut
    |----------|-------|
    | `TALLY_OPERATOR_ACCOUNT` | the approved operator credential's `acct` claim, without rewriting its prefix |
    | `TALLY_STRIPE_CREDIT_PRODUCT_ID`, `TALLY_STRIPE_CARD_COST_PRODUCT_ID` | step 2.1 |
+   | `TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID` | optional; setting it starts charging the top-up fee ([`FIXED_COSTS.md`](FIXED_COSTS.md)) |
 
    Make `TALLY_DEPLOY_ENABLED=true` a **repository** variable, not an environment one: the job reads
    it before it enters the environment. Keep `TALLY_LAUNCH_APPROVED=false` during setup.

@@ -42,7 +42,7 @@ src/ledger/               Pure ledger code: money.js (integer helpers), accounts
                           book.js (posting engine), allowances.js (leases, withdrawals, auto rules),
                           payments.js (top-ups, refunds, disputes), loss-budget.js, queries.js (statements, books),
                           user-export.js (a user's own data)
-src/prices.js             The card cost rule; GET /v1/prices publishes it
+src/prices.js             The card cost and top-up fee rules; GET /v1/prices publishes it
 src/fixed-costs.js        The verified recurring bills; /v1/prices and /v1/books publish them
 src/books.js              GET /v1/books: monthly aggregates and the reserve target (ledger/books.js adds them up)
 spec/                     The service protocol and its vectors (test/conformance.test.js runs them)
@@ -168,15 +168,12 @@ it here once approved (PRINCIPLES.md §13).
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
-- **§4.2.2a** A top-up adds only the card cost (`src/ledger/money.js` `cardCostCents`, DECISIONS
-  T3). The fixed costs are verified and published (`src/fixed-costs.js`, `docs/FIXED_COSTS.md`), but
-  no top-up fee recovers them. Plan: the owner approves a fee, then it is added on top of the card
-  cost. Task: `^topup-fee`.
+- **§4.2.2a** The fixed costs are published and the approved top-up fee is built (DECISIONS T27), but
+  it is not charged until `STRIPE_TOPUP_FEE_PRODUCT_ID` is set, and Twilio's bill is still to add
+  (`docs/FIXED_COSTS.md`). Plan: correct the services' pages, then switch it on. Task: `^topup-fee`.
 - **§4.1.7** Nothing reconciles meters against the invoice. The per-operation costs, settlement
   included, are measured into `src/costs.js` by row counts on the real schema, but have not been
   checked against a bill. Plan: schedule monthly reconciliation against the Cloudflare invoice.
   Task: `^invoice-reconcile`.
-- **§4.3.3, §4.3.5** The reserve model, public books and review log exist (`docs/business/`), but the
-  target is incomplete until the services state their prepaid obligations, the cash held is not
-  confirmed, and the owner has not yet held a quarterly review. Plan: collect the obligations, and
-  hold the first review in January 2027. Tasks: `^service-obligations`, `^review-log`.
+- **§4.3.5** The reserve model, public books and review log exist (`docs/business/`), but no quarterly
+  review has been held. Plan: the owner holds the first in January 2027. Task: `^review-log`.

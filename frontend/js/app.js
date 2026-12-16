@@ -6,6 +6,7 @@
  */
 import { collectExport } from './export.js';
 import { formatDollars, parseDollars } from './money.js';
+import { quote } from './quote.js';
 
 const $ = id => document.getElementById(id);
 const ACTIONS = ['tally:statement:read', 'tally:topup', 'tally:allowance:write', 'tally:transfer:write'];
@@ -117,7 +118,20 @@ async function start() {
   });
 }
 
+/** Says what the payment will come to before Checkout opens. Silent if the prices can't be read. */
+async function showQuote() {
+  let topup;
+  try { const res = await fetch('/v1/prices'); if (!res.ok) return; ({ topup } = await res.json()); } catch { return; }
+  const input = $('topup').elements.amount;
+  const show = () => {
+    const q = quote(parseDollars(input.value), topup);
+    $('topup-quote').textContent = q ? `You pay ${formatDollars(q.total)}: the credit, ${formatDollars(q.card)} card payment cost${q.fee ? ` and a ${formatDollars(q.fee)} tally fee towards our fixed bills` : ''}.` : '';
+  };
+  input.addEventListener('input', show); show();
+}
+
 function wire() {
+  showQuote();
   on('topup', async form => {
     const r = await api('POST', '/v1/topups', { credit_microdollars: amountOf(form), return_url: `${location.origin}/`, ...(form.elements.save_card.checked ? { save_card: true } : {}) });
     location.href = r.checkout_url;

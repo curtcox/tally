@@ -34,7 +34,9 @@
         <label>Amount (USD) <input name="amount" inputmode="decimal" value="10.00" required></label>
         <label><input type="checkbox" name="save_card"> Save this card for auto-recharge</label>
         <button>Pay with card</button>
-        <p class="hint">The card payment cost is added on top, so the whole amount becomes credit. Stripe takes the payment and
+        <p class="hint" id="topup-quote" aria-live="polite"></p>
+        <p class="hint">The whole amount becomes credit. The card payment cost, and tally's fee where it charges one, are added on top and
+          aren't refunded. Stripe takes the payment and
           is told your account id; services with a funded allowance can see your total top-ups. <a href="/privacy">Details</a></p>
       </form>
 
@@ -45,7 +47,7 @@
         <label>add <input name="amount" inputmode="decimal" required></label>
         <button>Save auto-recharge</button>
         <button type="button" id="recharge-off" class="secondary">Turn off and forget the card</button>
-        <p class="hint">At most 3 charges a day. The card payment cost is added on top. A declined charge pauses it until you save it again.</p>
+        <p class="hint">At most 3 charges a day. The card payment cost and any tally fee are added on top, as for a top-up. A declined charge pauses it until you save it again.</p>
       </form>
 
       <h2>Allowances</h2>

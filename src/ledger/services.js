@@ -4,7 +4,7 @@
  * lease settings live here and are returned to its client on every sync (docs/DECISIONS.md T8).
  */
 import { assert } from './errors.js';
-import { assertServiceId } from './accounts.js';
+import { assertServiceId, LEDGER_SERVICE } from './accounts.js';
 
 export const SERVICE_DEFAULTS = Object.freeze({
   settle_count: 1000,
@@ -40,6 +40,7 @@ export function listServices(book) {
  */
 export function registerService(book, { id, name, keyHash, status, settings = {} }) {
   assertServiceId(id);
+  assert(id !== LEDGER_SERVICE, 400, 'reserved_service', 'That id is the ledger\'s own');
   for (const [field, value] of Object.entries(settings)) {
     assert(SETTINGS.includes(field), 400, 'invalid_setting', `Unknown service setting: ${field}`);
     assert(Number.isSafeInteger(value) && value > 0, 400, 'invalid_setting', `${field} must be a positive integer`);

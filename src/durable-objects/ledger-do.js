@@ -23,6 +23,7 @@ import { checkBooks, serviceAccountView, statement, trialBalance } from '../ledg
 import { assertAcct, assertServiceId, holdAccount, openingAccount, userAccount, revenueAccount } from '../ledger/accounts.js';
 import { assertAmount } from '../ledger/money.js';
 import { limits } from '../config.js';
+import { topupFeeRule } from '../prices.js';
 import { assertWithinBudget, lossBudget } from '../ledger/loss-budget.js';
 import { startAgentTopup } from '../ledger/agent-topups.js';
 import { exportBook } from '../ledger/export.js';
@@ -96,15 +97,16 @@ export const OPS = {
   dispute: (book, a) => recordDispute(book, a),
   save_card: (book, a) => { assert(isPaymentPrincipal(a.principal), 403, 'forbidden', 'Only the verified processor may report payments'); return saveCard(book, a); },
   // The Worker's scheduled run (system:recharge) claims what to charge; Stripe's answer books it.
-  recharge_claim: (book, a, env) => { system(a, 'recharge'); return claimRecharges(book, { limits: limits(env), newId: () => `rch_${crypto.randomUUID()}` }); },
+  recharge_claim: (book, a, env) => { system(a, 'recharge'); return claimRecharges(book, { limits: limits(env), feeRule: topupFeeRule(env), newId: () => `rch_${crypto.randomUUID()}` }); },
   recharge_paid: (book, a) => {
     assert(isPaymentPrincipal(a.principal), 403, 'forbidden', 'Only the verified processor may report payments');
     const attempt = rechargeAttempt(book, a.recharge_id);
     assert(attempt, 404, 'not_found', 'No such recharge');
-    // Book what Stripe says it received: the attempt's credit at most, and the rest as card cost.
+    // Book what Stripe says it received: the attempt's credit at most, then its fee, then card cost.
     assertAmount(a.received_microdollars, 'received_microdollars');
     const credit = Math.min(attempt.credit, a.received_microdollars);
-    const booked = recordTopup(book, { session_id: a.payment_intent, payment_intent: a.payment_intent, account: attempt.account, credit_microdollars: credit, card_cost_microdollars: a.received_microdollars - credit, memo: 'auto-recharge' }, a.principal);
+    const fee = Math.min(attempt.topup_fee, a.received_microdollars - credit);
+    const booked = recordTopup(book, { session_id: a.payment_intent, payment_intent: a.payment_intent, account: attempt.account, credit_microdollars: credit, card_cost_microdollars: a.received_microdollars - credit - fee, topup_fee_microdollars: fee, memo: 'auto-recharge' }, a.principal);
     finishRecharge(book, { id: attempt.id, status: 'succeeded' });
     return booked;
   },

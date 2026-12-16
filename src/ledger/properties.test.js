@@ -23,7 +23,7 @@ const svc = fc.constantFrom(...SERVICES);
 const amount = fc.oneof(fc.integer({ min: 1, max: 50 }), fc.integer({ min: 1, max: 5_000_000 }), fc.constant(1_000_000));
 
 const command = fc.oneof(
-  fc.record({ t: fc.constant('topup'), acct, amount, card: fc.integer({ min: 0, max: 600_000 }) }),
+  fc.record({ t: fc.constant('topup'), acct, amount, card: fc.integer({ min: 0, max: 600_000 }), fee: fc.integer({ min: 0, max: 5_000_000 }) }),
   fc.record({ t: fc.constant('allocate'), acct, svc, amount }),
   fc.record({ t: fc.constant('lease'), acct, svc, want: amount }),
   fc.record({ t: fc.constant('settle'), acct, svc, amount, want: amount, ack: fc.boolean() }),
@@ -65,7 +65,7 @@ function run(commands) {
     const before = { lease: c.acct && c.svc ? L.book.row('SELECT leased FROM leases WHERE account = ? AND service = ?', c.acct, c.svc)?.leased ?? 0 : 0 };
     try {
       switch (c.t) {
-        case 'topup': { const id = `cs_${++n}`; L.object.call('topup', { principal: STRIPE, session_id: id, payment_intent: `pi_${id}`, account: c.acct, credit_microdollars: c.amount, card_cost_microdollars: c.card }); payments.push(id); break; }
+        case 'topup': { const id = `cs_${++n}`; L.object.call('topup', { principal: STRIPE, session_id: id, payment_intent: `pi_${id}`, account: c.acct, credit_microdollars: c.amount, card_cost_microdollars: c.card, topup_fee_microdollars: c.fee }); payments.push(id); break; }
         case 'allocate': write('allocate', { principal: user(c.acct), service: c.svc, amount_microdollars: c.amount }); break;
         case 'lease': write('lease', { principal: service(c.svc), account: c.acct, want_microdollars: c.want }); break;
         case 'settle': {
@@ -126,6 +126,9 @@ describe('ledger properties', () => {
         const flows = L.book.row(`SELECT COALESCE(SUM(e.amount), 0) AS total FROM entries e JOIN txns t ON t.seq = e.seq WHERE e.account_id = ? AND t.kind IN ('settle', 'service_credit', 'reversal')`, `revenue:${s}`).total;
         expect(L.balance(`revenue:${s}`)).toBe(flows);
       }
+      // tally's own revenue is exactly the fees of payments that were not reversed.
+      const fees = L.book.row('SELECT COALESCE(SUM(p.topup_fee), 0) AS total FROM payments p JOIN txns t ON t.seq = p.txn_seq WHERE NOT EXISTS (SELECT 1 FROM txns x WHERE x.reverses = t.id)').total;
+      expect(L.balance('revenue:tally')).toBe(fees);
     }), { numRuns: 100 });
   });
 });

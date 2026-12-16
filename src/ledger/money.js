@@ -73,3 +73,13 @@ export function cardCostCents(creditCents) {
   assert(Number.isSafeInteger(creditCents) && creditCents > 0, 400, 'invalid_amount', 'credit must be a positive number of cents');
   return ceilDiv((creditCents + CARD_COST.fixed_cents) * 1000, 1000 - CARD_COST.per_mille) - creditCents;
 }
+
+/**
+ * What is charged on top of `creditCents`, in cents: tally's fee under `rule` (src/prices.js
+ * `topupFeeRule`), and the card cost of collecting the credit and the fee together.
+ */
+export function topupCharges(creditCents, rule) {
+  const wanted = mulDivCeil(creditCents, rule.per_mille, 1000);
+  const fee = Math.min(wanted, rule.max_cents);
+  return { fee, card: cardCostCents(creditCents + fee) };
+}

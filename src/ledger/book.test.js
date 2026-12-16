@@ -91,7 +91,7 @@ describe('posting rules, one per kind', () => {
     expect(() => book.post({ kind: 'topup', principal: OPERATOR, legs: [{ account: 'stripe:clearing', amount: -1 }, { account: 'user:alice', amount: 1 }] })).toThrow(/may not post topup/);
     expect(() => book.post({ kind: 'topup', principal: user('alice'), legs: [{ account: 'stripe:clearing', amount: -1 }, { account: 'user:alice', amount: 1 }] })).toThrow(/may not post/);
     expect(() => book.post({ kind: 'topup', principal: STRIPE, legs: [{ account: 'stripe:clearing', amount: -2 }, { account: 'user:alice', amount: 1 }, { account: 'user:bob', amount: 1 }] })).toThrow(/exactly one user/);
-    expect(() => book.post({ kind: 'topup', principal: STRIPE, legs: [{ account: 'stripe:clearing', amount: -1 }, { account: 'revenue:cronly', amount: 1 }] })).toThrow(/cannot credit revenue/);
+    expect(() => book.post({ kind: 'topup', principal: STRIPE, legs: [{ account: 'stripe:clearing', amount: -1 }, { account: 'revenue:cronly', amount: 1 }] })).toThrow(/fee goes only to tally/);
     expect(book.post({ kind: 'topup', principal: { type: 'system', id: 'local' }, legs: [{ account: 'stripe:clearing', amount: -1 }, { account: 'user:alice', amount: 1 }] }).txn_id).toBeTruthy();
   });
 

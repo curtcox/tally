@@ -20,7 +20,7 @@ export async function bookPaymentEvent(env, provider, event) {
     case 'checkout_paid': {
       const booked = await paymentLedger(env, 'topup', { principal, session_id: event.id,
         processor_payment_id: event.payment_id, account: event.account,
-        credit_microdollars: event.credit_microdollars, card_cost_microdollars: event.card_cost_microdollars,
+        credit_microdollars: event.credit_microdollars, card_cost_microdollars: event.card_cost_microdollars, topup_fee_microdollars: event.topup_fee_microdollars ?? 0,
         allocate_service: event.allocate_service, started_by: event.started_by });
       if (event.saved_customer) await ledger(env, 'save_card', { principal, account: event.account, customer: event.saved_customer });
       if (event.payment_id) {

@@ -8,7 +8,7 @@
  * Operational tables (`services`, `leases`, `withdrawals`, `allowance_rules`, `account_flags`)
  * hold configuration and state, never money. A balance changes only by appending entries.
  */
-import { CLEARING, FEES } from './accounts.js';
+import { CLEARING, FEES, LEDGER_SERVICE, TOPUP_FEES } from './accounts.js';
 import { storedAccountId } from './payment-compat.js';
 
 const HISTORY = ['accounts', 'txns', 'entries', 'idempotency', 'payments', 'refunds', 'archives'];
@@ -104,9 +104,17 @@ export const SCHEMA = [
   ])
 ];
 
-/** Creates the schema (idempotent) and the two system accounts every book has. */
+/** Columns added after a table first shipped. Existing rows take the default; none is rewritten. */
+const ADDED_COLUMNS = [['payments', 'topup_fee'], ['recharge_attempts', 'topup_fee']];
+
+/** Creates the schema (idempotent) and the system accounts every book has. */
 export function migrate(sql, now) {
   for (const statement of SCHEMA) sql.exec(statement);
+  for (const [table, column] of ADDED_COLUMNS) {
+    if (sql.exec(`PRAGMA table_info(${table})`).toArray().some(c => c.name === column)) continue;
+    sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  }
+  sql.exec('INSERT OR IGNORE INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, NULL, ?, ?)', TOPUP_FEES, 'revenue', LEDGER_SERVICE, now);
   for (const [id, type] of [[storedAccountId(CLEARING), 'clearing'], [storedAccountId(FEES), 'fees']]) {
     sql.exec('INSERT OR IGNORE INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, NULL, NULL, ?)', id, type, now);
   }

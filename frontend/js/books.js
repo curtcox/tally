@@ -4,7 +4,7 @@ import { formatDollars } from './money.js';
 const money = micro => (micro === null ? 'Not verified' : formatDollars(micro));
 
 const MONTH_COLUMNS = [
-  ['Revenue', m => m.service_revenue_microdollars], ['Kept', m => m.revenue_kept_microdollars],
+  ['Revenue', m => m.service_revenue_microdollars], ['Top-up fees', m => m.topup_fees_microdollars], ['Kept', m => m.revenue_kept_microdollars],
   ['Fixed costs', m => m.shared_fixed_costs_microdollars + m.service_fixed_costs_microdollars],
   ['Usage costs', m => m.usage_costs_microdollars], ['Surplus', m => m.surplus_microdollars]
 ];
@@ -16,7 +16,7 @@ export function tables(books) {
     months: { head: ['Month', ...MONTH_COLUMNS.map(([name]) => name)], rows: [...books.months].reverse().map(m => [m.month, ...MONTH_COLUMNS.map(([, of]) => money(of(m)))]) },
     reserve: { head: ['Part', 'Amount'], rows: [
       ['Twelve months of shared bills', money(parts.shared_fixed_costs_12_months_microdollars)],
-      ['Work the services still owe', money(parts.service_obligations_microdollars)],
+      ['Work the services may still owe, at most', money(parts.service_obligations_microdollars)],
       ['Chargebacks', money(parts.chargeback_buffer_microdollars)],
       ['Incidents and bill spikes', money(parts.incident_buffer_microdollars)],
       reserve.target_microdollars === null ? ['Target so far (known parts)', money(reserve.known_parts_microdollars)] : ['Target', money(reserve.target_microdollars)],

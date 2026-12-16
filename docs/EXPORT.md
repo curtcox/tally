@@ -45,13 +45,13 @@ export yourself. The other side of a transaction (a service's revenue, say) isn'
 | `opened_at`, `balance_microdollars`, `refundable_microdollars` | When the account opened, its free balance, and what can go back to your cards |
 | `frozen` | Why transfers are paused, or `null` |
 | `holds` | Each allowance: held, leased and waiting to be withdrawn, with its auto-refill `rule` |
-| `payments` | Each card payment: credit, card cost, what is unrefunded, and Stripe's ids |
+| `payments` | Each card payment: credit, card cost, tally's top-up fee, what is unrefunded, and Stripe's ids |
 | `refunds` | Each refund; `reversed` means it failed or was undone, and the money came back |
 | `withdrawals` | Each withdrawal or move asked for, and what is still waiting |
 | `saved_card` | The Stripe customer holding your saved card. tally never sees the card number |
 | `recharge_rule`, `recharge_attempts` | Auto-recharge: the rule and each charge tried |
 | `agent_topups` | Top-ups an agent browser started |
-| `checkout_requests` | Retained Checkout preparations and successful replies, including unpaid attempts: idempotency key, account, credit/card cost, return URL, saved-card choice and selected customer, agent attribution, processor key, preparation time and `response` (null while unresolved). `requested_by` is `you` or `service:<name>`; a service-started signup also names its destination `allocate_service` |
+| `checkout_requests` | Retained Checkout preparations and successful replies, including unpaid attempts: idempotency key, account, credit, card cost and top-up fee, return URL, saved-card choice and selected customer, agent attribution, processor key, preparation time and `response` (null while unresolved). `requested_by` is `you` or `service:<name>`; a service-started signup also names its destination `allocate_service` |
 
 New Checkout requests identify their `provider_id`. Existing `stripe_customer`,
 `stripe_refund_id` and `payment_intent` field names remain for export-format compatibility;

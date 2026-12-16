@@ -111,8 +111,9 @@ exact hold boundary, that top-up is no longer recent.
 cents within the configured deposit bounds. Defaults are 5,000,000–1,000,000,000, with a
 20,000,000 maximum per payment during the first seven days. `return_url` must be on the
 application origin or its configured return-origin allowlist. Success returns `checkout_url`,
-`session_id`, credit and card-cost amounts. Card cost is added on top using the instance's
-published price rule; it is not deducted from credit. Creating Checkout MUST NOT credit money.
+`session_id`, `credit_microdollars`, `card_cost_microdollars` and `topup_fee_microdollars` (0 where
+the instance charges no top-up fee). The card cost and fee are added on top using the instance's
+published price rule (`GET /v1/prices`); neither is deducted from credit. Creating Checkout MUST NOT credit money.
 Only a verified paid webhook posts credit, once per session.
 
 The request is durably bound before a processor call. The first normalized parameters include

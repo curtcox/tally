@@ -7,7 +7,7 @@
  * free balance (T6). Opening balances have no payment, so they are never refundable (T16).
  */
 import { assert } from './errors.js';
-import { assertAcct, CLEARING, FEES, userAccount } from './accounts.js';
+import { assertAcct, CLEARING, FEES, TOPUP_FEES, userAccount } from './accounts.js';
 import { assertAmount, assertNonNegative } from './money.js';
 import { setFrozen } from './transfers.js';
 import { allocate } from './allowances.js';
@@ -17,7 +17,7 @@ const AUTO = Object.freeze({ type: 'system', id: 'auto' });
 
 /** The payment row with its unrefunded credit, or null. */
 export function payment(book, id) {
-  const row = book.row('SELECT id, owner, payment_intent, credit, card_cost, created_at FROM payments WHERE id = ?', id);
+  const row = book.row('SELECT id, owner, payment_intent, credit, card_cost, topup_fee, created_at FROM payments WHERE id = ?', id);
   return row ? { ...row, refunded: refundedOn(book, id) } : null;
 }
 
@@ -30,7 +30,7 @@ function refundedOn(book, id) {
 
 /** A user's payments, newest first, each with what is left to refund. */
 export function payments(book, acct) {
-  return book.rows('SELECT id, payment_intent, credit, card_cost, created_at FROM payments WHERE owner = ? ORDER BY created_at DESC', acct)
+  return book.rows('SELECT id, payment_intent, credit, card_cost, topup_fee, created_at FROM payments WHERE owner = ? ORDER BY created_at DESC', acct)
     .map(p => ({ ...p, refundable: Math.max(p.credit - refundedOn(book, p.id), 0) }));
 }
 
@@ -41,12 +41,13 @@ export function refundable(book, acct) {
 }
 
 /**
- * Books a paid Checkout Session: credit to the user, the card cost (paid on top) to fees, and the
- * gross to clearing. It is idempotent on the session id: a repeat returns `duplicate: true`.
+ * Books a paid Checkout Session: credit to the user, the card cost (paid on top) to fees, tally's
+ * top-up fee (T27) to its revenue, and the gross to clearing. It is idempotent on the session id: a repeat returns `duplicate: true`.
  * `principal` is Stripe's verified webhook, or `system:local` for the local dev route.
  */
-export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars, allocate_service, started_by = null, memo: stated = null }, principal = PAYMENT_PRINCIPAL) {
+export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars, topup_fee_microdollars = 0, allocate_service, started_by = null, memo: stated = null }, principal = PAYMENT_PRINCIPAL) {
   assertAcct(account); assertAmount(credit_microdollars, 'credit_microdollars'); assertNonNegative(card_cost_microdollars, 'card_cost_microdollars');
+  assertNonNegative(topup_fee_microdollars, 'topup_fee_microdollars');
   assert(typeof session_id === 'string' && session_id.length > 0 && session_id.length <= 255, 400, 'invalid_payment', 'A top-up needs its payment id');
   const existing = book.row('SELECT txn_seq FROM payments WHERE id = ?', session_id);
   if (existing) return { duplicate: true, txn_id: `txn_${existing.txn_seq}` };
@@ -54,12 +55,13 @@ export function recordTopup(book, { session_id, payment_intent = null, account, 
   // A top-up an agent browser started says so in the history (task B7).
   const memo = typeof started_by === 'string' && started_by.length > 0 ? `started by ${started_by.slice(0, 80)}` : (stated ?? undefined);
   const posted = book.post({ kind: 'topup', principal, memo, meta: { payment: session_id }, legs: [
-    { account: CLEARING, amount: -(credit_microdollars + card_cost_microdollars) },
+    { account: CLEARING, amount: -(credit_microdollars + card_cost_microdollars + topup_fee_microdollars) },
     { account: userAccount(account), amount: credit_microdollars },
-    { account: FEES, amount: card_cost_microdollars }
+    { account: FEES, amount: card_cost_microdollars },
+    { account: TOPUP_FEES, amount: topup_fee_microdollars }
   ] });
-  book.sql.exec('INSERT INTO payments (id, owner, payment_intent, credit, card_cost, txn_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    session_id, account, payment_intent, credit_microdollars, card_cost_microdollars, posted.seq, book.now());
+  book.sql.exec('INSERT INTO payments (id, owner, payment_intent, credit, card_cost, topup_fee, txn_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    session_id, account, payment_intent, credit_microdollars, card_cost_microdollars, topup_fee_microdollars, posted.seq, book.now());
   // A paid sign-up (T14): the whole credit becomes the new account's allowance for the service
   // that opened it, as an automatic allowance in the same transaction. A service that has since
   // been paused leaves it in the balance instead of failing the webhook.

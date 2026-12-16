@@ -4,7 +4,8 @@
  */
 import { ledger, sha256Hex } from '../ledger-client.js';
 import { assert } from '../ledger/errors.js';
-import { cardCostCents, centsToMicro } from '../ledger/money.js';
+import { centsToMicro, topupCharges } from '../ledger/money.js';
+import { topupFeeRule } from '../prices.js';
 import { limits } from '../config.js';
 import { paymentProvider } from '../payments/provider.js';
 import { checkReturnUrl, topupCents } from '../payments/topups.js';
@@ -33,7 +34,8 @@ export function exportAccount({ env, principal, url }) {
 }
 
 /**
- * Starts a top-up: a Stripe Checkout Session for the credit plus the card cost on top (T3). The
+ * Starts a top-up: a Stripe Checkout Session for the credit, plus the card cost (T3)
+ * and any top-up fee (T27) on top. The
  * balance moves only when Stripe's webhook confirms the payment. One an agent browser starts is
  * the user's own money, so it is allowed, but counted against a daily cap first (task B7).
  */
@@ -41,7 +43,7 @@ export async function topup({ request, env, principal, body, idempotency }) {
   assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
   const { account_created_at, saved_customer } = await ledger(env, 'topup_context', { principal });
   const cents = topupCents(env, body.credit_microdollars, Date.now() - account_created_at < limits(env).NEW_ACCOUNT_DAYS * DAY);
-  const card = cardCostCents(cents);
+  const { fee, card } = topupCharges(cents, topupFeeRule(env));
   const agent = request ? agentOf(request) : null;
   const saveCard = body.save_card === true;
   // Saving a card is for auto-recharge, which only the user sets up (task B1).
@@ -50,7 +52,7 @@ export async function topup({ request, env, principal, body, idempotency }) {
   const provider = paymentProvider(env);
   await provider.ready();
   const prepared = await ledger(env, 'prepare_checkout', { principal, ...idempotency, agent,
-    checkout: { provider_id: provider.id, credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card),
+    checkout: { provider_id: provider.id, credit_microdollars: centsToMicro(cents), card_cost_microdollars: centsToMicro(card), topup_fee_microdollars: centsToMicro(fee),
       return_url: checkReturnUrl(env, body.return_url), save_card: saveCard, customer: saveCard ? saved_customer : null,
       started_by: agent?.name ?? null,
       processor_key: legacyKey.length <= 255 ? legacyKey : `topup:${await sha256Hex(legacyKey)}` } });
@@ -58,7 +60,7 @@ export async function topup({ request, env, principal, body, idempotency }) {
   const plan = prepared.checkout_plan;
   const session = await provider.checkout(plan);
   return ledger(env, 'complete_checkout', { principal, ...idempotency, response: {
-    checkout_url: session.url, session_id: session.id, credit_microdollars: plan.credit_microdollars, card_cost_microdollars: plan.card_cost_microdollars,
+    checkout_url: session.url, session_id: session.id, credit_microdollars: plan.credit_microdollars, card_cost_microdollars: plan.card_cost_microdollars, topup_fee_microdollars: plan.topup_fee_microdollars ?? 0,
     ...(prepared.agent_topups ? { agent_topups: prepared.agent_topups } : {})
   } });
 }

@@ -27,7 +27,8 @@ request key until the outcome is known.
 Credit MUST be a safe integer, positive and in whole cents. Default deposit limits are
 5,000,000–1,000,000,000 micro-dollars, with the new-account cap reducing this route's maximum to
 20,000,000. Out-of-range values return `400 invalid_amount` with the configured minimum/maximum.
-Card cost is added using the [published price rule](../src/prices.js), without reducing credit.
+The card cost and any top-up fee are added using the [published price rule](../src/prices.js),
+without reducing credit. An instance that charges no fee answers `topup_fee_microdollars: 0`.
 The optional return URL defaults to tally's root; its origin MUST be tally or an allowed
 `RETURN_ORIGINS` origin, otherwise `400 invalid_return_url`.
 
@@ -42,7 +43,7 @@ Success is `200`:
 ```json
 { "checkout_url": "https://checkout.example/session", "session_id": "opaque-session-id",
   "account": "reserved-account-id", "credit_microdollars": 10000000,
-  "card_cost_microdollars": 610000 }
+  "card_cost_microdollars": 610000, "topup_fee_microdollars": 0 }
 ```
 
 The URL and id are opaque processor values. A processor failure returns `502 payments_unavailable`
