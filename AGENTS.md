@@ -21,6 +21,8 @@ about a convention, do what those repos do.
 | Why it was built this way | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 | Putting a new service on the ledger | [`docs/ADDING_A_SERVICE.md`](docs/ADDING_A_SERVICE.md) |
 | What a user's export holds | [`docs/EXPORT.md`](docs/EXPORT.md) |
+| What the bills are, and the proposed top-up fee | [`docs/FIXED_COSTS.md`](docs/FIXED_COSTS.md) |
+| Reserve target, published books, price reviews | [`docs/business/reserve.md`](docs/business/reserve.md), [`reviews.md`](docs/business/reviews.md) |
 | Bringing production up, in order | [`docs/LAUNCH.md`](docs/LAUNCH.md) |
 | Running your own | [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) |
 | What only a person can do, for lack of REST or MCP | [`docs/GAPS.md`](docs/GAPS.md) |
@@ -41,6 +43,8 @@ src/ledger/               Pure ledger code: money.js (integer helpers), accounts
                           payments.js (top-ups, refunds, disputes), loss-budget.js, queries.js (statements, books),
                           user-export.js (a user's own data)
 src/prices.js             The card cost rule; GET /v1/prices publishes it
+src/fixed-costs.js        The verified recurring bills; /v1/prices and /v1/books publish them
+src/books.js              GET /v1/books: monthly aggregates and the reserve target (ledger/books.js adds them up)
 spec/                     The service protocol and its vectors (test/conformance.test.js runs them)
 src/durable-objects/      LedgerDO: the one object that owns the book
 src/auth/                 DBA credentials, service keys, operator, local-dev principals, agent browsers
@@ -165,13 +169,14 @@ From the first audit against the default branch on 2026-12-09. Each entry is bac
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
 - **§4.2.2a** A top-up adds only the card cost (`src/ledger/money.js` `cardCostCents`, DECISIONS
-  T3). There is no top-up fee for fixed costs, and tally's own fixed costs are not published. Plan:
-  publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost,
-  set from those published fixed costs (§4.2.2a). Task: `^topup-fee`.
+  T3). The fixed costs are verified and published (`src/fixed-costs.js`, `docs/FIXED_COSTS.md`), but
+  no top-up fee recovers them. Plan: the owner approves a fee, then it is added on top of the card
+  cost. Task: `^topup-fee`.
 - **§4.1.7** Nothing reconciles meters against the invoice. The per-operation costs, settlement
   included, are measured into `src/costs.js` by row counts on the real schema, but have not been
   checked against a bill. Plan: schedule monthly reconciliation against the Cloudflare invoice.
   Task: `^invoice-reconcile`.
-- **§4.3.3, §4.3.4, §4.3.5** There is no reserve target and no review log. Books exist only on the
-  operator-only `GET /v1/admin/books`. Plan: a reserve model (excluding user balances), published
-  aggregate books and a review log. Task: `^reserves`.
+- **§4.3.3, §4.3.5** The reserve model, public books and review log exist (`docs/business/`), but the
+  target is incomplete until the services state their prepaid obligations, the cash held is not
+  confirmed, and the owner has not yet held a quarterly review. Plan: collect the obligations, and
+  hold the first review in January 2027. Tasks: `^service-obligations`, `^review-log`.

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>tally — books</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/js/books.js"></script>
+</head>
+<body>
+  <header><h1>tally</h1><a href="/">Your balance</a></header>
+  <main class="prose">
+    <h1>Books</h1>
+    <p>What devicebasedauth.org, hashbin.org, cronly.org and subetha.us took in together each month, what it cost to run
+      them, and the reserve kept for bad months. These are totals: no account or payment is in them. The same figures are
+      at <a href="/v1/books">/v1/books</a> as JSON.</p>
+
+    <h2>By month</h2>
+    <div id="months" aria-live="polite"><p class="hint">Loading…</p></div>
+
+    <h2>Reserve</h2>
+    <p>The reserve is the operator's own cash. Your unspent credit is yours and is never counted in it.</p>
+    <div id="reserve"></div>
+
+    <h2>Yearly bills</h2>
+    <div id="fixed"></div>
+
+    <h2>How to read this</h2>
+    <ul>
+      <li><strong>Revenue</strong> is credit the services have charged for, less what they gave back.</li>
+      <li><strong>Kept</strong> is revenue after card processing, and after refunds and disputes that cost the operator money.</li>
+      <li><strong>Fixed costs</strong> are the yearly bills below, divided by twelve.</li>
+      <li><strong>Usage costs</strong> are what the hosting invoice charged on top of the fixed plan.</li>
+      <li><strong>Not verified</strong> means nobody has checked the figure against a bill or an account yet. It doesn't mean zero.</li>
+    </ul>
+  </main>
+  <footer><a href="/privacy">Your information: what tally records and who sees it</a></footer>
+</body>
+</html>

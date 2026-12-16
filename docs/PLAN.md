@@ -358,8 +358,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 ### 4.8 No floats
 
 - All arithmetic is integer.
-- Card cost is `ceilDiv((credit¢ + 30) × 1000, 971) − credit¢` in integers, replacing the current
-  floating-point `grossUp`.
+- Card cost is `ceilDiv((credit¢ + 30) × 1000, 971) − credit¢` in integers.
 - A lint rule and a test refuse `parseFloat`, `toFixed`, `Math.round` and bare `/` on money values
   in `src/ledger/`.
 
@@ -377,6 +376,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 | `POST /webhooks/stripe` | Stripe signature verified |
 | `GET /.well-known/dba-site.json` | discovery (DBA `spec/conventions.md`); `deposit_url` is the statement page |
 | `GET /v1/config` | DBA issuer and audience for the statement page |
+| `GET /v1/books` | Public [monthly books](business/reserve.md) |
 
 **User** (DBA credential)
 

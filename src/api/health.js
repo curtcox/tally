@@ -5,6 +5,7 @@
  */
 import { limits } from '../config.js';
 import { settlementCost } from '../costs.js';
+import { FIXED_COSTS } from '../fixed-costs.js';
 import { ledger } from '../ledger-client.js';
 import { cardCostCents, centsToMicro } from '../ledger/money.js';
 import { CARD_COST } from '../prices.js';
@@ -56,7 +57,7 @@ export function prices({ env }) {
       tally_fee_microdollars: 0
     },
     charges: { statement: 0, allowance: 0, transfer: 0, export: 0, settlement: 0 },
-    costs: { settlement_microdollars: settlementCost() }
+    costs: { settlement_microdollars: settlementCost(), fixed: FIXED_COSTS }
   };
 }
 

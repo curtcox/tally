@@ -54,7 +54,9 @@ its deviation from AGENTS.md in the same commit.
   Plan: publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost, set from them.
   Owner decided 2026-12-14: keep genuinely shared bills with tally; service-specific fixed costs remain with their service. Verify inputs and present the resulting fee before changing live prices.
   Awaiting owner confirmation of active recurring bills, service attribution and domain renewal amounts/frequency. Existing service cost models include planned assumptions, not verified invoices. Shared bills stay with tally; present the resulting fee for approval before changing live prices.
-  - [/] Research active recurring bills and publish verified cost inputs ^recurring-bills-research who:claude needs:docs
+  - [x] Research active recurring bills and publish verified cost inputs ^recurring-bills-research who:claude needs:docs done:2026-12-15
+    Verified 2026-12-15 on Cloudflare's billing and registrar pages and Clerk's plan page: $137.50 a year, $60 of it shared. src/fixed-costs.js, published by GET /v1/prices; evidence, exclusions and a fee proposal in docs/FIXED_COSTS.md.
+  Bills are verified and published. Proposed for approval: 5% of credit, at most $5.00, on top of the card cost (docs/FIXED_COSTS.md). Owner also to confirm that neither Twilio nor Apple Developer bills anything today.
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
@@ -70,6 +72,7 @@ its deviation from AGENTS.md in the same commit.
   24 portable JSON vectors and public-API runner pass; fixed reservation replay, renewal-item retry and zero-charge deadlines. 334 tests, lint, size limits and real Worker e2e pass; production launch settings preserved.
 - [ ] Monthly reconciliation of metered costs against the Cloudflare invoice ^invoice-reconcile needs:ops who:curt #external
   §4.1.7. Per-operation costs are measured into `src/costs.js` by row counts on the real schema, but have not been checked against a bill.
+  Cloudflare's October and November 2026 invoices were the $5.00 plan with no usage charge. Steps: docs/business/reserve.md; record usage in USAGE_COSTS (src/books.js). December 2026 is tally's first month.
 - [ ] Reserve target, published aggregate books and a review log ^reserves
   §4.3.3, §4.3.4, §4.3.5. Books exist only on the operator-only `GET /v1/admin/books`.
   - [x] Decide a reserve model, excluding user balances ^reserve-model needs:decide who:curt done:2026-12-15
@@ -78,10 +81,14 @@ its deviation from AGENTS.md in the same commit.
       Researched current primary provider documentation and checked-in deposit/card-cost limits. Proposed separate $1,100 single-payment chargeback floor and $500 incident floor, with portfolio stress/invoice review before a complete reserve model. Exact integer calculations and limitations are in docs/RESERVE_RECOMMENDATION.md; owner approval and actual reserve cash remain outstanding. No limits or prices changed.
     Asked owner to select the researched $1,100 chargeback and $500 incident starting floors and review rules, and confirm operator-owned reserve cash or publish held cash as unverified. Actual fixed-cost inputs and obligations remain necessary for a complete target. No model or reserve amount is assumed approved.
     Owner approved the researched $1,100 chargeback and $500 incident floors and documented review rules on 2026-12-15. Target also includes twelve months of verified fixed costs and outstanding service obligations, excluding user money. Operator-owned reserve cash must be labeled unverified until confirmed; missing target inputs remain unavailable, never zero.
-  - [/] Publish aggregate books ^published-books after:reserve-model who:claude
+  - [x] Publish aggregate books ^published-books after:reserve-model who:claude done:2026-12-15
     Owner approved 2026-12-14: publish monthly aggregate costs, revenue kept after refunds/disputes and operator-confirmed reserve held versus target; omit user identities, individual balances, transaction identifiers and credentials. Reserve inputs still await research and owner confirmation.
+    GET /v1/books (tally-books/1) and /books: closed months only, totals over all services, reserve against target, unverified figures null. Privacy page updated. 435 tests and the workerd e2e pass.
   - [ ] Keep a review log ^review-log who:curt after:reserve-model
-    - [/] Document the approved reserve model and initialize its review log ^reserve-review-setup who:claude needs:docs
+    - [x] Document the approved reserve model and initialize its review log ^reserve-review-setup who:claude needs:docs done:2026-12-15
+      Model and monthly/quarterly procedures in docs/business/reserve.md; log opened in docs/business/reviews.md. Cash held and service obligations are still unverified.
+    Log opened 2026-12-15 (docs/business/reviews.md). Owner: confirm the operator-owned reserve cash, and hold the first review in January 2027.
+  - [ ] Collect each service's outstanding prepaid obligations for the reserve target ^service-obligations who:claude needs:docs
 - [x] Tag a @tally/client release each time `npm run client:sync` output changes ^client-releases who:claude done:2026-12-13
   §8.3.2. The client is vendored by copy at 0.1.0, with no tagged releases.
   Tag a versioned client release, make sync output reproducible and refuse drift from its release manifest; document the release procedure.

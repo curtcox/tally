@@ -16,6 +16,7 @@ import { ACTIONS } from './auth/dba.js';
 import * as user from './api/user.js';
 import * as service from './api/service.js';
 import * as operator from './api/operator.js';
+import { books } from './books.js';
 import { stripeWebhook } from './api/stripe-webhook.js';
 import { config, devTopup, health, prices, siteDiscovery } from './api/health.js';
 
@@ -34,6 +35,8 @@ export const API_ROUTES = [
   { method: 'GET', path: '/health', access: PUBLIC, handler: health },
   { method: 'GET', path: '/v1/config', access: PUBLIC, handler: config },
   { method: 'GET', path: '/v1/prices', access: PUBLIC, handler: prices },
+  // Monthly aggregates of closed months; no account or transaction in them (src/books.js).
+  { method: 'GET', path: '/v1/books', access: PUBLIC, handler: books },
   { method: 'GET', path: '/.well-known/dba-site.json', access: PUBLIC, handler: siteDiscovery },
   { method: 'POST', path: '/webhooks/stripe', access: PUBLIC, handler: stripeWebhook, idempotency: false, raw: true },
 

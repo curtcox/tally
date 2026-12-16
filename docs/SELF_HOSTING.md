@@ -68,7 +68,9 @@ Also set `STRIPE_WEBHOOK_SECRET` and `OPERATOR_KEY`. Services join as in
 
 tally adds nothing to a top-up but the card cost. `GET /v1/prices` publishes what your deployment
 charges. If Stripe charges you something other than 2.9% + 30¢, change `CARD_COST` in
-`src/prices.js`: otherwise you pay the difference. `LOSS_BUDGET_MICRODOLLARS` (default $500) stops
+`src/prices.js`: otherwise you pay the difference. `GET /v1/books` and `/v1/prices` also publish
+recurring bills, a reserve target and usage costs: replace this deployment's figures in
+`src/fixed-costs.js` and `src/books.js` with your own. `LOSS_BUDGET_MICRODOLLARS` (default $500) stops
 top-ups once payments have cost you that much.
 
 ## Keeping it safe

@@ -18,6 +18,7 @@ import { registerService, serviceByKeyHash, listServices, getService } from '../
 import { allocate, lease, processDueWithdrawals, requestWithdrawal, setRule, settle } from '../ledger/allowances.js';
 import { transfer, setFrozen } from '../ledger/transfers.js';
 import { createRefund, recordDispute, recordExternalRefund, recordFailedRefund, recordProcessorFee, recordTopup } from '../ledger/payments.js';
+import { monthlyBooks } from '../ledger/books.js';
 import { checkBooks, serviceAccountView, statement, trialBalance } from '../ledger/queries.js';
 import { assertAcct, assertServiceId, holdAccount, openingAccount, userAccount, revenueAccount } from '../ledger/accounts.js';
 import { assertAmount } from '../ledger/money.js';
@@ -133,6 +134,8 @@ export const OPS = {
   trial_balance: (book, a, env) => { needs(a, 'operator'); return { ...trialBalance(book), loss_budget: lossBudget(book, limits(env)) }; },
   export_book: (book, a) => { needs(a, 'operator'); return exportBook(book, a); },
   check: book => checkBooks(book),
+  // Public: aggregates of closed months only.
+  monthly_books: book => monthlyBooks(book),
   txn: (book, a) => { needs(a, 'operator'); return book.txn(a.txn_id) ?? (() => { throw new LedgerError(404, 'unknown_transaction', 'No such transaction'); })(); }
 };
 

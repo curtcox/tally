@@ -1,5 +1,8 @@
 # Reserve buffer recommendation — 2026-12-14
 
+> The owner approved the two floors and the review rules on 2026-12-15. The model in force is
+> [business/reserve.md](business/reserve.md); the rest of this page is the research as written.
+
 Prepared for `reserve-buffer-research`, at the owner's request. These are proposed planning
 targets, not approved limits or a statement that this cash is held. Production top-ups remain
 open. The owner-confirmed $500 payment-loss cutoff is unchanged.
