@@ -57,6 +57,8 @@ its deviation from AGENTS.md in the same commit.
   - [x] Research active recurring bills and publish verified cost inputs ^recurring-bills-research who:claude needs:docs done:2026-12-15
     Verified 2026-12-15 on Cloudflare's billing and registrar pages and Clerk's plan page: $137.50 a year, $60 of it shared. src/fixed-costs.js, published by GET /v1/prices; evidence, exclusions and a fee proposal in docs/FIXED_COSTS.md.
   Bills are verified and published. Proposed for approval: 5% of credit, at most $5.00, on top of the card cost (docs/FIXED_COSTS.md). Owner also to confirm that neither Twilio nor Apple Developer bills anything today.
+  Owner approved 2026-12-15 (asked in session): 5% of credit, at most $5.00, rounded up to a cent, built and deployed live. Owner says both Twilio and Apple Developer bill today; Twilio's amount is still needed.
+  - [/] Build the approved top-up fee ^topup-fee-build who:claude needs:js
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
@@ -88,7 +90,7 @@ its deviation from AGENTS.md in the same commit.
     - [x] Document the approved reserve model and initialize its review log ^reserve-review-setup who:claude needs:docs done:2026-12-15
       Model and monthly/quarterly procedures in docs/business/reserve.md; log opened in docs/business/reviews.md. Cash held and service obligations are still unverified.
     Log opened 2026-12-15 (docs/business/reviews.md). Owner: confirm the operator-owned reserve cash, and hold the first review in January 2027.
-  - [ ] Collect each service's outstanding prepaid obligations for the reserve target ^service-obligations who:claude needs:docs
+  - [/] Collect each service's outstanding prepaid obligations for the reserve target ^service-obligations who:claude needs:docs
 - [x] Tag a @tally/client release each time `npm run client:sync` output changes ^client-releases who:claude done:2026-12-13
   §8.3.2. The client is vendored by copy at 0.1.0, with no tagged releases.
   Tag a versioned client release, make sync output reproducible and refuse drift from its release manifest; document the release procedure.
