@@ -49,7 +49,7 @@ Historical progress logs are in [`todo/phase2_status.md`](todo/phase2_status.md)
 One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is done, remove
 its deviation from AGENTS.md in the same commit.
 
-- [ ] Top-up fee from published fixed costs ^topup-fee needs:decide who:curt
+- [x] Top-up fee from published fixed costs ^topup-fee needs:decide who:curt done:2026-12-16
   §4.2.2a. A top-up adds only the card cost (DECISIONS T3); there is no top-up fee for fixed costs, and tally's own fixed costs are not published.
   Plan: publish each service's fixed costs and tally's, and add a top-up fee on top of the card cost, set from them.
   Owner decided 2026-12-14: keep genuinely shared bills with tally; service-specific fixed costs remain with their service. Verify inputs and present the resulting fee before changing live prices.
@@ -82,10 +82,11 @@ its deviation from AGENTS.md in the same commit.
     Owner decided 2026-12-15 to end the Climate commitment; done, and the live page reads paused. Live methods are cards, Apple Pay, Google Pay and Link, so nothing known is left uncovered. Ready for the owner to tick.
     Checked 2026-12-15, not ticked: Climate reads paused, only cards, Apple Pay, Google Pay and Link are on, and past US payments cost exactly 2.9% + 30¢. But Stripe adds 1.5% for a card issued abroad, and nothing in tally covers or blocks that. Owner to choose.
     Owner decided 2026-12-16: keep 2.9% + 30¢ and absorb the 1.5% on cards issued abroad (DECISIONS T28), so US payers are never charged more than their card costs. Climate is paused and only card-priced methods are on.
-  - [ ] Check the books after the first paid top-up with the fee ^first-topup-check who:curt needs:ops #external
-    The fee's posting from a real webhook is covered only by tests so far. Compare Stripe's actual fee with the card cost charged, and the fee with revenue:tally.
   Twilio read 2026-12-15: $4.20 a month, flat all year (three numbers and one emergency-calling line). But the numbers are set up for ElevenLabs voice agents, and SubEtha's production has no Twilio secrets, so it may not be SubEtha's bill. Owner to say.
   Owner decided 2026-12-16 that Twilio is SubEtha's: $50.40 a year published, $286.90 in all. Every known bill is in. Ready for the owner to tick; then remove the deviation in AGENTS.md.
+  Owner approved 2026-12-16 (asked in session): marked done and the §4.2.2a deviation removed. The first paid top-up is its own check (first-topup-check); SubEtha tracks its own price changes.
+- [ ] Check the books after the first paid top-up with the fee ^first-topup-check who:curt needs:ops #external
+  The fee's posting from a real webhook is covered only by tests so far. Compare Stripe's actual fee with the card cost charged, and the fee with revenue:tally.
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
@@ -137,6 +138,8 @@ its deviation from AGENTS.md in the same commit.
 - [x] Specify paid signup conformance and add portable vectors ^signup-vectors needs:js who:claude done:2026-12-14
   Add a portable paid-signup specification and provider-isolated vectors for service auth, first-use eligibility, Checkout validation and atomic credit/allocation; preserve open production top-ups.
   Published paid-signup specification and 20 portable fake-payment vectors. Extended approved Checkout binding/replay to service signups, retaining legacy processor keys; recipient-only exports and atomic rollback verified. 413 tests, 46 user vectors, lint, size limits and real Worker e2e pass; production top-ups stay open.
+- [ ] Draft December's invoice reconciliation and the January price review for the owner ^january-review-draft who:claude needs:docs start:2027-01-26
+  Owner asked for this 2026-12-16. From /v1/books and Cloudflare's December invoice (out around January 25): fill USAGE_COSTS, the reconciliation row and a draft review in docs/business/reviews.md, following docs/business/reserve.md. The owner decides prices and funding; invoice-reconcile and review-log stay the owner's to tick.
 
 ## Phase 1: the ledger
 

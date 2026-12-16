@@ -80,7 +80,9 @@ on 2026-12-15, in this order:
    environment, and a deploy. A live $5 Checkout opened with the same three lines and was closed
    unpaid.
 
-Still to do: each service takes its fixed costs out of its action prices (their `^fixed-costs`
-tasks), so nobody pays them twice.
+So that nobody pays a fixed cost twice, each service also takes its own out of its action prices
+(their `^fixed-costs` tasks). On 2026-12-16 DBA, hashbin and cronly had closed theirs with no price
+change. SubEtha's is still open: it has cut the fixed-cost floor from ten actions, and the rest wait
+for their ledger writes to be counted.
 
 To turn it off, clear the variable and deploy. Payments already started keep the price they quoted.
