@@ -75,7 +75,8 @@ on 2026-12-15, in this order:
    $0.25 fee, $5.72 in all. It was not paid, so the fee's posting from a real webhook is covered
    only by tests until the first top-up.
 3. The same in live mode, with `TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID` in GitHub's `production`
-   environment, and a deploy.
+   environment, and a deploy. A live $5 Checkout opened with the same three lines and was closed
+   unpaid.
 
 Still to do: each service takes its fixed costs out of its action prices (their `^fixed-costs`
 tasks), so nobody pays them twice.
