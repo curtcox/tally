@@ -982,7 +982,8 @@
       }
      },
      "absent": [
-      "body.topups_12mo_microdollars"
+      "body.topups_12mo_microdollars",
+      "body.holds_money"
      ]
     },
     {
@@ -1030,7 +1031,8 @@
       }
      },
      "absent": [
-      "body.topups_12mo_microdollars"
+      "body.topups_12mo_microdollars",
+      "body.holds_money"
      ]
     }
    ]

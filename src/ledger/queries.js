@@ -2,7 +2,7 @@
  * Read-only views of the book: a user's statement, a service's view of one user, the trial balance
  * and the invariant check behind `GET /health?deep=1`.
  */
-import { assertAcct, userAccount } from './accounts.js';
+import { assertAcct, userAccount, IDENTITY_SERVICE } from './accounts.js';
 import { holdState } from './allowances.js';
 import { refundable, payments } from './payments.js';
 import { frozen, transferable, recentTopups } from './transfers.js';
@@ -60,12 +60,21 @@ export function statement(book, acct, { cursor = null, limit = HISTORY_PAGE, lim
   };
 }
 
-/** Top-up history is shared only while this service holds a funded allowance (T13). */
+/** Whether an account holds any money: its free balance or an allowance for any service. */
+function holdsMoney(book, acct) {
+  return book.balance(userAccount(acct)) > 0 || holdsOf(book, acct).some(hold => hold.held_microdollars > 0);
+}
+
+/**
+ * Top-up history is shared only while this service holds a funded allowance (T13). The service
+ * that issues the identities also learns whether the account holds any money, yes or no, so it
+ * never closes a dormant account whose owner would then lose the way to it (T29).
+ */
 export function serviceAccountView(book, service, acct) {
   assertAcct(acct);
   const hold = holdState(book, acct, service);
   const year = book.now() - 365 * 86_400_000;
-  return { account: acct, ...hold, ...(hold.held_microdollars > 0
+  return { account: acct, ...hold, ...(service === IDENTITY_SERVICE ? { holds_money: holdsMoney(book, acct) } : {}), ...(hold.held_microdollars > 0
     ? { topups_12mo_microdollars: Math.max(recentTopups(book, acct, year), 0) } : {}) };
 }
 

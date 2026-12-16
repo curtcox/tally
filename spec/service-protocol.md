@@ -75,6 +75,11 @@ eligible until its money leaves. A successful response omitting the field revoke
 services caching it MUST clear the total and use their base tier. A temporary request failure
 does not itself mean revocation.
 
+`holds_money` (boolean) says whether the account holds any money at all: its balance, or an
+allowance for any service. Only the service that issues the ledger's identities (`dba`) gets it,
+so that it never closes an account that still holds money; for every other service the field MUST
+be absent. It gives no amount and names no service.
+
 ## Related protocols
 
 Paid sign-ups (`POST /v1/service/signups`) have a separate [protocol](paid-signups.md) and

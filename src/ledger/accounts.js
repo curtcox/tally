@@ -44,6 +44,8 @@ export const holdAccount = (acct, service) => `hold:${assertAcct(acct)}:${assert
 export const revenueAccount = service => `revenue:${assertServiceId(service)}`;
 /** tally's own id. No service may register it: only top-up fees reach `revenue:tally`. */
 export const LEDGER_SERVICE = 'tally';
+/** devicebasedauth.org's service id: it issues the identities accounts belong to (T10, T29). */
+export const IDENTITY_SERVICE = 'dba';
 export const TOPUP_FEES = `revenue:${LEDGER_SERVICE}`;
 export const openingAccount = service => `opening:${assertServiceId(service)}`;
 
