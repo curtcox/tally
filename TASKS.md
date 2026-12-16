@@ -64,12 +64,13 @@ its deviation from AGENTS.md in the same commit.
     DBA src/api/signup.js and frontend/js/signup.js (quoted total); SubEtha apps/site/src/tools.ts, apps/site/src/web.ts, docs/legal/terms.md, docs/pricing.md, pricing/src/generate.ts; hashbin frontend/docs/deposits.html, docs/business/pricing.org. Ask the owner before changing SubEtha's terms.
     Owner approved 2026-12-15: update DBA, SubEtha (terms included) and hashbin, pushing to their main.
     Live and checked 2026-12-15: DBA 4e58fe4 (sign-up quote reads tally's prices; 503 rather than a guess), hashbin a0e8e73, SubEtha ed41450 (terms, pricing, console, calculator).
-  - [ ] Create the Stripe fee products and switch the top-up fee on ^topup-fee-on who:curt after:fee-disclosures after:cronly-fee-wording needs:ops
+  - [x] Create the Stripe fee products and switch the top-up fee on ^topup-fee-on who:curt after:fee-disclosures after:cronly-fee-wording needs:ops done:2026-12-15
     Steps in docs/FIXED_COSTS.md: test product and preview Checkout first, then the live product and TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID.
     2026-12-15: test product created, preview deployed with the fee on (/v1/prices shows 5%, $5 cap; production still null). Left: a signed-in test Checkout on the preview, then the live product and the owner's go-ahead.
     Signed-in $5 test Checkout on the preview shows 5.00 + 0.47 + 0.25 = $5.72. Not paid. Left: the live product and the owner's go-ahead.
     Owner said to switch it on, 2026-12-15: live product created, TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID set, production deployed.
     Verified live at e2703fa: /v1/prices shows 5% with a $5 cap, DBA quotes it, and a live $5 Checkout opened at $5.72 with all three lines (closed unpaid). Left: look at the books after the first paid top-up. Ready for the owner to tick.
+    Validated 2026-12-15 and ticked on the owner's word: /v1/prices publishes 5% with a $5 cap, the live Stripe product is active and the production deploy carries its id. The earlier unpaid $5 Checkout showed all three lines. The first paid top-up is checked under first-topup-check.
   Apple Developer ($99 a year) added on the owner's word: $236.50 a year so far. Still needed from the owner: Twilio's monthly amount.
   - [x] Name the top-up fee in cronly's terms and getting-started page ^cronly-fee-wording who:claude needs:docs done:2026-12-15
     Found while doing fee-disclosures, which covered the other three. frontend/terms.html says only the card payment cost is non-refundable; docs/pages/index.md says only card costs are shown on top. Ask the owner first.
@@ -79,6 +80,10 @@ its deviation from AGENTS.md in the same commit.
     The test Checkout offers Klarna, Cash App Pay and crypto as well as cards, and promises 1.5% to Stripe Climate. tally charges 2.9% + 30¢ whatever is used; Stripe lists Klarna at 5.99% + 30¢. Nothing in src/ limits the methods. Check the live settings, then choose: cards only (and wallets), and whether to keep the Climate contribution.
     Live settings read 2026-12-15, nothing changed: payment methods are right (cards, Apple Pay, Google Pay and Link only; Klarna, Cash App Pay and crypto are off). The 1.5% Stripe Climate commitment is on, and no price covers it. Owner to choose: end it, keep it as the owner's own cost, or price it in.
     Owner decided 2026-12-15 to end the Climate commitment; done, and the live page reads paused. Live methods are cards, Apple Pay, Google Pay and Link, so nothing known is left uncovered. Ready for the owner to tick.
+    Checked 2026-12-15, not ticked: Climate reads paused, only cards, Apple Pay, Google Pay and Link are on, and past US payments cost exactly 2.9% + 30¢. But Stripe adds 1.5% for a card issued abroad, and nothing in tally covers or blocks that. Owner to choose.
+  - [ ] Check the books after the first paid top-up with the fee ^first-topup-check who:curt needs:ops #external
+    The fee's posting from a real webhook is covered only by tests so far. Compare Stripe's actual fee with the card cost charged, and the fee with revenue:tally.
+  Twilio read 2026-12-15: $4.20 a month, flat all year (three numbers and one emergency-calling line). But the numbers are set up for ElevenLabs voice agents, and SubEtha's production has no Twilio secrets, so it may not be SubEtha's bill. Owner to say.
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
