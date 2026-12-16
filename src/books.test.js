@@ -101,6 +101,6 @@ describe('reserve and costs', () => {
 
   it('publishes the same bills in the prices', async () => {
     expect((await t.call('GET', '/v1/prices')).body.costs.fixed).toEqual(FIXED_COSTS);
-    expect(annualFixedCosts()).toBe(236_500_000);
+    expect(annualFixedCosts()).toBe(286_900_000);
   });
 });

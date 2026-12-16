@@ -76,14 +76,16 @@ its deviation from AGENTS.md in the same commit.
     Found while doing fee-disclosures, which covered the other three. frontend/terms.html says only the card payment cost is non-refundable; docs/pages/index.md says only card costs are shown on top. Ask the owner first.
     Owner approved 2026-12-15: update cronly, pushing to its main.
     Live and checked 2026-12-15: cronly 7679550 (terms and getting-started page).
-  - [ ] Make the card cost cover what Checkout really costs ^checkout-real-cost who:curt needs:decide
+  - [x] Make the card cost cover what Checkout really costs ^checkout-real-cost who:curt needs:decide done:2026-12-16
     The test Checkout offers Klarna, Cash App Pay and crypto as well as cards, and promises 1.5% to Stripe Climate. tally charges 2.9% + 30¢ whatever is used; Stripe lists Klarna at 5.99% + 30¢. Nothing in src/ limits the methods. Check the live settings, then choose: cards only (and wallets), and whether to keep the Climate contribution.
     Live settings read 2026-12-15, nothing changed: payment methods are right (cards, Apple Pay, Google Pay and Link only; Klarna, Cash App Pay and crypto are off). The 1.5% Stripe Climate commitment is on, and no price covers it. Owner to choose: end it, keep it as the owner's own cost, or price it in.
     Owner decided 2026-12-15 to end the Climate commitment; done, and the live page reads paused. Live methods are cards, Apple Pay, Google Pay and Link, so nothing known is left uncovered. Ready for the owner to tick.
     Checked 2026-12-15, not ticked: Climate reads paused, only cards, Apple Pay, Google Pay and Link are on, and past US payments cost exactly 2.9% + 30¢. But Stripe adds 1.5% for a card issued abroad, and nothing in tally covers or blocks that. Owner to choose.
+    Owner decided 2026-12-16: keep 2.9% + 30¢ and absorb the 1.5% on cards issued abroad (DECISIONS T28), so US payers are never charged more than their card costs. Climate is paused and only card-priced methods are on.
   - [ ] Check the books after the first paid top-up with the fee ^first-topup-check who:curt needs:ops #external
     The fee's posting from a real webhook is covered only by tests so far. Compare Stripe's actual fee with the card cost charged, and the fee with revenue:tally.
   Twilio read 2026-12-15: $4.20 a month, flat all year (three numbers and one emergency-calling line). But the numbers are set up for ElevenLabs voice agents, and SubEtha's production has no Twilio secrets, so it may not be SubEtha's bill. Owner to say.
+  Owner decided 2026-12-16 that Twilio is SubEtha's: $50.40 a year published, $286.90 in all. Every known bill is in. Ready for the owner to tick; then remove the deviation in AGENTS.md.
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.

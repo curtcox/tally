@@ -168,9 +168,8 @@ it here once approved (PRINCIPLES.md §13).
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
-- **§4.2.2a** The top-up fee is charged from 2026-12-15 (DECISIONS T27), but Twilio's bill is missing
-  from the published fixed costs (`docs/FIXED_COSTS.md`). Plan: the owner gives its amount. Task:
-  `^topup-fee`.
+- **§4.2.2a** The top-up fee is charged (DECISIONS T27) and every known bill is published
+  (`docs/FIXED_COSTS.md`). Plan: the owner signs off, and this entry goes. Task: `^topup-fee`.
 - **§4.1.7** Nothing reconciles meters against the invoice. The per-operation costs, settlement
   included, are measured into `src/costs.js` by row counts on the real schema, but have not been
   checked against a bill. Plan: schedule monthly reconciliation against the Cloudflare invoice.

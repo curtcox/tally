@@ -7,6 +7,7 @@
 /**
  * The card processor's fee, which the payer covers on top of the credit (DECISIONS T3): Stripe's
  * list price for a US card, 2.9% + 30¢. Checked against Stripe's published pricing when it changes.
+ * Stripe takes 1.5% more for a card issued abroad; tally absorbs that (DECISIONS T28).
  */
 export const CARD_COST = Object.freeze({ processor: 'stripe', per_mille: 29, fixed_cents: 30 });
 

@@ -6,7 +6,7 @@ The recurring bills behind tally and the services it keeps, checked on 2026-12-1
 
 ## Verified bills
 
-All but the last were read on the provider's own billing or registrar page, with auto-renewal on.
+All but Apple's were read on the provider's own billing or registrar page; domains have auto-renewal on.
 
 | Bill | Belongs to | A year | Evidence |
 |------|------------|--------|----------|
@@ -20,7 +20,8 @@ All but the last were read on the provider's own billing or registrar page, with
 | `cronly.org` | cronly | $11.20 | Registrar renewal price |
 | `subetha.us` | subetha | $6.50 | Registrar renewal price |
 | Apple Developer Program | subetha | $99.00 | The owner confirmed on 2026-12-15 that it is billed; the amount is Apple's US list price |
-| **Total so far** | | **$236.50** | $60.00 shared, $176.50 for single services. Twilio is still to add |
+| Twilio phone numbers | subetha | $50.40 | Twilio's usage page for November 2026: three numbers at $1.15 and one emergency-calling line at $0.75, $4.20 in all. Its chart shows the same for every month since January. The owner attributed it to SubEtha on 2026-12-16 |
+| **Total** | | **$286.90** | $60.00 shared, $226.90 for single services |
 
 Two free plans are confirmed: Clerk is on its free Hobby plan, for every application in the
 workspace ($0.00 upcoming invoice), and Cloudflare's December 2026 usage was within the plan's
@@ -28,7 +29,6 @@ allowances on the day of the check ($0.00).
 
 ## Left out, and why
 
-- **Amount not known yet:** Twilio, for SubEtha. The owner confirmed on 2026-12-15 that it is billed.
 - **Planned, not billed:** SubEtha's cost file also lists Clerk Pro, but Clerk is on the free plan.
 - **Not a separate bill:** Cloudflare Containers are used within Workers Paid and have
   [no base fee of their own](https://developers.cloudflare.com/containers/platform/pricing/).
@@ -53,9 +53,11 @@ $5.00.**
 | $100.00 | $5.00 | $3.45 | $108.45 |
 | $1,000.00 | $5.00 | $30.33 | $1,035.33 |
 
-The card cost covers Stripe's 2.9% + 30¢ of the whole payment, the fee included.
+The card cost covers Stripe's 2.9% + 30¢ of the whole payment, the fee included. Stripe takes another
+1.5% when the card was issued outside the US. tally absorbs that (DECISIONS T28): about 9¢ on a $5.00
+top-up and $15.50 on $1,000.00.
 
-At 5%, bills of $236.50 a year are covered by $4,730 of top-ups, or more where payments reach the
+At 5%, bills of $286.90 a year are covered by $5,738 of top-ups, or more where payments reach the
 cap. A flat fee would take most from the smallest top-ups, and the cap is there because the bills
 don't grow with a payment's size. Review the rate each quarter against the
 [published books](https://tally.devicebasedauth.org/books).

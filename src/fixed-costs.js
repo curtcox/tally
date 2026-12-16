@@ -23,7 +23,8 @@ export const FIXED_COSTS = Object.freeze({
     yearly('hashbin', 'hashbin.us', 6_500_000),
     yearly('cronly', 'cronly.org', 11_200_000),
     yearly('subetha', 'subetha.us', 6_500_000),
-    yearly('subetha', 'Apple Developer Program', 99_000_000)
+    yearly('subetha', 'Apple Developer Program', 99_000_000),
+    Object.freeze({ service: 'subetha', name: 'Twilio phone numbers ($4.20 a month)', annual_microdollars: 50_400_000, billed: 'monthly' })
   ])
 });
 
