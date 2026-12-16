@@ -282,3 +282,5 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
   Owner-approved fix binds raw user requests and original parameters before the processor, atomically reserves agent caps and permanently replays successful replies. Unknown pending outcomes stop after 23 hours. Retained Checkout records are exported and disclosed; recovery/concurrency vectors and append-only tests pass.
 - [x] Tell DBA, and only DBA, whether an account holds any money (DECISIONS T29) ^holds-money who:claude needs:js done:2026-12-16
   holds_money in GET /v1/service/accounts/{account} for the dba service only; src/ledger/holds-money.test.js; spec, vector, privacy page. For DBA ^dormant-signup-accounts (owner approved 2026-12-16)
+- [ ] Consider letting people transfer balance to each other, after legal advice ^balance-transfers needs:decide who:curt !low
+  Owner 2026-12-16 (asked in session): moved here from hashbin.org B5. Stolen cards, chargebacks and money-transmission rules are the open questions
