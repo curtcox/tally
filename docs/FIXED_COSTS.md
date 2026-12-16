@@ -65,19 +65,19 @@ don't grow with a payment's size. Review the rate each quarter against the
 
 ### Turning it on
 
-The fee is charged only where `STRIPE_TOPUP_FEE_PRODUCT_ID` is set, so deploying the code changes no
-price. In order:
+The fee is charged only where `STRIPE_TOPUP_FEE_PRODUCT_ID` is set. It was switched on in production
+on 2026-12-15, in this order:
 
-1. The services' own pages must not promise otherwise. Done on 2026-12-15 for DBA (its sign-up
-   quote reads the fee from `GET /v1/prices`), SubEtha, hashbin and
-   cronly.
-2. Create a Stripe product named "Fixed cost fee" in test mode, set
-   `TALLY_STRIPE_TEST_TOPUP_FEE_PRODUCT_ID` and run the *Deploy Stripe preview* workflow. Done on
-   2026-12-15: the preview charges the fee and production does not. A $5 test Checkout
-   there showed $5.00 credit, $0.47 card cost and $0.25 fee, $5.72 in all. It was not paid, so the
-   fee's posting from a real webhook is covered only by tests.
-3. Do the same in live mode with `TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID` in GitHub's `production`
-   environment, and deploy.
-4. Each service then takes its fixed costs out of its action prices, so nobody pays them twice.
+1. The services' own pages stopped promising otherwise: DBA (its sign-up quote reads the fee from
+   `GET /v1/prices`), SubEtha, hashbin and cronly.
+2. A Stripe product named "Fixed cost fee" in test mode, `TALLY_STRIPE_TEST_TOPUP_FEE_PRODUCT_ID` and
+   the *Deploy Stripe preview* workflow. A $5 test Checkout showed $5.00 credit, $0.47 card cost and
+   $0.25 fee, $5.72 in all. It was not paid, so the fee's posting from a real webhook is covered
+   only by tests until the first top-up.
+3. The same in live mode, with `TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID` in GitHub's `production`
+   environment, and a deploy.
+
+Still to do: each service takes its fixed costs out of its action prices (their `^fixed-costs`
+tasks), so nobody pays them twice.
 
 To turn it off, clear the variable and deploy. Payments already started keep the price they quoted.

@@ -14,7 +14,7 @@ not a completed review.
   Twilio is billed too, and its amount is still to add.
 - **Reserve:** the owner confirmed $0 held, against $1,660 before any service obligations. The
   obligations are bounded at 78.2% of what the services settle.
-- **Prices:** the owner approved a top-up fee of 5%, at most $5.00. It is built and not yet switched on.
+- **Prices:** the owner approved a top-up fee of 5%, at most $5.00. It was switched on the same day.
 - **Next review:** January 2027, by the owner.
 
 ## Reconciliations

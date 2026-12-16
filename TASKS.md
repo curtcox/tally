@@ -68,6 +68,7 @@ its deviation from AGENTS.md in the same commit.
     Steps in docs/FIXED_COSTS.md: test product and preview Checkout first, then the live product and TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID.
     2026-12-15: test product created, preview deployed with the fee on (/v1/prices shows 5%, $5 cap; production still null). Left: a signed-in test Checkout on the preview, then the live product and the owner's go-ahead.
     Signed-in $5 test Checkout on the preview shows 5.00 + 0.47 + 0.25 = $5.72. Not paid. Left: the live product and the owner's go-ahead.
+    Owner said to switch it on, 2026-12-15: live product created, TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID set, production deployed.
   Apple Developer ($99 a year) added on the owner's word: $236.50 a year so far. Still needed from the owner: Twilio's monthly amount.
   - [x] Name the top-up fee in cronly's terms and getting-started page ^cronly-fee-wording who:claude needs:docs done:2026-12-15
     Found while doing fee-disclosures, which covered the other three. frontend/terms.html says only the card payment cost is non-refundable; docs/pages/index.md says only card costs are shown on top. Ask the owner first.
