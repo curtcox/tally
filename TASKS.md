@@ -67,11 +67,14 @@ its deviation from AGENTS.md in the same commit.
   - [ ] Create the Stripe fee products and switch the top-up fee on ^topup-fee-on who:curt after:fee-disclosures after:cronly-fee-wording needs:ops
     Steps in docs/FIXED_COSTS.md: test product and preview Checkout first, then the live product and TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID.
     2026-12-15: test product created, preview deployed with the fee on (/v1/prices shows 5%, $5 cap; production still null). Left: a signed-in test Checkout on the preview, then the live product and the owner's go-ahead.
+    Signed-in $5 test Checkout on the preview shows 5.00 + 0.47 + 0.25 = $5.72. Not paid. Left: the live product and the owner's go-ahead.
   Apple Developer ($99 a year) added on the owner's word: $236.50 a year so far. Still needed from the owner: Twilio's monthly amount.
   - [x] Name the top-up fee in cronly's terms and getting-started page ^cronly-fee-wording who:claude needs:docs done:2026-12-15
     Found while doing fee-disclosures, which covered the other three. frontend/terms.html says only the card payment cost is non-refundable; docs/pages/index.md says only card costs are shown on top. Ask the owner first.
     Owner approved 2026-12-15: update cronly, pushing to its main.
     Live and checked 2026-12-15: cronly 7679550 (terms and getting-started page).
+  - [ ] Make the card cost cover what Checkout really costs ^checkout-real-cost who:curt needs:decide
+    The test Checkout offers Klarna, Cash App Pay and crypto as well as cards, and promises 1.5% to Stripe Climate. tally charges 2.9% + 30¢ whatever is used; Stripe lists Klarna at 5.99% + 30¢. Nothing in src/ limits the methods. Check the live settings, then choose: cards only (and wallets), and whether to keep the Climate contribution.
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.

@@ -73,8 +73,9 @@ price. In order:
    cronly.
 2. Create a Stripe product named "Fixed cost fee" in test mode, set
    `TALLY_STRIPE_TEST_TOPUP_FEE_PRODUCT_ID` and run the *Deploy Stripe preview* workflow. Done on
-   2026-12-15: the preview charges the fee and production does not. Still to do: check a signed-in
-   Checkout there.
+   2026-12-15: the preview charges the fee and production does not. A $5 test Checkout
+   there showed $5.00 credit, $0.47 card cost and $0.25 fee, $5.72 in all. It was not paid, so the
+   fee's posting from a real webhook is covered only by tests.
 3. Do the same in live mode with `TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID` in GitHub's `production`
    environment, and deploy.
 4. Each service then takes its fixed costs out of its action prices, so nobody pays them twice.
