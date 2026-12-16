@@ -66,6 +66,7 @@ its deviation from AGENTS.md in the same commit.
     Live and checked 2026-12-15: DBA 4e58fe4 (sign-up quote reads tally's prices; 503 rather than a guess), hashbin a0e8e73, SubEtha ed41450 (terms, pricing, console, calculator).
   - [ ] Create the Stripe fee products and switch the top-up fee on ^topup-fee-on who:curt after:fee-disclosures after:cronly-fee-wording needs:ops
     Steps in docs/FIXED_COSTS.md: test product and preview Checkout first, then the live product and TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID.
+    2026-12-15: test product created, preview deployed with the fee on (/v1/prices shows 5%, $5 cap; production still null). Left: a signed-in test Checkout on the preview, then the live product and the owner's go-ahead.
   Apple Developer ($99 a year) added on the owner's word: $236.50 a year so far. Still needed from the owner: Twilio's monthly amount.
   - [x] Name the top-up fee in cronly's terms and getting-started page ^cronly-fee-wording who:claude needs:docs done:2026-12-15
     Found while doing fee-disclosures, which covered the other three. frontend/terms.html says only the card payment cost is non-refundable; docs/pages/index.md says only card costs are shown on top. Ask the owner first.

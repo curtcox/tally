@@ -71,8 +71,10 @@ price. In order:
 1. The services' own pages must not promise otherwise. Done on 2026-12-15 for DBA (its sign-up
    quote reads the fee from `GET /v1/prices`), SubEtha, hashbin and
    cronly.
-2. Create a Stripe product named "Fixed cost fee" in test mode. Set
-   `TALLY_STRIPE_TEST_TOPUP_FEE_PRODUCT_ID` and check a Checkout on the preview.
+2. Create a Stripe product named "Fixed cost fee" in test mode, set
+   `TALLY_STRIPE_TEST_TOPUP_FEE_PRODUCT_ID` and run the *Deploy Stripe preview* workflow. Done on
+   2026-12-15: the preview charges the fee and production does not. Still to do: check a signed-in
+   Checkout there.
 3. Do the same in live mode with `TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID` in GitHub's `production`
    environment, and deploy.
 4. Each service then takes its fixed costs out of its action prices, so nobody pays them twice.
