@@ -76,6 +76,7 @@ its deviation from AGENTS.md in the same commit.
   - [ ] Make the card cost cover what Checkout really costs ^checkout-real-cost who:curt needs:decide
     The test Checkout offers Klarna, Cash App Pay and crypto as well as cards, and promises 1.5% to Stripe Climate. tally charges 2.9% + 30¢ whatever is used; Stripe lists Klarna at 5.99% + 30¢. Nothing in src/ limits the methods. Check the live settings, then choose: cards only (and wallets), and whether to keep the Climate contribution.
     Live settings read 2026-12-15, nothing changed: payment methods are right (cards, Apple Pay, Google Pay and Link only; Klarna, Cash App Pay and crypto are off). The 1.5% Stripe Climate commitment is on, and no price covers it. Owner to choose: end it, keep it as the owner's own cost, or price it in.
+    Owner decided 2026-12-15 to end the Climate commitment; done, and the live page reads paused. Live methods are cards, Apple Pay, Google Pay and Link, so nothing known is left uncovered. Ready for the owner to tick.
 - [x] Payments provider interface with provider-neutral account names ^payments-adapter needs:decide who:curt done:2026-12-15
   §3.3.2. `src/api/user.js` calls Stripe directly, and Stripe names are built into the ledger (`stripe:clearing`, `stripe:fees`, `system:stripe`).
   Plan: owner to decide.
