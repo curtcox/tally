@@ -60,7 +60,7 @@ its deviation from AGENTS.md in the same commit.
   Owner approved 2026-12-15 (asked in session): 5% of credit, at most $5.00, rounded up to a cent, built and deployed live. Owner says both Twilio and Apple Developer bill today; Twilio's amount is still needed.
   - [x] Build the approved top-up fee ^topup-fee-build who:claude needs:js done:2026-12-15
     5% of credit, at most $5.00, own Checkout line and own account revenue:tally (DECISIONS T27); top-ups, paid sign-ups and auto-recharge; live quote on the page. Off until STRIPE_TOPUP_FEE_PRODUCT_ID is set. 452 tests, 46 user and 20 signup vectors and the workerd e2e pass.
-  - [ ] Correct the services' pages that say or quote a top-up without tally's fee ^fee-disclosures who:claude needs:js,decide
+  - [ ] Correct the services' pages that say or quote a top-up without tally's fee ^fee-disclosures who:claude needs:js
     DBA src/api/signup.js and frontend/js/signup.js (quoted total); SubEtha apps/site/src/tools.ts, apps/site/src/web.ts, docs/legal/terms.md, docs/pricing.md, pricing/src/generate.ts; hashbin frontend/docs/deposits.html, docs/business/pricing.org. Ask the owner before changing SubEtha's terms.
   - [ ] Create the Stripe fee products and switch the top-up fee on ^topup-fee-on who:curt after:fee-disclosures needs:ops
     Steps in docs/FIXED_COSTS.md: test product and preview Checkout first, then the live product and TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID.
