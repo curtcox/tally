@@ -284,4 +284,5 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
   holds_money in GET /v1/service/accounts/{account} for the dba service only; src/ledger/holds-money.test.js; spec, vector, privacy page. For DBA ^dormant-signup-accounts (owner approved 2026-12-16)
 - [ ] Consider letting people transfer balance to each other, after legal advice ^balance-transfers needs:decide who:curt !low
   Owner 2026-12-16 (asked in session): moved here from hashbin.org B5. Stolen cards, chargebacks and money-transmission rules are the open questions
-- [/] Spend-only service credit: a service can mark credit into an allowance that the user can spend there but never withdraw, move or refund ^spend-only-credit who:claude
+- [x] Spend-only service credit: a service can mark credit into an allowance that the user can spend there but never withdraw, move or refund ^spend-only-credit who:claude done:2026-12-19
+  POST /v1/service/credits takes spend_only with into allowance (T30): spent first, never withdrawn, moved or refunded, and marked again when a service returns it. src/ledger/spend-only.js, guard in Book.post, vector credit-spend-only, a property test; npm test 468, lint and test:e2e pass.

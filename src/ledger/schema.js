@@ -5,7 +5,7 @@
  * append-only. Triggers refuse every UPDATE and DELETE, so no code path, including a buggy one,
  * can edit what was posted. Mistakes are corrected with reversing or compensating entries.
  *
- * Operational tables (`services`, `leases`, `withdrawals`, `allowance_rules`, `account_flags`)
+ * Operational tables (`services`, `leases`, `spend_only`, `withdrawals`, `allowance_rules`, `account_flags`)
  * hold configuration and state, never money. A balance changes only by appending entries.
  */
 import { CLEARING, FEES, LEDGER_SERVICE, TOPUP_FEES } from './accounts.js';
@@ -57,6 +57,12 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS leases (
      account TEXT NOT NULL, service TEXT NOT NULL, leased INTEGER NOT NULL CHECK (leased >= 0),
      expires_at INTEGER NOT NULL, PRIMARY KEY (account, service)
+   ) WITHOUT ROWID`,
+  // How much of a hold is spend-only credit (spend-only.js, T30), and what was spent of it and since.
+  `CREATE TABLE IF NOT EXISTS spend_only (
+     account TEXT NOT NULL, service TEXT NOT NULL, locked INTEGER NOT NULL CHECK (locked >= 0),
+     locked_spent INTEGER NOT NULL CHECK (locked_spent >= 0), own_spent INTEGER NOT NULL CHECK (own_spent >= 0),
+     PRIMARY KEY (account, service)
    ) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS withdrawals (
      id TEXT PRIMARY KEY, account TEXT NOT NULL, service TEXT NOT NULL, target TEXT NOT NULL,

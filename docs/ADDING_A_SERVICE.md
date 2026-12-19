@@ -109,6 +109,9 @@ Put the key in the service's `.dev.vars`.
      can be spent there at once; without it the credit goes to the user's balance.
 8. **Pay a user from revenue** (a sale's proceeds, an invite's credit) with `service_credit`
    too. Settle the buyer's charge first (`meter.flush`), so the revenue is there to pay from.
+   For credit the user may spend with you but never cash out, add `into: "allowance"` and
+   `spend_only: true` (T30). Always return unused reservations into the allowance, not the
+   balance, so that tally can mark that part spend-only again.
 9. **Show the user's money** from `meter.state(acct).allowance_microdollars` (refresh with
    `meter.refresh` when the user is looking: money added in tally tells the service nothing). Link
    to tally for anything else.

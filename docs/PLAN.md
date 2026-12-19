@@ -399,7 +399,7 @@ user tops up ─► user:A ──allocate──► hold:A:S ──settle (batche
 |-------|---------|
 | `POST /v1/service/leases` `{ account, want_microdollars }` | sync: applies the auto rule if needed; returns hold, lease, `withdrawal_pending` |
 | `POST /v1/service/settlements` `[{ account, amount_microdollars, settlement_id, lease_want, ack_withdrawal }]` | **batch of users in one request**; per-user result |
-| `POST /v1/service/credits` `{ account, amount_microdollars, reason, into? }` | `service_credit`; `into: "allowance"` pays `hold:<account>:<service>` instead of the balance |
+| `POST /v1/service/credits` `{ account, amount_microdollars, reason, into?, spend_only? }` | `service_credit`; `into: "allowance"` pays `hold:<account>:<service>` instead of the balance |
 | `GET /v1/service/accounts/{acct}` | lease; top-ups if funded (T13); DBA: `holds_money` (T29) |
 | `POST /v1/service/signups` `{ account, credit_microdollars, return_url }` | Paid sign-up (T14): a Checkout for an account tally has never seen; the webhook books the top-up and moves the whole credit into `hold:<account>:<service>` in the same transaction |
 

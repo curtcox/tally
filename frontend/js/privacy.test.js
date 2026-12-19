@@ -24,5 +24,5 @@ it('loads nothing from anywhere else, as it says', () => {
 it('was written for the tables the ledger has', () => {
   const tables = makeLedger().book.rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map(r => r.name).sort();
   expect(tables).toEqual(['account_flags', 'accounts', 'agent_topups', 'allowance_rules', 'archives', 'entries', 'idempotency', 'leases', 'payments',
-    'recharge_attempts', 'recharge_rules', 'refunds', 'saved_cards', 'services', 'txns', 'withdrawals']);
+    'recharge_attempts', 'recharge_rules', 'refunds', 'saved_cards', 'services', 'spend_only', 'txns', 'withdrawals']);
 });

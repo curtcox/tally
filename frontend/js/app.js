@@ -63,7 +63,7 @@ async function loadStatement(append = false) {
   for (const h of s.holds) {
     const row = document.createElement('tr');
     const rule = h.rule ? `to ${formatDollars(h.rule.refill_to)} below ${formatDollars(h.rule.when_below)}` : 'off';
-    row.append(text('td', h.service), text('td', formatDollars(h.held_microdollars), 'num'), text('td', formatDollars(h.leased_microdollars), 'num'), text('td', rule), text('td', h.withdrawal_pending ? 'withdrawal waiting for the service' : ''));
+    row.append(text('td', h.service), text('td', formatDollars(h.held_microdollars), 'num'), text('td', formatDollars(h.leased_microdollars), 'num'), text('td', rule), text('td', [h.withdrawal_pending && 'withdrawal waiting for the service', h.spend_only_microdollars && `${formatDollars(h.spend_only_microdollars)} is credit you can only spend there`].filter(Boolean).join('; ')));
     holds.append(row);
   }
   if (!s.holds.length) holds.append(Object.assign(text('td', 'No allowances yet.'), { colSpan: 5 }));

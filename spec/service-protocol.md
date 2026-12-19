@@ -61,9 +61,15 @@ Errors are `{ error, code, ... }`. Receivers MUST ignore fields they do not know
 
 ## `POST /v1/service/credits`
 
-`{ account, amount_microdollars, reason?, into? }` pays a user from the service's own revenue, into
+`{ account, amount_microdollars, reason?, into?, spend_only? }` pays a user from the service's own revenue, into
 their balance or, with `into: "allowance"`, their hold for this service. More than the service has
 earned is `402`.
+
+`spend_only: true` marks credit the user can spend at this service but never take out. It needs
+`into: "allowance"`; without it the request is `400`. The ledger MUST refuse any withdrawal or move
+that would reach it (`402`), MUST settle it before the user's other money, and MUST mark it again
+when the service gives it back as ordinary credit into the allowance. A view of the hold has
+`spend_only_microdollars` while there is any.
 
 ## `GET /v1/service/accounts/{account}`
 

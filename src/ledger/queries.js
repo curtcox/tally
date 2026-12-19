@@ -4,6 +4,7 @@
  */
 import { assertAcct, userAccount, IDENTITY_SERVICE } from './accounts.js';
 import { holdState } from './allowances.js';
+import { spendOnlyProblems } from './spend-only.js';
 import { refundable, payments } from './payments.js';
 import { frozen, transferable, recentTopups } from './transfers.js';
 import { rechargeState } from './recharge.js';
@@ -94,7 +95,7 @@ export function trialBalance(book) {
  * - the whole book and every transaction sum to zero;
  * - every account's latest `balance_after` equals the sum of its entries;
  * - no constrained account (`user`, `hold`, `revenue`) is negative;
- * - every lease is within its hold.
+ * - every lease, and all spend-only credit, is within its hold.
  */
 export function checkBooks(book) {
   const problems = [];
@@ -118,5 +119,6 @@ export function checkBooks(book) {
   for (const l of book.rows(
     "SELECT l.account, l.service, l.leased, COALESCE((SELECT balance_after FROM entries e WHERE e.account_id = 'hold:' || l.account || ':' || l.service ORDER BY seq DESC LIMIT 1), 0) AS held FROM leases l WHERE l.leased > 0"
   )) if (l.leased > l.held) problems.push(`lease ${l.account}/${l.service} ${l.leased} exceeds hold ${l.held}`);
+  problems.push(...spendOnlyProblems(book));
   return { ok: problems.length === 0, problems };
 }

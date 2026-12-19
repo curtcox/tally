@@ -16,6 +16,7 @@ import { bindPaymentProvider } from '../ledger/payment-provider.js';
 import { LedgerError, assert } from '../ledger/errors.js';
 import { registerService, serviceByKeyHash, listServices, getService } from '../ledger/services.js';
 import { allocate, lease, processDueWithdrawals, requestWithdrawal, setRule, settle } from '../ledger/allowances.js';
+import { addSpendOnly, beforeReversal, returnedTo } from '../ledger/spend-only.js';
 import { transfer, setFrozen } from '../ledger/transfers.js';
 import { createRefund, recordDispute, recordExternalRefund, recordFailedRefund, recordProcessorFee, recordTopup } from '../ledger/payments.js';
 import { monthlyBooks } from '../ledger/books.js';
@@ -64,14 +65,18 @@ export const OPS = {
   lease: once((book, a) => { needs(a, 'service'); return lease(book, { id: a.principal.id }, a.account, a.want_microdollars ?? 0); }),
   // Each settlement in a batch is its own transaction (see settleBatch), so no outer one.
   settle: Object.assign((book, a) => { needs(a, 'service'); return settleBatch(book, a); }, { ownTransactions: true }),
-  // `into: 'allowance'` pays the user's allowance for this service instead of their balance.
+  // `into: 'allowance'` pays the user's allowance for this service instead of their balance. With
+  // `spend_only` the user can spend it there but never take it out (T30).
   service_credit: once((book, a) => {
     needs(a, 'service'); assertAcct(a.account); assertAmount(a.amount_microdollars);
     assert(a.into === undefined || a.into === 'balance' || a.into === 'allowance', 400, 'invalid_request', 'into is balance or allowance');
+    assert(a.spend_only === undefined || typeof a.spend_only === 'boolean', 400, 'invalid_request', 'spend_only is true or false');
+    assert(!a.spend_only || a.into === 'allowance', 400, 'invalid_request', 'Spend-only credit goes into the allowance');
     book.ensureAccount(userAccount(a.account));
     const to = a.into === 'allowance' ? holdAccount(a.account, a.principal.id) : userAccount(a.account);
     if (a.into === 'allowance') book.ensureAccount(to);
-    const posted = book.post({ kind: 'service_credit', principal: a.principal, memo: a.reason, legs: [{ account: revenueAccount(a.principal.id), amount: -a.amount_microdollars }, { account: to, amount: a.amount_microdollars }] });
+    const posted = book.post({ kind: 'service_credit', principal: a.principal, memo: a.reason, ...(a.spend_only ? { meta: { spend_only: true } } : {}), legs: [{ account: revenueAccount(a.principal.id), amount: -a.amount_microdollars }, { account: to, amount: a.amount_microdollars }] });
+    if (a.into === 'allowance') (a.spend_only ? addSpendOnly : returnedTo)(book, a.account, a.principal.id, a.amount_microdollars);
     return { txn_id: posted.txn_id };
   }),
   account_view: (book, a) => { needs(a, 'service'); return serviceAccountView(book, a.principal.id, a.account); },
@@ -128,7 +133,7 @@ export const OPS = {
       legs: [{ account: openingAccount(a.service), amount: -a.amount_microdollars }, { account: userAccount(a.account), amount: a.amount_microdollars }] });
     return { txn_id: posted.txn_id, balance_microdollars: book.balance(userAccount(a.account)) };
   }),
-  reversal: once((book, a) => { needs(a, 'operator'); return book.reverse(a.txn_id, a.principal, a.memo); }),
+  reversal: once((book, a) => { needs(a, 'operator'); beforeReversal(book, a.txn_id); return book.reverse(a.txn_id, a.principal, a.memo); }),
   refund_create: once((book, a) => { needs(a, 'operator'); return createRefund(book, a.principal, a); }),
   // A refund Stripe definitively refused: reverse the posting (no idempotency key; once per txn).
   refund_failed: (book, a) => { needs(a, 'operator'); return book.reverse(a.txn_id, a.principal, `Stripe refused refund ${a.refund_id}`); },

@@ -44,7 +44,7 @@ export yourself. The other side of a transaction (a service's revenue, say) isn'
 |-------|---------|
 | `opened_at`, `balance_microdollars`, `refundable_microdollars` | When the account opened, its free balance, and what can go back to your cards |
 | `frozen` | Why transfers are paused, or `null` |
-| `holds` | Each allowance: held, leased and waiting to be withdrawn, with its auto-refill `rule` |
+| `holds` | Each allowance: held, leased, waiting to be withdrawn and (if any) spend-only, with its auto-refill `rule` |
 | `payments` | Each card payment: credit, card cost, tally's top-up fee, what is unrefunded, and Stripe's ids |
 | `refunds` | Each refund; `reversed` means it failed or was undone, and the money came back |
 | `withdrawals` | Each withdrawal or move asked for, and what is still waiting |

@@ -30,7 +30,7 @@ const command = fc.oneof(
   fc.record({ t: fc.constant('withdraw'), acct, svc, amount }),
   fc.record({ t: fc.constant('move'), acct, from: svc, to: svc, amount }),
   fc.record({ t: fc.constant('transfer'), acct, to: acct, amount }),
-  fc.record({ t: fc.constant('credit'), acct, svc, amount, into: fc.constantFrom(undefined, 'balance', 'allowance') }),
+  fc.record({ t: fc.constant('credit'), acct, svc, amount, into: fc.constantFrom(undefined, 'balance', 'allowance', 'spend_only') }),
   fc.record({ t: fc.constant('rule'), acct, svc, refill: amount, below: fc.integer({ min: 0, max: 100 }), cap: amount }),
   fc.record({ t: fc.constant('refund'), pick: fc.nat(), amount }),
   fc.record({ t: fc.constant('external_refund'), pick: fc.nat(), amount }),
@@ -76,7 +76,7 @@ function run(commands) {
         case 'withdraw': write('withdraw', { principal: user(c.acct), service: c.svc, amount_microdollars: c.amount }); break;
         case 'move': write('move', { principal: user(c.acct), from: c.from, to: c.to, amount_microdollars: c.amount }); break;
         case 'transfer': write('transfer', { principal: user(c.acct), to: c.to, amount_microdollars: c.amount }); break;
-        case 'credit': write('service_credit', { principal: service(c.svc), account: c.acct, amount_microdollars: c.amount, into: c.into }); break;
+        case 'credit': write('service_credit', { principal: service(c.svc), account: c.acct, amount_microdollars: c.amount, ...(c.into === 'spend_only' ? { into: 'allowance', spend_only: true } : { into: c.into }) }); break;
         case 'rule': write('set_rule', { principal: user(c.acct), service: c.svc, refill_to: c.refill, when_below: Math.min(c.below, c.refill), max_per_month: c.cap }); break;
         case 'refund': if (payments.length) write('refund_create', { principal: OPERATOR, refund_id: `rf_${++n}`, payment_id: pickPayment(c.pick), amount_microdollars: c.amount }); break;
         case 'external_refund': if (payments.length) L.object.call('external_refund', { stripe_refund_id: `re_${++n}`, payment_intent: `pi_${pickPayment(c.pick)}`, amount_microdollars: c.amount }); break;
@@ -117,6 +117,20 @@ describe('ledger properties', () => {
 
   it('long sequences keep every invariant', () => {
     fc.assert(fc.property(fc.array(command, { minLength: 200, maxLength: 400 }), commands => { run(commands); }), { numRuns: 15 });
+  });
+
+  it('only money that was not spend-only credit ever leaves an allowance unspent', () => {
+    // An operator reversal undoes postings outside these flows, so it is left out here.
+    const flow = command.filter(c => c.t !== 'reverse');
+    fc.assert(fc.property(fc.array(flow, { minLength: 20, maxLength: 120 }), commands => {
+      const L = run(commands);
+      for (const a of ACCTS) for (const s of SERVICES) {
+        const total = where => L.book.row(`SELECT COALESCE(SUM(e.amount), 0) AS total FROM entries e JOIN txns t ON t.seq = e.seq WHERE e.account_id = ? AND ${where}`, `hold:${a}:${s}`).total;
+        const out = -total("t.kind IN ('withdraw', 'hold_move') AND e.amount < 0");
+        const ordinary = total("e.amount > 0 AND (t.meta IS NULL OR json_extract(t.meta, '$.spend_only') IS NULL)");
+        expect(out).toBeLessThanOrEqual(ordinary);
+      }
+    }), { numRuns: 150 });
   });
 
   it('revenue equals exactly what was settled less service credits and reversals', () => {

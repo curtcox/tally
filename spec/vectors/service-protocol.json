@@ -838,6 +838,178 @@
    ]
   },
   {
+   "id": "credit-spend-only",
+   "says": "Spend-only credit can be spent at the service but never withdrawn, even after the service took it and gave it back.",
+   "steps": [
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/dev/topups",
+     "body": {
+      "credit_microdollars": 10000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc",
+     "body": {
+      "amount_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 1000000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$svc-so-1",
+        "account": "$u",
+        "amount_microdollars": 1000000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/credits",
+     "body": {
+      "account": "$u",
+      "amount_microdollars": 1,
+      "spend_only": true
+     },
+     "expect": {
+      "status": 400
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/credits",
+     "body": {
+      "account": "$u",
+      "amount_microdollars": 300000,
+      "into": "allowance",
+      "spend_only": true
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "GET",
+     "path": "/v1/service/accounts/$u",
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 300000,
+       "spend_only_microdollars": 300000
+      }
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc/withdraw",
+     "body": {
+      "amount_microdollars": 1
+     },
+     "expect": {
+      "status": 402
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/leases",
+     "body": {
+      "account": "$u",
+      "want_microdollars": 300000
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/settlements",
+     "body": {
+      "items": [
+       {
+        "settlement_id": "$svc-so-2",
+        "account": "$u",
+        "amount_microdollars": 300000
+       }
+      ]
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "POST",
+     "path": "/v1/service/credits",
+     "body": {
+      "account": "$u",
+      "amount_microdollars": 300000,
+      "into": "allowance"
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "service:$svc",
+     "method": "GET",
+     "path": "/v1/service/accounts/$u",
+     "expect": {
+      "status": 200,
+      "body": {
+       "held_microdollars": 300000,
+       "spend_only_microdollars": 300000
+      }
+     }
+    },
+    {
+     "as": "user:$u",
+     "method": "POST",
+     "path": "/v1/allowances/$svc/withdraw",
+     "body": {
+      "amount_microdollars": 1
+     },
+     "expect": {
+      "status": 402
+     }
+    }
+   ]
+  },
+  {
    "id": "idempotency-key",
    "says": "A key with another body is refused; without a key a write is refused.",
    "steps": [

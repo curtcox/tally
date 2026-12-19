@@ -21,6 +21,7 @@ import { assert } from './errors.js';
 import { holdAccount, userAccount, assertServiceId, assertAcct } from './accounts.js';
 import { assertAmount, assertNonNegative, sum } from './money.js';
 import { getService } from './services.js';
+import { settledFrom, spendOnly } from './spend-only.js';
 
 const AUTO = Object.freeze({ type: 'system', id: 'auto' });
 
@@ -64,10 +65,12 @@ export function holdState(book, acct, service) {
   const hold = book.balance(holdAccount(acct, service));
   const lease = getLease(book, acct, service);
   const pending = sum(pendingWithdrawals(book, acct, service).map(w => w.remaining));
+  const locked = spendOnly(book, acct, service);
   return {
     service, held_microdollars: hold, leased_microdollars: lease.leased,
     lease_expires_at: lease.expires_at || null, withdrawal_pending: pending > 0,
-    pending_withdrawal_microdollars: pending, rule: getRule(book, acct, service)
+    pending_withdrawal_microdollars: pending, rule: getRule(book, acct, service),
+    ...(locked > 0 ? { spend_only_microdollars: locked } : {})
   };
 }
 
@@ -127,16 +130,16 @@ function autoRefill(book, acct, service, need) {
 /**
  * Runs the pending withdrawals of (acct, service) as far as the hold's unleased part allows. With
  * `revoke`, the lease is first set to 0: the service acknowledged, or its lease expired more than
- * the grace period ago. Returns the amount moved.
+ * the grace period ago. Spend-only credit never moves. Returns the amount moved.
  */
 function runWithdrawals(book, acct, service, { revoke = false } = {}) {
   const pending = pendingWithdrawals(book, acct, service);
   if (!pending.length) return 0;
   const lease = getLease(book, acct, service);
   if (revoke && lease.leased > 0) setLease(book, acct, service, 0, lease.expires_at);
-  const hold = holdAccount(acct, service); let moved = 0;
+  const hold = holdAccount(acct, service); const locked = spendOnly(book, acct, service); let moved = 0;
   for (const w of pending) {
-    const free = book.balance(hold) - getLease(book, acct, service).leased;
+    const free = book.balance(hold) - Math.max(getLease(book, acct, service).leased, locked);
     const amount = Math.min(w.remaining, Math.max(free, 0));
     if (amount > 0) {
       const toHold = w.target !== 'user';
@@ -146,7 +149,7 @@ function runWithdrawals(book, acct, service, { revoke = false } = {}) {
       moved += amount;
     }
     // Whatever the hold cannot cover any more (it was settled away) is dropped, not owed.
-    const remaining = book.balance(hold) === 0 ? 0 : w.remaining - amount;
+    const remaining = book.balance(hold) <= locked ? 0 : w.remaining - amount;
     book.sql.exec('UPDATE withdrawals SET remaining = ?, status = ? WHERE id = ?', remaining, remaining === 0 ? 'done' : 'pending', w.id);
   }
   return moved;
@@ -178,8 +181,9 @@ export function requestWithdrawal(book, principal, acct, service, amount, to = '
   assert(target !== holdAccount(acct, service), 400, 'invalid_target', 'Cannot move a hold into itself');
   const hold = book.balance(holdAccount(acct, service));
   const alreadyPending = sum(pendingWithdrawals(book, acct, service).map(w => w.remaining));
-  assert(amount <= hold - alreadyPending, 402, 'insufficient_funds', 'The hold does not have that much left to withdraw', {
-    required_microdollars: amount, available_microdollars: Math.max(hold - alreadyPending, 0)
+  const locked = spendOnly(book, acct, service); const available = Math.max(hold - alreadyPending - locked, 0);
+  assert(amount <= available, 402, 'insufficient_funds', locked > 0 ? `The hold does not have that much left to withdraw; part of it is credit that can only be spent at ${service}` : 'The hold does not have that much left to withdraw', {
+    required_microdollars: amount, available_microdollars: available, ...(locked > 0 ? { spend_only_microdollars: locked } : {})
   });
   const settings = getService(book, service); const lease = getLease(book, acct, service);
   const id = `wd_${book.row('SELECT COUNT(*) + 1 AS n FROM withdrawals').n}`;
@@ -248,6 +252,7 @@ export function settle(book, principalService, { account, amount_microdollars, l
   let txn_id = null;
   if (accepted > 0) {
     txn_id = book.post({ kind: 'settle', principal: { type: 'service', id: service }, legs: [{ account: hold, amount: -accepted }, { account: `revenue:${service}`, amount: accepted }] }).txn_id;
+    settledFrom(book, account, service, accepted);
     setLease(book, account, service, lease.leased - accepted, lease.expires_at);
   }
   if (ack_withdrawal) runWithdrawals(book, account, service, { revoke: true });

@@ -106,6 +106,13 @@ export class Book {
             account: leg.id, leased_microdollars: leased, available_microdollars: Math.max(after - leg.amount - leased, 0)
           });
         }
+        // Spend-only credit (T30) leaves a hold the same way: by being spent there.
+        const locked = this.row('SELECT locked FROM spend_only WHERE account = ? AND service = ?', leg.account.owner, leg.account.service)?.locked ?? 0;
+        if (after < locked) {
+          throw new LedgerError(409, 'spend_only', `Part of ${leg.id} is credit that can only be spent at ${leg.account.service}`, {
+            account: leg.id, spend_only_microdollars: locked, available_microdollars: Math.max(after - leg.amount - locked, 0)
+          });
+        }
       }
       return after;
     });

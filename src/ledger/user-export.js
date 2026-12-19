@@ -35,6 +35,7 @@ export const EXPORTED_TABLES = Object.freeze({
   payments: 'state.payments',
   refunds: 'state.refunds',
   leases: 'state.holds',
+  spend_only: 'state.holds[].spend_only_microdollars (what is left of it; spent credit is in history)',
   withdrawals: 'state.withdrawals',
   allowance_rules: 'state.holds[].rule',
   agent_topups: 'state.agent_topups',
@@ -52,7 +53,7 @@ export const NOT_EXPORTED = Object.freeze({
 });
 
 /** The parts of a transaction's `meta` that are about this user. `loss` is tally's own. */
-const META = ['payment', 'refund', 'stripe_refund', 'dispute', 'withdrawal', 'local_ref', 'reverses_kind'];
+const META = ['payment', 'refund', 'stripe_refund', 'dispute', 'withdrawal', 'local_ref', 'reverses_kind', 'spend_only'];
 
 const iso = ms => (ms === null || ms === undefined ? null : new Date(ms).toISOString());
 
