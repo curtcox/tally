@@ -133,6 +133,20 @@ async function readWriteRequest(request, route, url) {
   return { body, idempotency: { idempotency_key: key, request_hash: await sha256Hex(`${route.method} ${url.pathname}\n${raw}`) } };
 }
 
+function routeAccess(route, url) {
+  // `/health?deep=1` reads the whole book: operator only.
+  return route.handler === health && url.searchParams.get('deep') === '1' ? OPERATOR : route.access;
+}
+
+async function readRouteInput(request, route, url) {
+  if (route.method === 'GET' || route.raw) return { body: {}, idempotency: null };
+  const input = await readWriteRequest(request, route, url);
+  if (input.body === null || typeof input.body !== 'object' || (route.access === USER && Array.isArray(input.body))) {
+    throw new LedgerError(400, 'invalid_json', 'Request body must be a JSON object');
+  }
+  return input;
+}
+
 /** Handles one API request. */
 export async function handleApi(request, env) {
   const url = new URL(request.url);
@@ -142,13 +156,8 @@ export async function handleApi(request, env) {
   const { route, params } = found;
   try {
     if (await rateLimited(request, env, route.access)) throw new LedgerError(429, 'rate_limited', 'Too many requests');
-    // `/health?deep=1` reads the whole book: operator only.
-    const access = route.handler === health && url.searchParams.get('deep') === '1' ? OPERATOR : route.access;
-    const principal = await authenticate(request, env, access, route.action, route.serviceToken ?? null);
-    const { body, idempotency } = route.method !== 'GET' && !route.raw
-      ? await readWriteRequest(request, route, url)
-      : { body: {}, idempotency: null };
-    if (body === null || typeof body !== 'object' || (route.access === USER && Array.isArray(body))) throw new LedgerError(400, 'invalid_json', 'Request body must be a JSON object');
+    const principal = await authenticate(request, env, routeAccess(route, url), route.action, route.serviceToken ?? null);
+    const { body, idempotency } = await readRouteInput(request, route, url);
     return json(await route.handler({ request, env, url, params, body, principal, idempotency }));
   } catch (error) {
     return errorResponse(error, env);

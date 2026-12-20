@@ -30,13 +30,20 @@ const SERVICE_TOKEN_MAX_S = 300;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const FETCH_TIMEOUT_MS = 2000;
 
+function isBareOrigin(url) {
+  return url.pathname === '/' && !url.search && !url.hash && !url.username && !url.password;
+}
+
+function isLocalIssuer(env, url) {
+  return env?.ENVIRONMENT === 'local' && url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname);
+}
+
 /** The issuer this deployment trusts: an https origin, or http on localhost in local mode. */
 export function dbaIssuer(env) {
   let url;
   try { url = new URL(env?.DBA_ISSUER || DBA_DEFAULT_ISSUER); } catch { return null; }
-  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) return null;
-  const local = env?.ENVIRONMENT === 'local' && url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname);
-  return url.protocol === 'https:' || local ? url.origin : null;
+  if (!isBareOrigin(url)) return null;
+  return url.protocol === 'https:' || isLocalIssuer(env, url) ? url.origin : null;
 }
 
 // Kept for the life of the isolate so DBA's keys, status lists and catalog survive across requests.
@@ -69,6 +76,41 @@ function verifier(env) {
 /** Does the request carry a DBA credential or access token? */
 export const hasDbaCredential = request => !!credentialFromRequest(request);
 
+async function verifyDbaRequest(v, request) {
+  let auth;
+  try { auth = await v.authenticateRequest(request); } catch {
+    throw new LedgerError(503, 'dba_unavailable', 'Could not verify the devicebasedauth.org credential');
+  }
+  if (!auth.ok) {
+    throw new LedgerError(auth.status ?? 401, auth.code ?? 'unauthenticated', auth.message ?? 'Invalid devicebasedauth.org credential');
+  }
+  return auth;
+}
+
+function isReadOnlySummaryToken(v, payload, context) {
+  return Object.values(ACTIONS).every(other => other === ACTIONS.ACCOUNT_READ || !v.decide(payload, { action: other }, context).allow);
+}
+
+function assertServiceTokenAllowed(v, auth, action, serviceToken, context) {
+  // Service tokens are not tally users. The one exception is DBA's joined view on the summary
+  // route (task B5), and only as the siblings accept it: a short-lived access token that can do
+  // nothing but read the account summary.
+  const ok = serviceToken !== null && auth.payload.svc === serviceToken && auth.kind === 'access' &&
+    auth.payload.exp - auth.payload.iat <= SERVICE_TOKEN_MAX_S && action === ACTIONS.ACCOUNT_READ &&
+    isReadOnlySummaryToken(v, auth.payload, context);
+  if (!ok) throw new LedgerError(403, 'invalid_credential', 'Service tokens cannot act on a ledger account');
+}
+
+function assertGrantAllowed(v, payload, action, context) {
+  const decision = v.decide(payload, { action }, context);
+  if (decision.allow) return;
+  if (decision.online_required) {
+    throw new LedgerError(403, 'online_decision_required',
+      `Your grant for ${action} needs an online check, which tally does not make; grant it without gates`, { action });
+  }
+  throw new LedgerError(403, 'forbidden', `Your devicebasedauth.org grants do not allow ${action}`, { action });
+}
+
 /**
  * Verifies the request's DBA credential and decides `action`. Returns `{ acct, credential_id, kind,
  * confirmation }`: `kind` is `device` or `access`, and `confirmation` the verified payload of a
@@ -78,24 +120,9 @@ export const hasDbaCredential = request => !!credentialFromRequest(request);
  */
 export async function authenticateDba(request, env, action, { serviceToken = null } = {}) {
   const v = verifier(env);
-  let auth;
-  try { auth = await v.authenticateRequest(request); } catch { throw new LedgerError(503, 'dba_unavailable', 'Could not verify the devicebasedauth.org credential'); }
-  if (!auth.ok) throw new LedgerError(auth.status ?? 401, auth.code ?? 'unauthenticated', auth.message ?? 'Invalid devicebasedauth.org credential');
+  const auth = await verifyDbaRequest(v, request);
   const context = { request, proof: auth.proof, confirmation: auth.confirmation };
-  // Service tokens are not tally users. The one exception is DBA's joined view on the summary
-  // route (task B5), and only as the siblings accept it: a short-lived access token that can do
-  // nothing but read the account summary.
-  if (auth.payload.svc !== undefined) {
-    const readOnly = Object.values(ACTIONS).every(other => other === ACTIONS.ACCOUNT_READ || !v.decide(auth.payload, { action: other }, context).allow);
-    const ok = serviceToken !== null && auth.payload.svc === serviceToken && auth.kind === 'access' &&
-      auth.payload.exp - auth.payload.iat <= SERVICE_TOKEN_MAX_S && action === ACTIONS.ACCOUNT_READ && readOnly;
-    if (!ok) throw new LedgerError(403, 'invalid_credential', 'Service tokens cannot act on a ledger account');
-  }
-  const decision = v.decide(auth.payload, { action }, context);
-  if (!decision.allow) {
-    throw new LedgerError(403, decision.online_required ? 'online_decision_required' : 'forbidden',
-      decision.online_required ? `Your grant for ${action} needs an online check, which tally does not make; grant it without gates` : `Your devicebasedauth.org grants do not allow ${action}`,
-      { action });
-  }
+  if (auth.payload.svc !== undefined) assertServiceTokenAllowed(v, auth, action, serviceToken, context);
+  assertGrantAllowed(v, auth.payload, action, context);
   return { acct: auth.payload.acct, credential_id: auth.payload.cid, kind: auth.kind, confirmation: auth.confirmation ?? null };
 }

@@ -11,6 +11,11 @@
  */
 import { KNOWN_AGENTS } from '../vendor/devicebasedauth/index.js';
 
+function claimedKnownAgent(raw) {
+  const claimed = /"(https:\/\/[^"]{1,200})"/.exec(raw || '')?.[1];
+  return claimed && Object.hasOwn(KNOWN_AGENTS, claimed) ? claimed : null;
+}
+
 /**
  * `{ agent, name }` for agent traffic, with `agent` the claimed Signature-Agent origin when it is a
  * known agent (else null), or null for ordinary traffic.
@@ -21,7 +26,6 @@ export function agentOf(request) {
   const tagged = /;\s*tag="web-bot-auth"/.test(request.headers.get('signature-input') || '');
   const category = request.cf?.verifiedBotCategory;
   if (raw === null && !tagged && !category) return null;
-  const claimed = /"(https:\/\/[^"]{1,200})"/.exec(raw || '')?.[1];
-  const agent = claimed && Object.hasOwn(KNOWN_AGENTS, claimed) ? claimed : null;
+  const agent = claimedKnownAgent(raw);
   return { agent, name: agent ? KNOWN_AGENTS[agent].name : 'an agent browser' };
 }
