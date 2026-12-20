@@ -55,9 +55,9 @@ describe('refunds (T6)', () => {
 
   it('books dashboard refunds once, taking a shortfall as a loss', () => {
     L.write('allocate', { principal: user('alice'), service: 'cronly', amount_microdollars: 14_000_000 });
-    const r = L.op('external_refund', { stripe_refund_id: 're_1', payment_intent: 'pi_cs_a', amount_microdollars: 3_000_000 });
+    const r = L.op('external_refund', { principal: STRIPE, stripe_refund_id: 're_1', payment_intent: 'pi_cs_a', amount_microdollars: 3_000_000 });
     expect(r).toMatchObject({ recovered_microdollars: 1_000_000, loss_microdollars: 2_000_000 });
-    expect(L.op('external_refund', { stripe_refund_id: 're_1', payment_intent: 'pi_cs_a', amount_microdollars: 3_000_000 })).toEqual({ duplicate: true });
+    expect(L.op('external_refund', { principal: STRIPE, stripe_refund_id: 're_1', payment_intent: 'pi_cs_a', amount_microdollars: 3_000_000 })).toEqual({ duplicate: true });
     expect(L.balance('user:alice')).toBe(0);
     expect(L.balance('hold:alice:cronly')).toBe(14_000_000);
     expect(L.check().ok).toBe(true);
@@ -68,9 +68,9 @@ describe('disputes (T18)', () => {
   it('takes what the balance covers, books the rest and the fee as a loss, and freezes transfers', () => {
     L.topup('alice', 10_000_000, 0, 'cs_a'); L.topup('bob', 1_000_000);
     L.write('allocate', { principal: user('alice'), service: 'cronly', amount_microdollars: 6_000_000 });
-    const r = L.op('dispute', { dispute_id: 'dp_1', payment_intent: 'pi_cs_a', amount_microdollars: 10_000_000, fee_microdollars: 15_000_000 });
+    const r = L.op('dispute', { principal: STRIPE, dispute_id: 'dp_1', payment_intent: 'pi_cs_a', amount_microdollars: 10_000_000, fee_microdollars: 15_000_000 });
     expect(r).toMatchObject({ recovered_microdollars: 4_000_000, loss_microdollars: 21_000_000 });
-    expect(L.op('dispute', { dispute_id: 'dp_1', payment_intent: 'pi_cs_a', amount_microdollars: 10_000_000, fee_microdollars: 15_000_000 })).toMatchObject({ replayed: true });
+    expect(L.op('dispute', { principal: STRIPE, dispute_id: 'dp_1', payment_intent: 'pi_cs_a', amount_microdollars: 10_000_000, fee_microdollars: 15_000_000 })).toMatchObject({ replayed: true });
     expect(L.balance('user:alice')).toBe(0);
     expect(L.op('statement', { principal: user('alice') }).frozen).toBe(true);
     L.clock.advance(8 * DAY); L.topup('alice', 2_000_000); L.clock.advance(8 * DAY);
