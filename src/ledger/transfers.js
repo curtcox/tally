@@ -25,6 +25,12 @@ export function setFrozen(book, acct, isFrozen, reason = null) {
     assertAcct(acct), isFrozen ? 1 : 0, reason, book.now());
 }
 
+/** Updates an account's freeze flag and returns its new state. */
+export function freezeAccount(book, { account, frozen: isFrozen, reason = null }) {
+  setFrozen(book, account, isFrozen, reason);
+  return { account, frozen: !!isFrozen };
+}
+
 /** Credit topped up into `acct` after `since` (ms), net of any reversal. */
 export function recentTopups(book, acct, since) {
   return book.row(

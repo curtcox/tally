@@ -3,8 +3,10 @@
  * and the invariant check behind `GET /health?deep=1`.
  */
 import { DAY_MS } from '../config.js';
+import { LedgerError } from './errors.js';
 import { ACCOUNT_TYPE, CONSTRAINED, assertAcct, userAccount, IDENTITY_SERVICE } from './accounts.js';
 import { holdState } from './allowances.js';
+import { lossBudget } from './loss-budget.js';
 import { spendOnlyProblems } from './spend-only.js';
 import { refundable, payments } from './payments.js';
 import { frozen, transferable, recentTopups } from './transfers.js';
@@ -28,6 +30,7 @@ function holdsOf(book, acct) {
  */
 export function statement(book, acct, { cursor = null, limit = HISTORY_PAGE, limits } = {}) {
   assertAcct(acct);
+  book.ensureAccount(userAccount(acct));
   // The cursor is "<seq>.<account>": entries are ordered by seq descending, then account id, and
   // one transaction has several entries, so a page may end in the middle of one.
   const [cursorSeq, cursorAccount] = cursor === null ? [Number.MAX_SAFE_INTEGER, ''] : [Number(String(cursor).split('.')[0]), String(cursor).split('.').slice(1).join('.')];
@@ -81,14 +84,26 @@ export function serviceAccountView(book, service, acct) {
 }
 
 /** Every account with its balance, grouped by type, and the grand total (always 0). */
-export function trialBalance(book) {
+export function trialBalance(book, limits = null) {
   const accounts = book.rows(
     `SELECT a.id, a.type, COALESCE((SELECT balance_after FROM entries e WHERE e.account_id = a.id ORDER BY seq DESC LIMIT 1), 0) AS balance
        FROM accounts a ORDER BY a.type, a.id`
   );
   const by_type = {};
   for (const a of accounts) by_type[a.type] = (by_type[a.type] ?? 0) + a.balance;
-  return { total_microdollars: accounts.reduce((n, a) => n + a.balance, 0), by_type, accounts: accounts.filter(a => a.type !== ACCOUNT_TYPE.user && a.type !== ACCOUNT_TYPE.hold) };
+  return {
+    total_microdollars: accounts.reduce((n, a) => n + a.balance, 0),
+    by_type,
+    accounts: accounts.filter(a => a.type !== ACCOUNT_TYPE.user && a.type !== ACCOUNT_TYPE.hold),
+    ...(limits ? { loss_budget: lossBudget(book, limits) } : {})
+  };
+}
+
+/** One transaction with its entries, or 404 unknown_transaction. */
+export function requireTxn(book, txnId) {
+  const txn = book.txn(txnId);
+  if (!txn) throw new LedgerError(404, 'unknown_transaction', 'No such transaction');
+  return txn;
 }
 
 /**

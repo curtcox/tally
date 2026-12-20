@@ -70,6 +70,12 @@ export function beforeReversal(book, id) {
   }
 }
 
+/** Updates spend-only state for a reversal and posts the reversing transaction. */
+export function reverseTxn(book, principal, txnId, memo) {
+  beforeReversal(book, txnId);
+  return book.reverse(txnId, principal, memo);
+}
+
 /** Problems for `checkBooks`: no hold may hold less than its spend-only credit. */
 export function spendOnlyProblems(book) {
   return book.rows('SELECT account, service, locked FROM spend_only WHERE locked > 0')

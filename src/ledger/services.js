@@ -4,7 +4,9 @@
  * lease settings live here and are returned to its client on every sync (docs/DECISIONS.md T8).
  */
 import { assert } from './errors.js';
-import { assertServiceId, LEDGER_SERVICE } from './accounts.js';
+import { assertAcct, assertServiceId, holdAccount, LEDGER_SERVICE, openingAccount, revenueAccount, userAccount } from './accounts.js';
+import { assertAmount } from './money.js';
+import { addSpendOnly, returnedTo } from './spend-only.js';
 
 export const SERVICE_DEFAULTS = Object.freeze({
   settle_count: 1000,
@@ -63,4 +65,37 @@ export function registerService(book, { id, name, keyHash, status, settings = {}
   }
   book.createServiceAccounts(id);
   return getService(book, id);
+}
+
+/**
+ * Pays credit from a service's own revenue to a user's balance or, with `into: 'allowance'`, into
+ * their allowance for that service. With `spend_only`, the user can spend it there but never
+ * withdraw, move or refund it (T30).
+ */
+export function serviceCredit(book, principal, { account, amount_microdollars, reason, into, spend_only }) {
+  assertAcct(account); assertAmount(amount_microdollars);
+  assert(into === undefined || into === 'balance' || into === 'allowance', 400, 'invalid_request', 'into is balance or allowance');
+  assert(spend_only === undefined || typeof spend_only === 'boolean', 400, 'invalid_request', 'spend_only is true or false');
+  assert(!spend_only || into === 'allowance', 400, 'invalid_request', 'Spend-only credit goes into the allowance');
+  book.ensureAccount(userAccount(account));
+  const to = into === 'allowance' ? holdAccount(account, principal.id) : userAccount(account);
+  if (into === 'allowance') book.ensureAccount(to);
+  const posted = book.post({
+    kind: 'service_credit', principal, memo: reason, ...(spend_only ? { meta: { spend_only: true } } : {}),
+    legs: [{ account: revenueAccount(principal.id), amount: -amount_microdollars }, { account: to, amount: amount_microdollars }]
+  });
+  if (into === 'allowance') (spend_only ? addSpendOnly : returnedTo)(book, account, principal.id, amount_microdollars);
+  return { txn_id: posted.txn_id };
+}
+
+/** Posts a migration opening balance from `opening:<service>` into `user:<account>`. */
+export function recordOpening(book, principal, { service, account, amount_microdollars, memo, local_ref }) {
+  assertServiceId(service); assertAcct(account); assertAmount(amount_microdollars);
+  assert(getService(book, service), 404, 'unknown_service', 'No such service');
+  book.ensureAccount(userAccount(account));
+  const posted = book.post({
+    kind: 'opening', principal, memo: memo ?? `opening balance from ${service}`, meta: { local_ref: local_ref ?? null },
+    legs: [{ account: openingAccount(service), amount: -amount_microdollars }, { account: userAccount(account), amount: amount_microdollars }]
+  });
+  return { txn_id: posted.txn_id, balance_microdollars: book.balance(userAccount(account)) };
 }

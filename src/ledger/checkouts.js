@@ -3,12 +3,39 @@ import { assert } from './errors.js';
 import { principalKey } from './rules.js';
 import { assertAmount, assertNonNegative } from './money.js';
 import { startAgentTopup } from './agent-topups.js';
-import { assertAcct } from './accounts.js';
+import { assertAcct, userAccount } from './accounts.js';
+import { assertWithinBudget } from './loss-budget.js';
+import { savedCustomer } from './recharge.js';
 
 // Stripe retains keys for at least 24 hours. Leave an hour for clock/transport uncertainty.
 export const CHECKOUT_RETRY_MS = 23 * 3600_000;
 const completedOwner = principal => ({ type: 'system', id: `checkout:${principalKey(principal)}` });
 const storedResult = (book, principal, key) => book.row('SELECT response FROM idempotency WHERE principal = ? AND key = ?', principalKey(completedOwner(principal)), key);
+
+const assertNewAccount = (book, account) => {
+  assert(!book.account(userAccount(account)), 409, 'account_exists', 'That account already exists; it adds money with a top-up');
+};
+
+/** Context for starting a user top-up: checks the loss budget, ensures the account, and reads any saved card. */
+export function topupContext(book, acct, limits) {
+  assertWithinBudget(book, limits);
+  return { account_created_at: book.ensureAccount(userAccount(acct)).created_at, saved_customer: savedCustomer(book, acct) };
+}
+
+/** Checks paid sign-up eligibility (T14): loss budget open and account does not yet exist. */
+export function signupContext(book, account, limits) {
+  assertAcct(account); assertWithinBudget(book, limits);
+  assertNewAccount(book, account);
+  return { ok: true };
+}
+
+/** Prepares a paid sign-up Checkout (T14), enforcing loss budget and new-account eligibility atomically. */
+export function prepareSignup(book, args, limits) {
+  assertAcct(args.account); assertWithinBudget(book, limits);
+  return prepareCheckout(book, { ...args, agent: null, checkout: { ...args.checkout, allocate_service: args.principal.id } }, limits, () => {
+    assertNewAccount(book, args.account);
+  });
+}
 
 /** Binds the caller's key and recipient atomically with any agent cap, before the processor. */
 export function prepareCheckout(book, args, limits, admit = () => {}) {

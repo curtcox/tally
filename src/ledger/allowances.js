@@ -17,7 +17,7 @@
  *
  * Every function here is synchronous and runs inside LedgerDO's transaction.
  */
-import { assert } from './errors.js';
+import { LedgerError, assert } from './errors.js';
 import { holdAccount, userAccount, assertServiceId, assertAcct } from './accounts.js';
 import { assertAmount, assertNonNegative, sum } from './money.js';
 import { getService } from './services.js';
@@ -260,4 +260,29 @@ export function settle(book, principalService, { account, amount_microdollars, l
   runWithdrawals(book, account, service);
   grant(book, settings, account, service, lease_want_microdollars);
   return { txn_id, accepted_microdollars: accepted, rejected_microdollars: amount_microdollars - accepted, ...serviceView(book, settings, account) };
+}
+
+/**
+ * Settles a batch of users for one service. Each item runs in its own transaction keyed by its
+ * `settlement_id`, so one refused item never undoes another, and a retried batch posts nothing
+ * twice.
+ */
+export function settleBatch(book, principal, items) {
+  assert(Array.isArray(items) && items.length >= 1 && items.length <= 500, 400, 'invalid_batch', 'items must hold 1–500 settlements');
+  return {
+    results: items.map(item => {
+      try {
+        assert(typeof item?.settlement_id === 'string', 400, 'idempotency_key_required', 'Every settlement needs a settlement_id');
+        return book.storageTransaction(() => book.idempotent(principal, `settle:${item.settlement_id}`, JSON.stringify(item), () => settle(book, { id: principal.id }, item)));
+      } catch (error) {
+        if (!(error instanceof LedgerError)) throw error;
+        return { settlement_id: item?.settlement_id ?? null, account: item?.account ?? null, ...error.toJSON(), status: error.status };
+      }
+    })
+  };
+}
+
+/** Earliest `due_at` among pending withdrawals, or null if none is scheduled. */
+export function nextWithdrawalDue(book) {
+  return book.row("SELECT MIN(due_at) AS next FROM withdrawals WHERE status = 'pending'")?.next ?? null;
 }

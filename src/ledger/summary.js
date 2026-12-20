@@ -28,6 +28,7 @@ function settledSince(book, acct, since) {
  */
 export function accountSummary(book, acct, { site, origin }) {
   assertAcct(acct);
+  book.ensureAccount(userAccount(acct));
   const now = book.now(); const today = new Date(now);
   const holds = book.rows('SELECT service FROM accounts WHERE id >= ? AND id < ? ORDER BY id', `hold:${acct}:`, `hold:${acct};`)
     .map(row => holdState(book, acct, row.service));

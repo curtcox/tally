@@ -142,6 +142,7 @@ function historyPage(book, acct, asOf, after, size) {
  */
 export function exportAccount(book, acct, { cursor = null, limit } = {}) {
   assertAcct(acct);
+  book.ensureAccount(userAccount(acct));
   assert(limit === undefined || limit === null || (Number.isSafeInteger(limit) && limit > 0), 400, 'invalid_limit', 'limit must be a positive integer');
   const size = Math.min(limit ?? USER_EXPORT_PAGE.size, USER_EXPORT_PAGE.max);
   const at = readCursor(cursor);

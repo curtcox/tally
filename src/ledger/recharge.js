@@ -16,6 +16,7 @@ import { assert } from './errors.js';
 import { assertAcct, userAccount } from './accounts.js';
 import { MICRO_PER_CENT, assertAmount, assertNonNegative, centsToMicro, floorDiv, topupCharges } from './money.js';
 import { lossBudget } from './loss-budget.js';
+import { recordTopup } from './payments.js';
 import { frozen } from './transfers.js';
 
 export const RECHARGE_WINDOW_MS = DAY_MS;
@@ -123,4 +124,23 @@ export function finishRecharge(book, { id, status, code = null }) {
   book.sql.exec('UPDATE recharge_attempts SET status = ?, code = ?, finished_at = ? WHERE id = ?', status, reason, book.now(), id);
   if (status === 'failed') book.sql.exec("UPDATE recharge_rules SET status = 'paused', reason = ?, updated_at = ? WHERE account = ? AND status = 'active'", reason, book.now(), attempt.account);
   return { status, duplicate: false };
+}
+
+/**
+ * Books a paid auto-recharge attempt as a top-up and marks the attempt succeeded. Allocates what
+ * the processor actually received first to credit (at most the attempt's credit), then top-up fee,
+ * then card cost.
+ */
+export function recordRechargePaid(book, principal, { recharge_id, payment_intent, received_microdollars }) {
+  const attempt = rechargeAttempt(book, recharge_id);
+  assert(attempt, 404, 'not_found', 'No such recharge');
+  assertAmount(received_microdollars, 'received_microdollars');
+  const credit = Math.min(attempt.credit, received_microdollars);
+  const fee = Math.min(attempt.topup_fee, received_microdollars - credit);
+  const booked = recordTopup(book, {
+    session_id: payment_intent, payment_intent, account: attempt.account,
+    credit_microdollars: credit, card_cost_microdollars: received_microdollars - credit - fee, topup_fee_microdollars: fee, memo: 'auto-recharge'
+  }, principal);
+  finishRecharge(book, { id: attempt.id, status: 'succeeded' });
+  return booked;
 }
