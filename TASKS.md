@@ -300,7 +300,7 @@ Found in the review of 2026-12-20: where the code states one thing in several pl
 - [x] Declare account types once, in an ACCOUNT_TYPES table in src/ledger/accounts.js ^account-types-table needs:js who:claude done:2026-12-20
   Types are spread across the header comment, CONSTRAINED, parseAccount's if chain and about 56 string literals in src/ledger. Derive parseAccount, CONSTRAINED and the type names from one table; rules.js uses the names.
   Added ACCOUNT_TYPES table in src/ledger/accounts.js deriving ACCOUNT_TYPE, CONSTRAINED and parseAccount; updated rules.js, book.js, schema.js, queries.js and books.js to use ACCOUNT_TYPE/CONSTRAINED; added src/ledger/accounts.test.js. 470 tests, lint and size checks pass.
-- [ ] Confine the payments:/stripe: id aliases to the storage boundary ^payment-compat-boundary needs:js after:account-types-table
+- [/] Confine the payments:/stripe: id aliases to the storage boundary ^payment-compat-boundary needs:js after:account-types-table who:claude
   payment-compat.js helpers are called from book.js, schema.js, accounts.js, rules.js and ledger-do.js. Translate once where ids are stored and read, so rules and ops see only logical names. Stored ids never change (append-only).
 - [x] One definition each for the day length, the top-ups-open gate and amount validation ^shared-constants needs:js who:claude done:2026-12-20
   86_400_000 is defined in six files; env.LAUNCH_APPROVED === 'true' is tested in five places; api/user.js has its own int() beside assertAmount. Export DAY_MS, a topupsOpen(env) helper and use assertAmount everywhere.
