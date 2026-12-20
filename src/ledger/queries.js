@@ -3,7 +3,7 @@
  * and the invariant check behind `GET /health?deep=1`.
  */
 import { DAY_MS } from '../config.js';
-import { assertAcct, userAccount, IDENTITY_SERVICE } from './accounts.js';
+import { ACCOUNT_TYPE, CONSTRAINED, assertAcct, userAccount, IDENTITY_SERVICE } from './accounts.js';
 import { holdState } from './allowances.js';
 import { spendOnlyProblems } from './spend-only.js';
 import { refundable, payments } from './payments.js';
@@ -88,7 +88,7 @@ export function trialBalance(book) {
   );
   const by_type = {};
   for (const a of accounts) by_type[a.type] = (by_type[a.type] ?? 0) + a.balance;
-  return { total_microdollars: accounts.reduce((n, a) => n + a.balance, 0), by_type, accounts: accounts.filter(a => a.type !== 'user' && a.type !== 'hold') };
+  return { total_microdollars: accounts.reduce((n, a) => n + a.balance, 0), by_type, accounts: accounts.filter(a => a.type !== ACCOUNT_TYPE.user && a.type !== ACCOUNT_TYPE.hold) };
 }
 
 /**
@@ -109,7 +109,7 @@ export function checkBooks(book) {
        FROM accounts a LEFT JOIN entries e ON e.account_id = a.id GROUP BY a.id`
   )) {
     if ((a.latest ?? 0) !== a.total) problems.push(`${a.id}: balance_after ${a.latest} != sum ${a.total}`);
-    if (['user', 'hold', 'revenue'].includes(a.type) && a.total < 0) problems.push(`${a.id} is negative (${a.total})`);
+    if (CONSTRAINED.has(a.type) && a.total < 0) problems.push(`${a.id} is negative (${a.total})`);
   }
   // Running balances must chain: each entry's balance_after = previous balance_after + amount.
   for (const bad of book.rows(

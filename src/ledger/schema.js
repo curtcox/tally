@@ -8,7 +8,7 @@
  * Operational tables (`services`, `leases`, `spend_only`, `withdrawals`, `allowance_rules`, `account_flags`)
  * hold configuration and state, never money. A balance changes only by appending entries.
  */
-import { CLEARING, FEES, LEDGER_SERVICE, TOPUP_FEES } from './accounts.js';
+import { ACCOUNT_TYPE, CLEARING, FEES, LEDGER_SERVICE, TOPUP_FEES } from './accounts.js';
 import { storedAccountId } from './payment-compat.js';
 
 const HISTORY = ['accounts', 'txns', 'entries', 'idempotency', 'payments', 'refunds', 'archives'];
@@ -120,8 +120,8 @@ export function migrate(sql, now) {
     if (sql.exec(`PRAGMA table_info(${table})`).toArray().some(c => c.name === column)) continue;
     sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
   }
-  sql.exec('INSERT OR IGNORE INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, NULL, ?, ?)', TOPUP_FEES, 'revenue', LEDGER_SERVICE, now);
-  for (const [id, type] of [[storedAccountId(CLEARING), 'clearing'], [storedAccountId(FEES), 'fees']]) {
+  sql.exec('INSERT OR IGNORE INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, NULL, ?, ?)', TOPUP_FEES, ACCOUNT_TYPE.revenue, LEDGER_SERVICE, now);
+  for (const [id, type] of [[storedAccountId(CLEARING), ACCOUNT_TYPE.clearing], [storedAccountId(FEES), ACCOUNT_TYPE.fees]]) {
     sql.exec('INSERT OR IGNORE INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, NULL, NULL, ?)', id, type, now);
   }
 }

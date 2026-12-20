@@ -14,7 +14,7 @@
  *
  * Revenue never leaves the ledger.
  */
-import { LEDGER_SERVICE } from './accounts.js';
+import { ACCOUNT_TYPE as T, LEDGER_SERVICE } from './accounts.js';
 import { LedgerError } from './errors.js';
 import { isPaymentPrincipal, storedPrincipalId } from './payment-compat.js';
 
@@ -50,95 +50,95 @@ function pair(legs, debitType, creditType) {
 
 export const RULES = Object.freeze({
   topup: {
-    debit: ['clearing'], credit: ['user', 'fees', 'revenue'],
+    debit: [T.clearing], credit: [T.user, T.fees, T.revenue],
     allowed: PROCESSOR,
     check(legs) {
       // The top-up fee (T27) is tally's; a payment never credits a service's revenue.
-      if (legs.some(l => l.account.type === 'revenue' && l.account.service !== LEDGER_SERVICE)) refuse('invalid_posting', 'A top-up fee goes only to tally');
-      const users = legs.filter(l => l.account.type === 'user');
+      if (legs.some(l => l.account.type === T.revenue && l.account.service !== LEDGER_SERVICE)) refuse('invalid_posting', 'A top-up fee goes only to tally');
+      const users = legs.filter(l => l.account.type === T.user);
       if (users.length !== 1) refuse('invalid_posting', 'A top-up credits exactly one user');
     }
   },
   processor_fee: {
-    debit: ['fees'], credit: ['clearing'],
+    debit: [T.fees], credit: [T.clearing],
     allowed: p => PROCESSOR(p) || OPERATOR(p)
   },
   allocate: {
-    debit: ['user'], credit: ['hold'],
+    debit: [T.user], credit: [T.hold],
     allowed: p => p.type === 'user' || AUTO(p) || OPERATOR(p),
     check(legs, principal) {
-      const { from, to } = pair(legs, 'user', 'hold');
+      const { from, to } = pair(legs, T.user, T.hold);
       if (from.owner !== to.owner) refuse('not_your_account', 'An allowance is funded from its owner\'s own balance');
       if (principal.type === 'user' && principal.id !== from.owner) refuse('not_your_account', 'You can only fund your own allowances');
     }
   },
   withdraw: {
-    debit: ['hold'], credit: ['user'],
+    debit: [T.hold], credit: [T.user],
     allowed: p => p.type === 'user' || p.type === 'service' || AUTO(p) || OPERATOR(p),
     check(legs, principal) {
-      const { from, to } = pair(legs, 'hold', 'user');
+      const { from, to } = pair(legs, T.hold, T.user);
       if (from.owner !== to.owner) refuse('not_your_account', 'A withdrawal returns funds to the hold\'s owner');
       if (principal.type === 'user' && principal.id !== from.owner) refuse('not_your_account', 'You can only withdraw from your own allowances');
       if (principal.type === 'service' && principal.id !== from.service) refuse('wrong_service', 'A service can only release its own holds');
     }
   },
   hold_move: {
-    debit: ['hold'], credit: ['hold'],
+    debit: [T.hold], credit: [T.hold],
     allowed: p => p.type === 'user' || AUTO(p) || OPERATOR(p),
     check(legs, principal) {
-      const { from, to } = pair(legs, 'hold', 'hold');
+      const { from, to } = pair(legs, T.hold, T.hold);
       if (from.owner !== to.owner || from.service === to.service) refuse('invalid_posting', 'Moves are between two of one owner\'s own holds');
       if (principal.type === 'user' && principal.id !== from.owner) refuse('not_your_account', 'You can only move your own allowances');
     }
   },
   settle: {
-    debit: ['hold'], credit: ['revenue'],
+    debit: [T.hold], credit: [T.revenue],
     allowed: p => p.type === 'service' || OPERATOR(p),
     check(legs, principal) {
-      const { from, to } = pair(legs, 'hold', 'revenue');
+      const { from, to } = pair(legs, T.hold, T.revenue);
       if (from.service !== to.service) refuse('wrong_service', 'A hold settles only to its own service\'s revenue');
       if (principal.type === 'service' && principal.id !== from.service) refuse('wrong_service', 'A service can only settle its own holds');
     }
   },
   service_credit: {
-    debit: ['revenue'], credit: ['user', 'hold'],
+    debit: [T.revenue], credit: [T.user, T.hold],
     allowed: p => p.type === 'service' || OPERATOR(p),
     check(legs, principal) {
-      const into = legs.find(l => l.amount > 0)?.account.type === 'hold' ? 'hold' : 'user';
-      const { from, to } = pair(legs, 'revenue', into);
+      const into = legs.find(l => l.amount > 0)?.account.type === T.hold ? T.hold : T.user;
+      const { from, to } = pair(legs, T.revenue, into);
       if (principal.type === 'service' && principal.id !== from.service) refuse('wrong_service', 'A service can only credit users from its own revenue');
       // Credit paid into an allowance stays with the service that gave it (a funded invite).
-      if (into === 'hold' && to.service !== from.service) refuse('wrong_service', 'A service can only credit its own allowances');
+      if (into === T.hold && to.service !== from.service) refuse('wrong_service', 'A service can only credit its own allowances');
     }
   },
   transfer: {
-    debit: ['user'], credit: ['user'],
+    debit: [T.user], credit: [T.user],
     allowed: p => p.type === 'user' || OPERATOR(p),
     check(legs, principal) {
-      const { from, to } = pair(legs, 'user', 'user');
+      const { from, to } = pair(legs, T.user, T.user);
       if (from.owner === to.owner) refuse('invalid_posting', 'A transfer needs two different accounts');
       if (principal.type === 'user' && principal.id !== from.owner) refuse('not_your_account', 'You can only transfer from your own balance');
     }
   },
   refund: {
     // The shortfall of a refund made in Stripe's dashboard after the credit was spent is a loss.
-    debit: ['user', 'fees'], credit: ['clearing'],
+    debit: [T.user, T.fees], credit: [T.clearing],
     allowed: p => PROCESSOR(p) || OPERATOR(p),
     check(legs) {
-      if (legs.filter(l => l.account.type === 'user').length > 1) refuse('invalid_posting', 'A refund debits at most one user');
+      if (legs.filter(l => l.account.type === T.user).length > 1) refuse('invalid_posting', 'A refund debits at most one user');
     }
   },
   dispute: {
-    debit: ['user', 'fees'], credit: ['clearing'],
+    debit: [T.user, T.fees], credit: [T.clearing],
     allowed: PROCESSOR,
     check(legs) {
-      if (legs.filter(l => l.account.type === 'user').length > 1) refuse('invalid_posting', 'A dispute debits at most one user');
+      if (legs.filter(l => l.account.type === T.user).length > 1) refuse('invalid_posting', 'A dispute debits at most one user');
     }
   },
   opening: {
-    debit: ['opening'], credit: ['user'],
+    debit: [T.opening], credit: [T.user],
     allowed: OPERATOR,
-    check(legs) { pair(legs, 'opening', 'user'); }
+    check(legs) { pair(legs, T.opening, T.user); }
   }
 });
 

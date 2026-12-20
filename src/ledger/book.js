@@ -7,7 +7,7 @@
  * request at a time and these methods never await, so operations are serialisable.
  */
 import { assert, LedgerError } from './errors.js';
-import { CONSTRAINED, parseAccount } from './accounts.js';
+import { ACCOUNT_TYPE, CONSTRAINED, parseAccount } from './accounts.js';
 import { checkPosting, principalKey } from './rules.js';
 import { sum } from './money.js';
 import { migrate } from './schema.js';
@@ -43,8 +43,8 @@ export class Book {
     const existing = this.account(id);
     if (existing) return existing;
     const parsed = parseAccount(id);
-    assert(parsed.type === 'user' || parsed.type === 'hold', 404, 'unknown_account', `No such account: ${id}`);
-    if (parsed.type === 'hold') {
+    assert(parsed.type === ACCOUNT_TYPE.user || parsed.type === ACCOUNT_TYPE.hold, 404, 'unknown_account', `No such account: ${id}`);
+    if (parsed.type === ACCOUNT_TYPE.hold) {
       const service = this.row('SELECT status FROM services WHERE id = ?', parsed.service);
       assert(service?.status === 'active', 404, 'unknown_service', `${parsed.service} is not a service on this ledger`);
     }
@@ -55,7 +55,7 @@ export class Book {
 
   /** Creates `revenue:<service>` and `opening:<service>`; only service registration calls this. */
   createServiceAccounts(service) {
-    for (const type of ['revenue', 'opening']) {
+    for (const type of [ACCOUNT_TYPE.revenue, ACCOUNT_TYPE.opening]) {
       this.sql.exec('INSERT OR IGNORE INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, NULL, ?, ?)', `${type}:${service}`, type, service, this.now());
     }
   }
@@ -99,7 +99,7 @@ export class Book {
       // Only a settlement may spend leased funds: it lowers the lease by what it takes. Anything
       // else that debits a hold (a withdrawal, a move, an operator reversal of an allocation) must
       // leave the service's lease covered, or the service could be owed money.
-      if (leg.amount < 0 && leg.account.type === 'hold' && kind !== 'settle') {
+      if (leg.amount < 0 && leg.account.type === ACCOUNT_TYPE.hold && kind !== 'settle') {
         const leased = this.row('SELECT leased FROM leases WHERE account = ? AND service = ?', leg.account.owner, leg.account.service)?.leased ?? 0;
         if (after < leased) {
           throw new LedgerError(409, 'hold_leased', `${leg.id} is leased to ${leg.account.service}; withdraw it instead`, {

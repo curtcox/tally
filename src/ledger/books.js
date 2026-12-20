@@ -6,6 +6,8 @@
  * Closed months only, because a running total for the current month would show single payments as
  * they happen. History is append-only, so a closed month never changes and is computed once.
  */
+import { ACCOUNT_TYPE } from './accounts.js';
+
 const MONTHS = 12;
 /** A month is shown once it has been closed this long, as for the archive (archive.js). */
 const GRACE_MS = 3_600_000;
@@ -31,7 +33,7 @@ export function monthlyBooks(book) {
   // Everything ever settled in closed months, for the bound on prepaid work still owed. Credits a
   // service gave back don't lower it: the settled work may still be owed.
   const settled = book.row(
-    "SELECT COALESCE(SUM(e.amount), 0) AS total FROM txns t JOIN entries e ON e.seq = t.seq JOIN accounts a ON a.id = e.account_id LEFT JOIN txns o ON o.id = t.reverses WHERE t.created_at < ? AND a.type = 'revenue' AND COALESCE(o.kind, t.kind) = 'settle'", end
+    "SELECT COALESCE(SUM(e.amount), 0) AS total FROM txns t JOIN entries e ON e.seq = t.seq JOIN accounts a ON a.id = e.account_id LEFT JOIN txns o ON o.id = t.reverses WHERE t.created_at < ? AND a.type = ? AND COALESCE(o.kind, t.kind) = 'settle'", end, ACCOUNT_TYPE.revenue
   ).total;
   computed.set(book, { end, months, settled });
   return { months, settled_microdollars: settled };
@@ -42,12 +44,12 @@ function oneMonth(book, from, to) {
   const rows = book.rows(
     `SELECT a.type AS type, COALESCE(o.kind, t.kind) AS kind, SUM(e.amount) AS total
        FROM txns t JOIN entries e ON e.seq = t.seq JOIN accounts a ON a.id = e.account_id LEFT JOIN txns o ON o.id = t.reverses
-      WHERE t.created_at >= ? AND t.created_at < ? AND a.type IN ('revenue', 'fees')
-      GROUP BY a.type, COALESCE(o.kind, t.kind)`, from, to
+      WHERE t.created_at >= ? AND t.created_at < ? AND a.type IN (?, ?)
+      GROUP BY a.type, COALESCE(o.kind, t.kind)`, from, to, ACCOUNT_TYPE.revenue, ACCOUNT_TYPE.fees
   );
   for (const r of rows) {
-    if (r.type === 'revenue' && r.kind === 'topup') totals.topup_fees += r.total;
-    else if (r.type === 'revenue') totals.service_revenue += r.total;
+    if (r.type === ACCOUNT_TYPE.revenue && r.kind === 'topup') totals.topup_fees += r.total;
+    else if (r.type === ACCOUNT_TYPE.revenue) totals.service_revenue += r.total;
     else if (r.kind === 'refund' || r.kind === 'dispute') totals.payment_loss -= r.total;
     else totals.card_processing += r.total;
   }
