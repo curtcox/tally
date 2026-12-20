@@ -326,6 +326,6 @@ Found in the review of 2026-12-20: where the code states one thing in several pl
   Decomposed stripe-provider.js (readWebhook 44, recharge 12) into per-event translators and stripe.js (stripeRequest 18, createCheckoutSession 15) into request/checkout helpers; baseline 23 → 19. 486 tests, lint, check:file-sizes and check:arch pass.
 - [x] Simplify payment event booking and recharge complexity baselines ^simplify-payment-flows needs:js who:claude done:2026-12-20
   Decomposed events.js::bookPaymentEvent (21) into per-kind handlers and extracted executeRecharge from recharge.js::runRecharges (11); baseline 19 → 17. 486 tests, lint, check:file-sizes and check:arch pass.
-- [ ] Simplify auth and API routing complexity baselines ^simplify-auth-and-routing needs:js
+- [/] Simplify auth and API routing complexity baselines ^simplify-auth-and-routing needs:js who:claude
 - [ ] Simplify core ledger posting and service complexity baselines ^simplify-ledger-core needs:js
 - [ ] Simplify ledger exports, archive and books complexity baselines ^simplify-ledger-exports needs:js
