@@ -297,7 +297,7 @@ Found in the review of 2026-12-20: where the code states one thing in several pl
   service_credit, opening and recharge_paid are written inline in OPS; the account_exists check is repeated in signup_context and prepare_signup. Each op should be one call into a ledger module.
 - [ ] Keep raw SQL behind Book and named state modules ^book-sql-boundary needs:js after:ops-logic-to-ledger
   About ten modules call book.sql.exec on tables defined in schema.js. Give each table one owning module, and fail a test or lint rule when book.sql is used anywhere else.
-- [ ] Declare account types once, in an ACCOUNT_TYPES table in src/ledger/accounts.js ^account-types-table needs:js
+- [/] Declare account types once, in an ACCOUNT_TYPES table in src/ledger/accounts.js ^account-types-table needs:js who:claude
   Types are spread across the header comment, CONSTRAINED, parseAccount's if chain and about 56 string literals in src/ledger. Derive parseAccount, CONSTRAINED and the type names from one table; rules.js uses the names.
 - [ ] Confine the payments:/stripe: id aliases to the storage boundary ^payment-compat-boundary needs:js after:account-types-table
   payment-compat.js helpers are called from book.js, schema.js, accounts.js, rules.js and ledger-do.js. Translate once where ids are stored and read, so rules and ops see only logical names. Stored ids never change (append-only).
