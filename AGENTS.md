@@ -36,23 +36,29 @@ about a convention, do what those repos do.
 
 ```
 src/index.js              Worker entry: API_ROUTES (the only dispatch table), auth, error envelope
-src/api/                  Route handlers (user, service, operator, Stripe webhook, health)
-src/ledger/               Pure ledger code: money.js (integer helpers), accounts.js (ids and types),
-                          rules.js (posting rules), schema.js (SQL and append-only triggers),
-                          book.js (posting engine), allowances.js (leases, withdrawals, auto rules),
-                          payments.js (top-ups, refunds, disputes), loss-budget.js, queries.js (statements, books),
-                          user-export.js (a user's own data)
+src/config.js             Limits (env overrides), DAY_MS, topupsOpen(env)
+src/costs.js              Measured SQLite operation row counts and per-settlement cost
+src/crypto.js             Constant-time compare and HMAC helpers
+src/ledger-client.js      Worker-to-LedgerDO RPC helper and SHA-256 hex digest
 src/prices.js             The card cost and top-up fee rules; GET /v1/prices publishes it
 src/fixed-costs.js        The verified recurring bills; /v1/prices and /v1/books publish them
 src/books.js              GET /v1/books: monthly aggregates and the reserve target (ledger/books.js adds them up)
-spec/                     The service protocol and its vectors (test/conformance.test.js runs them)
-src/durable-objects/      LedgerDO: the one object that owns the book
-src/auth/                 DBA credentials, service keys, operator, local-dev principals, agent browsers
-src/payments/             stripe.js (Stripe REST over fetch, webhook signatures), recharge.js (auto-recharge run)
-src/archive/r2.js         Monthly archive files in R2, chained by SHA-256 (a copy; nothing is deleted)
+src/api/                  Route handlers: user.js, service.js, operator.js, stripe-webhook.js, health.js
+src/auth/                 Auth: dba.js (DBA credentials), principal.js (service/operator/local), agents.js
+src/durable-objects/      ledger-do.js (LedgerDO: the one object that owns the book, OP_ACCESS, OPS)
+src/ledger/               Pure ledger code:
+                          - core: errors.js, money.js, accounts.js (ACCOUNT_TYPES), rules.js, schema.js (TABLE_OWNERS),
+                            book.js (posting engine and storage boundary), payment-compat.js (stripe:/payments: aliases)
+                          - state & domain: services.js, allowances.js, spend-only.js, transfers.js, payments.js,
+                            recharge.js, agent-topups.js, checkouts.js, payment-provider.js, loss-budget.js, archive.js
+                          - views & exports: queries.js, books.js, summary.js, export.js, user-export.js
+src/payments/             Payment adapters and Worker flows: provider.js, stripe-provider.js, stripe.js,
+                          events.js, ledger.js, topups.js, recharge.js
+src/archive/              r2.js: monthly archive files in R2, chained by SHA-256 (a copy; nothing is deleted)
 src/vendor/devicebasedauth/  Unmodified copy of @devicebasedauth/verify, pinned by hash (see its README)
+spec/                     Service, client-meter, user and paid-signup protocols and vectors
 packages/client/          @tally/client: the meter services vendor into src/vendor/tally/
-test/                     End-to-end test (in process); scripts/e2e-local.mjs runs it against wrangler dev
+test/                     End-to-end and conformance tests; scripts/e2e-local.mjs runs against wrangler dev
 test-utils/               node:sqlite storage adapter, test LedgerDO and Worker env, fake Stripe, fake DBA issuer
 frontend/                 Statement page (no framework, no bundler); frontend/vendor/ holds DBA's browser SDK
 ```
