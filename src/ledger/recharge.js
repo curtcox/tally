@@ -94,19 +94,21 @@ export function rechargeState(book, acct, limits) {
 
 const charge = (row, customer) => ({ id: row.id, account: row.account, customer, credit_microdollars: row.credit, card_cost_microdollars: row.card_cost, topup_fee_microdollars: row.topup_fee });
 
-/**
- * The recharges to send now: pending ones not yet answered (sent again with the same id), and a
- * new attempt for every active rule whose account is below its threshold, has a saved card, is
- * not frozen, has nothing pending and is under its daily count. `newId` names new attempts.
- */
-export function claimRecharges(book, { limits, newId, feeRule }) {
-  const now = book.now(); const out = [];
-  for (const row of book.rows("SELECT a.id, a.account, a.credit, a.card_cost, a.topup_fee, a.started_at, c.customer FROM recharge_attempts a LEFT JOIN saved_cards c ON c.account = a.account WHERE a.status = 'pending' ORDER BY a.started_at")) {
-    if (!row.customer || now - row.started_at > RECHARGE_WINDOW_MS) finishRecharge(book, { id: row.id, status: 'failed', code: row.customer ? 'abandoned' : 'no_saved_card' });
-    else if (now - row.started_at >= RECHARGE_RETRY_MS) out.push(charge(row, row.customer));
+function collectPendingRecharges(book, now) {
+  const out = [];
+  const rows = book.rows("SELECT a.id, a.account, a.credit, a.card_cost, a.topup_fee, a.started_at, c.customer FROM recharge_attempts a LEFT JOIN saved_cards c ON c.account = a.account WHERE a.status = 'pending' ORDER BY a.started_at");
+  for (const row of rows) {
+    if (!row.customer || now - row.started_at > RECHARGE_WINDOW_MS) {
+      finishRecharge(book, { id: row.id, status: 'failed', code: row.customer ? 'abandoned' : 'no_saved_card' });
+    } else if (now - row.started_at >= RECHARGE_RETRY_MS) {
+      out.push(charge(row, row.customer));
+    }
   }
-  // Past the loss budget (task B11) no new charge starts; the ones above still finish.
-  if (lossBudget(book, limits).reached) return { recharges: out };
+  return out;
+}
+
+function startDueRecharges(book, { now, limits, newId, feeRule }) {
+  const out = [];
   const rules = book.rows("SELECT r.account, r.below, r.amount, c.customer FROM recharge_rules r JOIN saved_cards c ON c.account = r.account WHERE r.status = 'active' ORDER BY r.account");
   for (const rule of rules) {
     if (book.balance(userAccount(rule.account)) >= rule.below || frozen(book, rule.account) !== null) continue;
@@ -118,6 +120,20 @@ export function claimRecharges(book, { limits, newId, feeRule }) {
     book.exec("INSERT INTO recharge_attempts (id, account, credit, card_cost, topup_fee, status, code, started_at, finished_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, NULL)", id, rule.account, rule.amount, card, fee, now);
     out.push(charge({ id, account: rule.account, credit: rule.amount, card_cost: card, topup_fee: fee }, rule.customer));
   }
+  return out;
+}
+
+/**
+ * The recharges to send now: pending ones not yet answered (sent again with the same id), and a
+ * new attempt for every active rule whose account is below its threshold, has a saved card, is
+ * not frozen, has nothing pending and is under its daily count. `newId` names new attempts.
+ */
+export function claimRecharges(book, { limits, newId, feeRule }) {
+  const now = book.now();
+  const out = collectPendingRecharges(book, now);
+  // Past the loss budget (task B11) no new charge starts; the ones above still finish.
+  if (lossBudget(book, limits).reached) return { recharges: out };
+  out.push(...startDueRecharges(book, { now, limits, newId, feeRule }));
   return { recharges: out };
 }
 

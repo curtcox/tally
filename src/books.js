@@ -48,6 +48,15 @@ export function reserveTarget(settled = null) {
   return { target_microdollars: values.includes(null) ? null : known, known_parts_microdollars: known, parts };
 }
 
+function reserveSummary(settled, held) {
+  return {
+    ...reserveTarget(settled),
+    held_microdollars: held?.microdollars ?? null,
+    held_status: held ? 'confirmed_by_operator' : 'unverified',
+    held_confirmed_on: held?.confirmed_on ?? null
+  };
+}
+
 /** The `tally-books/1` document from the ledger's closed months. */
 export function buildBooks(months, { operator = null, usage = USAGE_COSTS, settled = null, held = RESERVE_HELD } = {}) {
   const shared = monthlyShare(annualFixedCosts('tally')); const all = monthlyShare(annualFixedCosts());
@@ -61,7 +70,7 @@ export function buildBooks(months, { operator = null, usage = USAGE_COSTS, settl
       };
     }),
     fixed_costs: FIXED_COSTS,
-    reserve: { ...reserveTarget(settled), held_microdollars: held?.microdollars ?? null, held_status: held ? 'confirmed_by_operator' : 'unverified', held_confirmed_on: held?.confirmed_on ?? null },
+    reserve: reserveSummary(settled, held),
     notes: [
       'Months are UTC calendar months, shown after they close. Null means not verified, never zero.',
       'service_revenue_microdollars is what all services settled, less credits they gave back. It is spent credit: unspent user balances and allowances are the users\' money and appear nowhere here.',

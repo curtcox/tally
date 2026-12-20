@@ -34,6 +34,12 @@ function pageSize(part, limit) {
   return Math.min(limit, max);
 }
 
+function resolveAsOf(book, at, asOfSeq) {
+  const asOf = at ? at.asOf : asOfSeq ?? lastSeq(book);
+  assert(Number.isSafeInteger(asOf) && asOf >= 0, 400, 'invalid_as_of', 'as_of_seq must be a transaction seq');
+  return Math.min(asOf, lastSeq(book));
+}
+
 /**
  * One page of the export.
  * @param {import('./book.js').Book} book
@@ -43,9 +49,7 @@ export function exportBook(book, { part, cursor = null, limit, as_of_seq } = {})
   assert(part === 'balances' || part === 'journal', 400, 'invalid_part', 'part is balances or journal');
   const size = pageSize(part, limit);
   const at = readCursor(cursor);
-  let asOf = at ? at.asOf : as_of_seq ?? lastSeq(book);
-  assert(Number.isSafeInteger(asOf) && asOf >= 0, 400, 'invalid_as_of', 'as_of_seq must be a transaction seq');
-  asOf = Math.min(asOf, lastSeq(book));
+  const asOf = resolveAsOf(book, at, as_of_seq);
   return part === 'balances' ? balancesPage(book, asOf, at?.position ?? '', size) : journalPage(book, asOf, at ? Number(at.position) : 0, size);
 }
 

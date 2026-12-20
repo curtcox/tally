@@ -56,6 +56,18 @@ export async function runArchive(env) {
   return { written };
 }
 
+async function verifyArchiveObject(env, archive) {
+  const object = env.ARCHIVE ? await env.ARCHIVE.get(archive.key) : null;
+  if (!object) return 'missing';
+  const body = new Uint8Array(await object.arrayBuffer());
+  if (await sha256Hex(body) !== archive.sha256) return 'hash_mismatch';
+  const header = JSON.parse(new TextDecoder().decode(body).split('\n', 1)[0] || '{}');
+  if (header.prev_sha256 !== archive.prev_sha256 || header.first_seq !== archive.first_seq || header.last_seq !== archive.last_seq) {
+    return 'header_mismatch';
+  }
+  return null;
+}
+
 /**
  * The chain as recorded, and with `verify` each file read back from R2: its hash must match the
  * record, its header must name the previous file's hash and its seq range, and the ranges must
@@ -67,14 +79,8 @@ export async function archiveReport(env, principal, verify) {
   const problems = []; let prev = null; let lastSeq = 0;
   for (const a of archives) {
     if (a.prev_sha256 !== prev || a.first_seq !== lastSeq + 1) problems.push({ month: a.month, problem: 'chain_broken' });
-    const object = env.ARCHIVE ? await env.ARCHIVE.get(a.key) : null;
-    if (!object) problems.push({ month: a.month, problem: 'missing' });
-    else {
-      const body = new Uint8Array(await object.arrayBuffer());
-      const header = JSON.parse(new TextDecoder().decode(body).split('\n', 1)[0] || '{}');
-      if (await sha256Hex(body) !== a.sha256) problems.push({ month: a.month, problem: 'hash_mismatch' });
-      else if (header.prev_sha256 !== a.prev_sha256 || header.first_seq !== a.first_seq || header.last_seq !== a.last_seq) problems.push({ month: a.month, problem: 'header_mismatch' });
-    }
+    const problem = await verifyArchiveObject(env, a);
+    if (problem) problems.push({ month: a.month, problem });
     prev = a.sha256; lastSeq = a.last_seq;
   }
   return { archives, verified: true, ok: problems.length === 0, problems };

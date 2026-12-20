@@ -3,12 +3,6 @@
   "limit": 10,
   "complexity": {
     "packages/client/src/meter.js::createMeter": 11,
-    "packages/client/src/meter.js::send": 14,
-    "src/archive/r2.js::archiveReport": 12,
-    "src/books.js::buildBooks": 11,
-    "src/ledger/archive.js::recordArchive": 14,
-    "src/ledger/export.js::exportBook": 11,
-    "src/ledger/recharge.js::claimRecharges": 12,
-    "src/ledger/user-export.js::exportAccount": 11
+    "packages/client/src/meter.js::send": 14
   }
 }

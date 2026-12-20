@@ -132,6 +132,12 @@ function historyPage(book, acct, asOf, after, size) {
   };
 }
 
+function pageSize(limit) {
+  if (limit === undefined || limit === null) return USER_EXPORT_PAGE.size;
+  assert(Number.isSafeInteger(limit) && limit > 0, 400, 'invalid_limit', 'limit must be a positive integer');
+  return Math.min(limit, USER_EXPORT_PAGE.max);
+}
+
 /**
  * One page of `acct`'s export; `cursor` is the previous page's `next_cursor`.
  * @param {import('./book.js').Book} book
@@ -141,8 +147,7 @@ function historyPage(book, acct, asOf, after, size) {
 export function exportAccount(book, acct, { cursor = null, limit } = {}) {
   assertAcct(acct);
   book.ensureAccount(userAccount(acct));
-  assert(limit === undefined || limit === null || (Number.isSafeInteger(limit) && limit > 0), 400, 'invalid_limit', 'limit must be a positive integer');
-  const size = Math.min(limit ?? USER_EXPORT_PAGE.size, USER_EXPORT_PAGE.max);
+  const size = pageSize(limit);
   const at = readCursor(cursor);
   const after = at ? Number(at.position) : 0;
   assert(Number.isSafeInteger(after) && after >= 0, 400, 'invalid_cursor', 'Use the next_cursor of the previous page');
