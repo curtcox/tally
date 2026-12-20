@@ -21,7 +21,7 @@ function state(book, acct, service) {
 }
 
 function save(book, acct, service, { locked, locked_spent, own_spent }) {
-  book.sql.exec(
+  book.exec(
     'INSERT INTO spend_only (account, service, locked, locked_spent, own_spent) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account, service) DO UPDATE SET locked = excluded.locked, locked_spent = excluded.locked_spent, own_spent = excluded.own_spent',
     acct, service, locked, locked_spent, own_spent
   );

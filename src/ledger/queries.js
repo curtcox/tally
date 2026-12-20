@@ -5,7 +5,7 @@
 import { DAY_MS } from '../config.js';
 import { LedgerError } from './errors.js';
 import { ACCOUNT_TYPE, CONSTRAINED, assertAcct, userAccount, IDENTITY_SERVICE } from './accounts.js';
-import { holdState } from './allowances.js';
+import { holdState, leaseProblems } from './allowances.js';
 import { lossBudget } from './loss-budget.js';
 import { spendOnlyProblems } from './spend-only.js';
 import { refundable, payments } from './payments.js';
@@ -17,10 +17,7 @@ const HISTORY_PAGE = 50;
 
 /** A user's holds: one per hold account they have. */
 function holdsOf(book, acct) {
-  // Range scan on the primary key: 'hold:<acct>:' up to ';' (the character after ':'), so
-  // `_` and `-` in account ids are matched literally.
-  return book.rows('SELECT id, service FROM accounts WHERE id >= ? AND id < ? ORDER BY id', `hold:${acct}:`, `hold:${acct};`)
-    .map(row => holdState(book, acct, row.service));
+  return book.holdServices(acct).map(service => holdState(book, acct, service));
 }
 
 /**
@@ -132,9 +129,6 @@ export function checkBooks(book) {
        SELECT account_id, seq, amount, balance_after, LAG(balance_after, 1, 0) OVER (PARTITION BY account_id ORDER BY seq) AS prev FROM entries
      ) WHERE balance_after <> prev + amount LIMIT 20`
   )) problems.push(`${bad.account_id} seq ${bad.seq}: running balance breaks`);
-  for (const l of book.rows(
-    "SELECT l.account, l.service, l.leased, COALESCE((SELECT balance_after FROM entries e WHERE e.account_id = 'hold:' || l.account || ':' || l.service ORDER BY seq DESC LIMIT 1), 0) AS held FROM leases l WHERE l.leased > 0"
-  )) if (l.leased > l.held) problems.push(`lease ${l.account}/${l.service} ${l.leased} exceeds hold ${l.held}`);
-  problems.push(...spendOnlyProblems(book));
+  problems.push(...leaseProblems(book), ...spendOnlyProblems(book));
   return { ok: problems.length === 0, problems };
 }

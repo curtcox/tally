@@ -42,7 +42,7 @@ export function getLease(book, acct, service) {
 }
 
 function setLease(book, acct, service, leased, expires_at) {
-  book.sql.exec(
+  book.exec(
     'INSERT INTO leases (account, service, leased, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT (account, service) DO UPDATE SET leased = excluded.leased, expires_at = excluded.expires_at',
     acct, service, leased, expires_at
   );
@@ -93,12 +93,12 @@ export function setRule(book, acct, service, { refill_to, when_below, max_per_mo
   activeService(book, service); assertAcct(acct);
   assertNonNegative(refill_to, 'refill_to');
   if (refill_to === 0) {
-    book.sql.exec('DELETE FROM allowance_rules WHERE account = ? AND service = ?', acct, service);
+    book.exec('DELETE FROM allowance_rules WHERE account = ? AND service = ?', acct, service);
     return null;
   }
   assertNonNegative(when_below, 'when_below'); assertAmount(max_per_month, 'max_per_month');
   assert(when_below <= refill_to, 400, 'invalid_rule', 'when_below cannot exceed refill_to');
-  book.sql.exec(
+  book.exec(
     'INSERT INTO allowance_rules (account, service, refill_to, when_below, max_per_month, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (account, service) DO UPDATE SET refill_to = excluded.refill_to, when_below = excluded.when_below, max_per_month = excluded.max_per_month, updated_at = excluded.updated_at',
     acct, service, refill_to, when_below, max_per_month, book.now()
   );
@@ -150,7 +150,7 @@ function runWithdrawals(book, acct, service, { revoke = false } = {}) {
     }
     // Whatever the hold cannot cover any more (it was settled away) is dropped, not owed.
     const remaining = book.balance(hold) <= locked ? 0 : w.remaining - amount;
-    book.sql.exec('UPDATE withdrawals SET remaining = ?, status = ? WHERE id = ?', remaining, remaining === 0 ? 'done' : 'pending', w.id);
+    book.exec('UPDATE withdrawals SET remaining = ?, status = ? WHERE id = ?', remaining, remaining === 0 ? 'done' : 'pending', w.id);
   }
   return moved;
 }
@@ -188,7 +188,7 @@ export function requestWithdrawal(book, principal, acct, service, amount, to = '
   const settings = getService(book, service); const lease = getLease(book, acct, service);
   const id = `wd_${book.row('SELECT COUNT(*) + 1 AS n FROM withdrawals').n}`;
   const due_at = Math.max(lease.expires_at, book.now()) + settings.withdrawal_grace_ms;
-  book.sql.exec("INSERT INTO withdrawals (id, account, service, target, remaining, requested_at, due_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
+  book.exec("INSERT INTO withdrawals (id, account, service, target, remaining, requested_at, due_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
     id, acct, service, target, amount, book.now(), due_at);
   const before = book.balance(holdAccount(acct, service));
   runWithdrawals(book, acct, service);
@@ -285,4 +285,16 @@ export function settleBatch(book, principal, items) {
 /** Earliest `due_at` among pending withdrawals, or null if none is scheduled. */
 export function nextWithdrawalDue(book) {
   return book.row("SELECT MIN(due_at) AS next FROM withdrawals WHERE status = 'pending'")?.next ?? null;
+}
+
+/** All withdrawals for `acct`, oldest first, for the user export. */
+export function withdrawalsOf(book, acct) {
+  return book.rows('SELECT id, service, target, remaining, requested_at, due_at, status FROM withdrawals WHERE account = ? ORDER BY requested_at, id', acct);
+}
+
+/** Problems for `checkBooks`: no lease may exceed its hold balance. */
+export function leaseProblems(book) {
+  return book.rows(
+    "SELECT l.account, l.service, l.leased, COALESCE((SELECT balance_after FROM entries e WHERE e.account_id = 'hold:' || l.account || ':' || l.service ORDER BY seq DESC LIMIT 1), 0) AS held FROM leases l WHERE l.leased > 0"
+  ).filter(l => l.leased > l.held).map(l => `lease ${l.account}/${l.service} ${l.leased} exceeds hold ${l.held}`);
 }

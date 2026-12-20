@@ -21,7 +21,7 @@ export function frozen(book, acct) {
 
 /** Freezes or unfreezes an account (Stripe disputes; the operator). */
 export function setFrozen(book, acct, isFrozen, reason = null) {
-  book.sql.exec('INSERT INTO account_flags (account, frozen, reason, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (account) DO UPDATE SET frozen = excluded.frozen, reason = excluded.reason, updated_at = excluded.updated_at',
+  book.exec('INSERT INTO account_flags (account, frozen, reason, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (account) DO UPDATE SET frozen = excluded.frozen, reason = excluded.reason, updated_at = excluded.updated_at',
     assertAcct(acct), isFrozen ? 1 : 0, reason, book.now());
 }
 

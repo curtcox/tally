@@ -13,10 +13,11 @@
  */
 import { assert } from './errors.js';
 import { assertAcct, userAccount } from './accounts.js';
-import { holdState } from './allowances.js';
+import { holdState, withdrawalsOf } from './allowances.js';
+import { allAgentTopups } from './agent-topups.js';
 import { lastSeq, readCursor } from './export.js';
-import { payments, refundable } from './payments.js';
-import { savedCustomer } from './recharge.js';
+import { payments, refundable, refundsOf } from './payments.js';
+import { rechargeAttempts, rechargeRule, savedCard } from './recharge.js';
 import { frozen } from './transfers.js';
 import { checkoutRequests } from './checkouts.js';
 
@@ -71,16 +72,16 @@ function postedBy(principal, acct) {
 
 /** Everything but the history, as it is now. */
 function accountState(book, acct) {
-  const holds = book.rows('SELECT service FROM accounts WHERE id >= ? AND id < ? ORDER BY id', `hold:${acct}:`, `hold:${acct};`);
-  const customer = savedCustomer(book, acct);
-  const rule = book.row('SELECT below, amount, status, reason, updated_at FROM recharge_rules WHERE account = ?', acct);
+  const holds = book.holdServices(acct);
+  const card = savedCard(book, acct);
+  const rule = rechargeRule(book, acct);
   return {
     checkout_requests: checkoutRequests(book, acct),
     opened_at: iso(book.account(userAccount(acct))?.created_at),
     balance_microdollars: book.balance(userAccount(acct)),
     refundable_microdollars: refundable(book, acct),
     frozen: frozen(book, acct),
-    holds: holds.map(({ service }) => {
+    holds: holds.map(service => {
       const h = holdState(book, acct, service);
       return {
         ...h, lease_expires_at: iso(h.lease_expires_at),
@@ -91,18 +92,15 @@ function accountState(book, acct) {
       id: p.id, payment_intent: p.payment_intent, credit_microdollars: p.credit, card_cost_microdollars: p.card_cost, topup_fee_microdollars: p.topup_fee,
       unrefunded_microdollars: p.refundable, created_at: iso(p.created_at)
     })),
-    refunds: book.rows(
-      `SELECT r.id, r.payment_id, r.amount, r.stripe_refund_id, r.created_at, t.id AS txn_id,
-              EXISTS (SELECT 1 FROM txns x WHERE x.reverses = t.id) AS reversed
-         FROM refunds r JOIN txns t ON t.seq = r.txn_seq WHERE r.owner = ? ORDER BY r.txn_seq`, acct
-    ).map(r => ({ id: r.id, payment_id: r.payment_id, amount_microdollars: r.amount, stripe_refund_id: r.stripe_refund_id, txn_id: r.txn_id, reversed: r.reversed === 1, created_at: iso(r.created_at) })),
-    withdrawals: book.rows('SELECT id, service, target, remaining, requested_at, due_at, status FROM withdrawals WHERE account = ? ORDER BY requested_at, id', acct)
+    refunds: refundsOf(book, acct)
+      .map(r => ({ id: r.id, payment_id: r.payment_id, amount_microdollars: r.amount, stripe_refund_id: r.stripe_refund_id, txn_id: r.txn_id, reversed: r.reversed === 1, created_at: iso(r.created_at) })),
+    withdrawals: withdrawalsOf(book, acct)
       .map(w => ({ id: w.id, from: w.service, to: w.target === 'user' ? 'balance' : w.target.split(':')[2], remaining_microdollars: w.remaining, status: w.status, requested_at: iso(w.requested_at), due_at: iso(w.due_at) })),
-    saved_card: customer ? { stripe_customer: customer, saved_at: iso(book.row('SELECT saved_at FROM saved_cards WHERE account = ?', acct).saved_at) } : null,
+    saved_card: card ? { stripe_customer: card.customer, saved_at: iso(card.saved_at) } : null,
     recharge_rule: rule ? { below_microdollars: rule.below, amount_microdollars: rule.amount, status: rule.status, paused_reason: rule.reason, updated_at: iso(rule.updated_at) } : null,
-    recharge_attempts: book.rows('SELECT id, credit, card_cost, topup_fee, status, code, started_at, finished_at FROM recharge_attempts WHERE account = ? ORDER BY started_at, id', acct)
+    recharge_attempts: rechargeAttempts(book, acct)
       .map(a => ({ id: a.id, credit_microdollars: a.credit, card_cost_microdollars: a.card_cost, topup_fee_microdollars: a.topup_fee, status: a.status, code: a.code, started_at: iso(a.started_at), finished_at: iso(a.finished_at) })),
-    agent_topups: book.rows('SELECT credit, agent, started_at FROM agent_topups WHERE account = ? ORDER BY started_at, key', acct)
+    agent_topups: allAgentTopups(book, acct)
       .map(a => ({ credit_microdollars: a.credit, agent: a.agent, started_at: iso(a.started_at) }))
   };
 }

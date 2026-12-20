@@ -12,6 +12,30 @@ import { ACCOUNT_TYPE, CLEARING, FEES, LEDGER_SERVICE, TOPUP_FEES } from './acco
 
 const HISTORY = ['accounts', 'txns', 'entries', 'idempotency', 'payments', 'refunds', 'archives'];
 
+/**
+ * The single owning module for every table in `SCHEMA`. Writes to a table (and reads of non-core
+ * state tables) stay inside its owning module; `src/ledger/sql-boundary.test.js` enforces this.
+ */
+export const TABLE_OWNERS = Object.freeze({
+  accounts: 'src/ledger/book.js',
+  txns: 'src/ledger/book.js',
+  entries: 'src/ledger/book.js',
+  idempotency: 'src/ledger/book.js',
+  payments: 'src/ledger/payments.js',
+  refunds: 'src/ledger/payments.js',
+  services: 'src/ledger/services.js',
+  leases: 'src/ledger/allowances.js',
+  spend_only: 'src/ledger/spend-only.js',
+  withdrawals: 'src/ledger/allowances.js',
+  allowance_rules: 'src/ledger/allowances.js',
+  agent_topups: 'src/ledger/agent-topups.js',
+  archives: 'src/ledger/archive.js',
+  saved_cards: 'src/ledger/recharge.js',
+  recharge_rules: 'src/ledger/recharge.js',
+  recharge_attempts: 'src/ledger/recharge.js',
+  account_flags: 'src/ledger/transfers.js'
+});
+
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS accounts (
      id TEXT PRIMARY KEY, type TEXT NOT NULL, owner TEXT, service TEXT, created_at INTEGER NOT NULL

@@ -23,6 +23,11 @@ export function getService(book, id) {
   return book.row(`SELECT id, name, status, ${SETTINGS.join(', ')}, created_at, updated_at FROM services WHERE id = ?`, id);
 }
 
+/** Whether `id` is a registered, active service. */
+export function isActiveService(book, id) {
+  return book.row('SELECT status FROM services WHERE id = ?', id)?.status === 'active';
+}
+
 /** The active service whose key hashes to `keyHash`, or null. */
 export function serviceByKeyHash(book, keyHash) {
   return book.row(`SELECT id, name, status, ${SETTINGS.join(', ')} FROM services WHERE key_hash = ? AND status = 'active'`, keyHash);
@@ -52,13 +57,13 @@ export function registerService(book, { id, name, keyHash, status, settings = {}
   const now = book.now(); const existing = getService(book, id);
   const merged = { ...SERVICE_DEFAULTS, ...(existing ?? {}), ...settings };
   if (existing) {
-    book.sql.exec(
+    book.exec(
       `UPDATE services SET name = ?, status = ?, ${SETTINGS.map(s => `${s} = ?`).join(', ')}, updated_at = ?${keyHash ? ', key_hash = ?' : ''} WHERE id = ?`,
       name ?? existing.name, status ?? existing.status, ...SETTINGS.map(s => merged[s]), now, ...(keyHash ? [keyHash] : []), id
     );
   } else {
     assert(typeof name === 'string' && name.length > 0 && name.length <= 80, 400, 'invalid_name', 'A new service needs a name');
-    book.sql.exec(
+    book.exec(
       `INSERT INTO services (id, name, key_hash, status, ${SETTINGS.join(', ')}, created_at, updated_at) VALUES (?, ?, ?, ?, ${SETTINGS.map(() => '?').join(', ')}, ?, ?)`,
       id, name, keyHash ?? null, status ?? 'active', ...SETTINGS.map(s => merged[s]), now, now
     );

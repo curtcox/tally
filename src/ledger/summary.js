@@ -30,8 +30,7 @@ export function accountSummary(book, acct, { site, origin }) {
   assertAcct(acct);
   book.ensureAccount(userAccount(acct));
   const now = book.now(); const today = new Date(now);
-  const holds = book.rows('SELECT service FROM accounts WHERE id >= ? AND id < ? ORDER BY id', `hold:${acct}:`, `hold:${acct};`)
-    .map(row => holdState(book, acct, row.service));
+  const holds = book.holdServices(acct).map(service => holdState(book, acct, service));
   const back = refundable(book, acct);
   return {
     site, account: acct, handle: null,

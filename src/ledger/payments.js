@@ -11,6 +11,7 @@ import { assertAcct, CLEARING, FEES, PAYMENT_PRINCIPAL, TOPUP_FEES, userAccount 
 import { assertAmount, assertNonNegative } from './money.js';
 import { setFrozen } from './transfers.js';
 import { allocate } from './allowances.js';
+import { isActiveService } from './services.js';
 
 const AUTO = Object.freeze({ type: 'system', id: 'auto' });
 
@@ -31,6 +32,18 @@ function refundedOn(book, id) {
 export function payments(book, acct) {
   return book.rows('SELECT id, payment_intent, credit, card_cost, topup_fee, created_at FROM payments WHERE owner = ? ORDER BY created_at DESC', acct)
     .map(p => ({ ...p, refundable: Math.max(p.credit - refundedOn(book, p.id), 0) }));
+}
+
+/** Whether any payment has been recorded on this book. */
+export const hasPayments = book => Boolean(book.row('SELECT 1 AS found FROM payments LIMIT 1'));
+
+/** A user's refunds, oldest first, for the user export. */
+export function refundsOf(book, acct) {
+  return book.rows(
+    `SELECT r.id, r.payment_id, r.amount, r.stripe_refund_id, r.created_at, t.id AS txn_id,
+            EXISTS (SELECT 1 FROM txns x WHERE x.reverses = t.id) AS reversed
+       FROM refunds r JOIN txns t ON t.seq = r.txn_seq WHERE r.owner = ? ORDER BY r.txn_seq`, acct
+  );
 }
 
 /** What could be refunded to `acct`'s cards now: unrefunded credit, capped by the free balance. */
@@ -59,12 +72,12 @@ export function recordTopup(book, { session_id, payment_intent = null, account, 
     { account: FEES, amount: card_cost_microdollars },
     { account: TOPUP_FEES, amount: topup_fee_microdollars }
   ] });
-  book.sql.exec('INSERT INTO payments (id, owner, payment_intent, credit, card_cost, topup_fee, txn_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  book.exec('INSERT INTO payments (id, owner, payment_intent, credit, card_cost, topup_fee, txn_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     session_id, account, payment_intent, credit_microdollars, card_cost_microdollars, topup_fee_microdollars, posted.seq, book.now());
   // A paid sign-up (T14): the whole credit becomes the new account's allowance for the service
   // that opened it, as an automatic allowance in the same transaction. A service that has since
   // been paused leaves it in the balance instead of failing the webhook.
-  if (allocate_service && book.row('SELECT status FROM services WHERE id = ?', allocate_service)?.status === 'active') {
+  if (allocate_service && isActiveService(book, allocate_service)) {
     allocate(book, AUTO, account, allocate_service, credit_microdollars);
   }
   return { duplicate: false, txn_id: posted.txn_id, balance_microdollars: book.balance(userAccount(account)) };
@@ -93,7 +106,7 @@ export function createRefund(book, principal, { refund_id, payment_id, amount_mi
   assert(!book.row('SELECT 1 AS x FROM refunds WHERE id = ?', refund_id), 409, 'duplicate_refund', 'Refund id already used');
   const posted = book.post({ kind: 'refund', principal, meta: { payment: payment_id, refund: refund_id },
     legs: [{ account: userAccount(paid.owner), amount: -amount_microdollars }, { account: CLEARING, amount: amount_microdollars }] });
-  book.sql.exec('INSERT INTO refunds (id, payment_id, owner, amount, stripe_refund_id, txn_seq, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?)',
+  book.exec('INSERT INTO refunds (id, payment_id, owner, amount, stripe_refund_id, txn_seq, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?)',
     refund_id, payment_id, paid.owner, amount_microdollars, posted.seq, book.now());
   return { refund_id, txn_id: posted.txn_id, payment_intent: paid.payment_intent, account: paid.owner, balance_microdollars: book.balance(userAccount(paid.owner)) };
 }
@@ -111,7 +124,7 @@ export function recordExternalRefund(book, { stripe_refund_id, payment_intent, a
   const posted = book.post({ kind: 'refund', principal: PAYMENT_PRINCIPAL, meta: { payment: paid.id, stripe_refund: stripe_refund_id, loss: amount_microdollars - recovered }, legs: [
     { account: userAccount(paid.owner), amount: -recovered }, { account: FEES, amount: -(amount_microdollars - recovered) }, { account: CLEARING, amount: amount_microdollars }
   ] });
-  book.sql.exec('INSERT INTO refunds (id, payment_id, owner, amount, stripe_refund_id, txn_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  book.exec('INSERT INTO refunds (id, payment_id, owner, amount, stripe_refund_id, txn_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     `rf_${stripe_refund_id}`, paid.id, paid.owner, amount_microdollars, stripe_refund_id, posted.seq, book.now());
   return { txn_id: posted.txn_id, recovered_microdollars: recovered, loss_microdollars: amount_microdollars - recovered };
 }

@@ -28,12 +28,26 @@ export function saveCard(book, { account, customer }) {
   assertAcct(account);
   assert(typeof customer === 'string' && /^[A-Za-z0-9][A-Za-z0-9_:-]{0,254}$/.test(customer), 400, 'invalid_customer', 'A saved card needs its processor customer reference');
   book.ensureAccount(userAccount(account));
-  book.sql.exec('INSERT INTO saved_cards (account, customer, saved_at) VALUES (?, ?, ?) ON CONFLICT (account) DO UPDATE SET customer = excluded.customer, saved_at = excluded.saved_at', account, customer, book.now());
+  book.exec('INSERT INTO saved_cards (account, customer, saved_at) VALUES (?, ?, ?) ON CONFLICT (account) DO UPDATE SET customer = excluded.customer, saved_at = excluded.saved_at', account, customer, book.now());
   return { card_saved: true };
 }
 
 /** The processor customer holding `acct`'s saved card, or null. */
 export const savedCustomer = (book, acct) => book.row('SELECT customer FROM saved_cards WHERE account = ?', acct)?.customer ?? null;
+
+/** The saved card row for `acct`, or null. */
+export const savedCard = (book, acct) => book.row('SELECT customer, saved_at FROM saved_cards WHERE account = ?', acct);
+
+/** The recharge rule row for `acct`, or null. */
+export const rechargeRule = (book, acct) => book.row('SELECT below, amount, status, reason, updated_at FROM recharge_rules WHERE account = ?', acct);
+
+/** All recharge attempts for `acct`, oldest first. */
+export const rechargeAttempts = (book, acct) => book.rows('SELECT id, credit, card_cost, topup_fee, status, code, started_at, finished_at FROM recharge_attempts WHERE account = ? ORDER BY started_at, id', acct);
+
+/** Whether any saved card or recharge attempt exists on this book. */
+export const hasRechargeState = book => Boolean(
+  book.row('SELECT 1 AS found FROM saved_cards LIMIT 1') || book.row('SELECT 1 AS found FROM recharge_attempts LIMIT 1')
+);
 
 /**
  * Sets `acct`'s rule. `amount` is whole cents within the deposit limits (`limits`, cents), and
@@ -50,7 +64,7 @@ export function setRecharge(book, acct, { below_microdollars: below, amount_micr
   const min = centsToMicro(limits.DEPOSIT_MIN_CENTS);
   const max = centsToMicro(newAccount ? Math.min(limits.DEPOSIT_MAX_CENTS, limits.NEW_ACCOUNT_DEPOSIT_CAP_CENTS) : limits.DEPOSIT_MAX_CENTS);
   assert(amount % MICRO_PER_CENT === 0 && amount >= min && amount <= max, 400, 'invalid_amount', 'amount_microdollars must be whole cents within the deposit limits', { minimum_microdollars: min, maximum_microdollars: max });
-  book.sql.exec(`INSERT INTO recharge_rules (account, below, amount, status, reason, updated_at) VALUES (?, ?, ?, 'active', NULL, ?)
+  book.exec(`INSERT INTO recharge_rules (account, below, amount, status, reason, updated_at) VALUES (?, ?, ?, 'active', NULL, ?)
     ON CONFLICT (account) DO UPDATE SET below = excluded.below, amount = excluded.amount, status = 'active', reason = NULL, updated_at = excluded.updated_at`, acct, below, amount, book.now());
   return rechargeState(book, acct, limits);
 }
@@ -59,8 +73,8 @@ export function setRecharge(book, acct, { below_microdollars: below, amount_micr
 export function clearRecharge(book, acct) {
   assertAcct(acct);
   const customer = savedCustomer(book, acct);
-  book.sql.exec('DELETE FROM recharge_rules WHERE account = ?', acct);
-  book.sql.exec('DELETE FROM saved_cards WHERE account = ?', acct);
+  book.exec('DELETE FROM recharge_rules WHERE account = ?', acct);
+  book.exec('DELETE FROM saved_cards WHERE account = ?', acct);
   return { card_saved: false, forgotten_customer: customer };
 }
 
@@ -101,7 +115,7 @@ export function claimRecharges(book, { limits, newId, feeRule }) {
     const id = newId();
     const cents = topupCharges(floorDiv(rule.amount, MICRO_PER_CENT), feeRule);
     const card = centsToMicro(cents.card); const fee = centsToMicro(cents.fee);
-    book.sql.exec("INSERT INTO recharge_attempts (id, account, credit, card_cost, topup_fee, status, code, started_at, finished_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, NULL)", id, rule.account, rule.amount, card, fee, now);
+    book.exec("INSERT INTO recharge_attempts (id, account, credit, card_cost, topup_fee, status, code, started_at, finished_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, NULL)", id, rule.account, rule.amount, card, fee, now);
     out.push(charge({ id, account: rule.account, credit: rule.amount, card_cost: card, topup_fee: fee }, rule.customer));
   }
   return { recharges: out };
@@ -121,8 +135,8 @@ export function finishRecharge(book, { id, status, code = null }) {
   assert(attempt, 404, 'not_found', 'No such recharge');
   if (attempt.status !== 'pending') return { status: attempt.status, duplicate: true };
   const reason = status === 'failed' ? String(code ?? 'refused').slice(0, 64) : null;
-  book.sql.exec('UPDATE recharge_attempts SET status = ?, code = ?, finished_at = ? WHERE id = ?', status, reason, book.now(), id);
-  if (status === 'failed') book.sql.exec("UPDATE recharge_rules SET status = 'paused', reason = ?, updated_at = ? WHERE account = ? AND status = 'active'", reason, book.now(), attempt.account);
+  book.exec('UPDATE recharge_attempts SET status = ?, code = ?, finished_at = ? WHERE id = ?', status, reason, book.now(), id);
+  if (status === 'failed') book.exec("UPDATE recharge_rules SET status = 'paused', reason = ?, updated_at = ? WHERE account = ? AND status = 'active'", reason, book.now(), attempt.account);
   return { status, duplicate: false };
 }
 

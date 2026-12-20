@@ -23,6 +23,11 @@ export function recentAgentTopups(book, acct, now = book.now()) {
     .map(r => ({ credit_microdollars: r.credit, agent: r.agent, started_at: new Date(r.started_at).toISOString() }));
 }
 
+/** All agent-started top-ups for `acct`, oldest first, for the user export. */
+export function allAgentTopups(book, acct) {
+  return book.rows('SELECT credit, agent, started_at FROM agent_topups WHERE account = ? ORDER BY started_at, key', acct);
+}
+
 /**
  * Counts a top-up an agent is starting, or refuses it (403 `agent_topup_cap`). A key seen before
  * is a retry: it is allowed again without counting twice.
@@ -35,6 +40,6 @@ export function startAgentTopup(book, { account, key, credit_microdollars: credi
   const used = agentTopupsUsed(book, account, now);
   assert(used + credit <= cap, 403, 'agent_topup_cap',
     'Top-ups started by an agent browser have reached their daily cap; add the rest yourself', { used_microdollars: used, cap_microdollars: cap });
-  book.sql.exec('INSERT INTO agent_topups (account, key, credit, agent, started_at) VALUES (?, ?, ?, ?, ?)', account, key, credit, agent, now);
+  book.exec('INSERT INTO agent_topups (account, key, credit, agent, started_at) VALUES (?, ?, ?, ?, ?)', account, key, credit, agent, now);
   return { used_microdollars: used + credit, cap_microdollars: cap };
 }

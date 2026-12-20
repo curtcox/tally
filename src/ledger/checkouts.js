@@ -92,3 +92,8 @@ export function checkoutRequests(book, acct) {
       prepared_at: new Date(row.created_at).toISOString(), response: row.completed ? JSON.parse(row.completed) : null };
   });
 }
+
+/** Whether any legacy Checkout preparation without an explicit `provider_id` exists in the book. */
+export const hasUnmarkedCheckout = book => Boolean(
+  book.row("SELECT 1 AS found FROM idempotency WHERE json_type(response, '$.checkout_plan') = 'object' AND json_extract(response, '$.checkout_plan.provider_id') IS NULL LIMIT 1")
+);

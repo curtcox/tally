@@ -8,7 +8,10 @@
  */
 import { assert, LedgerError } from './errors.js';
 import { ACCOUNT_TYPE, CONSTRAINED, parseAccount } from './accounts.js';
+import { getLease } from './allowances.js';
 import { checkPosting } from './rules.js';
+import { isActiveService } from './services.js';
+import { spendOnly } from './spend-only.js';
 import { sum } from './money.js';
 import { migrate } from './schema.js';
 import { logicalAccountId, logicalPrincipal, storedAccountId, storedPrincipalKey } from './payment-compat.js';
@@ -31,8 +34,23 @@ export class Book {
   /** Normalizes a legacy stored principal (`system:stripe`) to its logical form at entry. */
   normalizePrincipal(principal) { return logicalPrincipal(principal); }
 
+  /** Runs a write statement against SQLite storage. Table-owning state modules call this, not `book.sql`. */
+  exec(query, ...bindings) { return this.sql.exec(query, ...bindings); }
   rows(query, ...bindings) { return this.sql.exec(query, ...bindings).toArray(); }
   row(query, ...bindings) { return this.rows(query, ...bindings)[0] ?? null; }
+
+  /** Service ids for every hold account owned by `acct`, sorted by account id. */
+  holdServices(acct) {
+    // Range scan on the primary key: 'hold:<acct>:' up to ';' (the character after ':'), so
+    // `_` and `-` in account ids are matched literally.
+    return this.rows('SELECT service FROM accounts WHERE id >= ? AND id < ? ORDER BY id', `hold:${acct}:`, `hold:${acct};`).map(r => r.service);
+  }
+
+  /** Stored idempotency response JSON for `(principal, key)`, or null. */
+  idempotencyResponse(principal, key) {
+    const row = this.row('SELECT response FROM idempotency WHERE principal = ? AND key = ?', storedPrincipalKey(logicalPrincipal(principal)), key);
+    return row ? JSON.parse(row.response) : null;
+  }
 
   /** The account row (with logical id), or null. */
   account(id) {
@@ -50,8 +68,7 @@ export class Book {
     const parsed = parseAccount(logicalAccountId(id));
     assert(parsed.type === ACCOUNT_TYPE.user || parsed.type === ACCOUNT_TYPE.hold, 404, 'unknown_account', `No such account: ${id}`);
     if (parsed.type === ACCOUNT_TYPE.hold) {
-      const service = this.row('SELECT status FROM services WHERE id = ?', parsed.service);
-      assert(service?.status === 'active', 404, 'unknown_service', `${parsed.service} is not a service on this ledger`);
+      assert(isActiveService(this, parsed.service), 404, 'unknown_service', `${parsed.service} is not a service on this ledger`);
     }
     const created_at = this.now();
     this.sql.exec('INSERT INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, ?, ?, ?)', storedAccountId(parsed.id), parsed.type, parsed.owner, parsed.service, created_at);
@@ -106,14 +123,14 @@ export class Book {
       // else that debits a hold (a withdrawal, a move, an operator reversal of an allocation) must
       // leave the service's lease covered, or the service could be owed money.
       if (leg.amount < 0 && leg.account.type === ACCOUNT_TYPE.hold && kind !== 'settle') {
-        const leased = this.row('SELECT leased FROM leases WHERE account = ? AND service = ?', leg.account.owner, leg.account.service)?.leased ?? 0;
+        const leased = getLease(this, leg.account.owner, leg.account.service).leased;
         if (after < leased) {
           throw new LedgerError(409, 'hold_leased', `${leg.id} is leased to ${leg.account.service}; withdraw it instead`, {
             account: leg.id, leased_microdollars: leased, available_microdollars: Math.max(after - leg.amount - leased, 0)
           });
         }
         // Spend-only credit (T30) leaves a hold the same way: by being spent there.
-        const locked = this.row('SELECT locked FROM spend_only WHERE account = ? AND service = ?', leg.account.owner, leg.account.service)?.locked ?? 0;
+        const locked = spendOnly(this, leg.account.owner, leg.account.service);
         if (after < locked) {
           throw new LedgerError(409, 'spend_only', `Part of ${leg.id} is credit that can only be spent at ${leg.account.service}`, {
             account: leg.id, spend_only_microdollars: locked, available_microdollars: Math.max(after - leg.amount - locked, 0)
