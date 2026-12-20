@@ -297,7 +297,7 @@ Found in the review of 2026-12-20: where the code states one thing in several pl
 - [x] Move domain logic out of the OPS table into src/ledger/ ^ops-logic-to-ledger needs:js after:ops-access-table who:claude done:2026-12-20
   service_credit, opening and recharge_paid are written inline in OPS; the account_exists check is repeated in signup_context and prepare_signup. Each op should be one call into a ledger module.
   Moved inline domain logic out of LedgerDO OPS into src/ledger/: serviceCredit and recordOpening (services.js), recordRechargePaid (recharge.js), topupContext/signupContext/prepareSignup with shared assertNewAccount (checkouts.js), settleBatch and nextWithdrawalDue (allowances.js), freezeAccount (transfers.js), reverseTxn (spend-only.js), requireTxn and loss-budget option in trialBalance (queries.js), and account-ensure inside statement/exportAccount/accountSummary. Every OPS handler is now a single ledger call. 474 tests, lint and size checks pass.
-- [ ] Keep raw SQL behind Book and named state modules ^book-sql-boundary needs:js after:ops-logic-to-ledger
+- [/] Keep raw SQL behind Book and named state modules ^book-sql-boundary needs:js after:ops-logic-to-ledger who:claude
   About ten modules call book.sql.exec on tables defined in schema.js. Give each table one owning module, and fail a test or lint rule when book.sql is used anywhere else.
 - [x] Declare account types once, in an ACCOUNT_TYPES table in src/ledger/accounts.js ^account-types-table needs:js who:claude done:2026-12-20
   Types are spread across the header comment, CONSTRAINED, parseAccount's if chain and about 56 string literals in src/ledger. Derive parseAccount, CONSTRAINED and the type names from one table; rules.js uses the names.
