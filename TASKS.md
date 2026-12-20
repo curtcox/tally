@@ -286,3 +286,28 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
   Owner 2026-12-16 (asked in session): moved here from hashbin.org B5. Stolen cards, chargebacks and money-transmission rules are the open questions
 - [x] Spend-only service credit: a service can mark credit into an allowance that the user can spend there but never withdraw, move or refund ^spend-only-credit who:claude done:2026-12-19
   POST /v1/service/credits takes spend_only with into allowance (T30): spent first, never withdrawn, moved or refunded, and marked again when a service returns it. src/ledger/spend-only.js, guard in Book.post, vector credit-spend-only, a property test; npm test 468, lint and test:e2e pass.
+
+## Architecture cleanup
+
+Found in the review of 2026-12-20: where the code states one thing in several places, or reaches past a module boundary, and the tools that could have caught it.
+
+- [ ] Declare each LedgerDO op's access and idempotency in OPS, checked once in call() ^ops-access-table needs:js
+  OPS (src/durable-objects/ledger-do.js) checks principals four ways (needs, system, inline isPaymentPrincipal, ad hoc), and processor_fee, external_refund and dispute check nothing but RULES. Make each op {access, idempotent, handler}; add a test that fails for an op without access, as for API_ROUTES.
+- [ ] Move domain logic out of the OPS table into src/ledger/ ^ops-logic-to-ledger needs:js after:ops-access-table
+  service_credit, opening and recharge_paid are written inline in OPS; the account_exists check is repeated in signup_context and prepare_signup. Each op should be one call into a ledger module.
+- [ ] Keep raw SQL behind Book and named state modules ^book-sql-boundary needs:js after:ops-logic-to-ledger
+  About ten modules call book.sql.exec on tables defined in schema.js. Give each table one owning module, and fail a test or lint rule when book.sql is used anywhere else.
+- [ ] Declare account types once, in an ACCOUNT_TYPES table in src/ledger/accounts.js ^account-types-table needs:js
+  Types are spread across the header comment, CONSTRAINED, parseAccount's if chain and about 56 string literals in src/ledger. Derive parseAccount, CONSTRAINED and the type names from one table; rules.js uses the names.
+- [ ] Confine the payments:/stripe: id aliases to the storage boundary ^payment-compat-boundary needs:js after:account-types-table
+  payment-compat.js helpers are called from book.js, schema.js, accounts.js, rules.js and ledger-do.js. Translate once where ids are stored and read, so rules and ops see only logical names. Stored ids never change (append-only).
+- [ ] One definition each for the day length, the top-ups-open gate and amount validation ^shared-constants needs:js
+  86_400_000 is defined in six files; env.LAUNCH_APPROVED === 'true' is tested in five places; api/user.js has its own int() beside assertAmount. Export DAY_MS, a topupsOpen(env) helper and use assertAmount everywhere.
+- [ ] Bring the AGENTS.md repository map up to date, and test it against src/ ^agents-map-check needs:js,docs
+  The map omits about half of src/ledger and most of src/payments (provider.js, events.js, stripe-provider.js, topups.js). Add a check that every source directory and top-level module is named in the map.
+- [ ] Identify tools that would have flagged these issues, and recommend which to adopt ^arch-tooling-survey needs:js
+  Try each against this repo and report what it finds: import-boundary rules (dependency-cruiser, eslint-plugin-boundaries or no-restricted-imports/no-restricted-syntax), duplicate code and repeated literals (jscpd, eslint-plugin-sonarjs no-duplicate-string), magic numbers, unused exports (knip), complexity limits, and repo-specific fitness tests (OPS access, book.sql use, docs map). Prefer few dev dependencies; tally ships none in production.
+- [ ] Add the chosen architecture checks to npm scripts, the pre-push hook and CI, so a failing check blocks deploy ^arch-tooling-ci needs:js,review after:arch-tooling-survey
+  Owner picks from ^arch-tooling-survey. Wire into npm run lint or its own script, the pre-push hook and the deploy workflow; record a baseline that may only shrink, as with the file-size check.
+- [ ] Add the architecture checks to the client release and the docs, and say how to handle a finding ^arch-tooling-release needs:js,docs after:arch-tooling-ci
+  Run the same checks in npm run client:release for packages/client; document them in AGENTS.md (Commands and Conventions): fix the structure rather than suppress a finding, and never raise a baseline.
