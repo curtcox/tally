@@ -322,3 +322,8 @@ Found in the review of 2026-12-20: where the code states one thing in several pl
 - [x] Add the architecture checks to the client release and the docs, and say how to handle a finding ^arch-tooling-release needs:js,docs after:arch-tooling-ci who:claude done:2026-12-20
   Run the same checks in npm run client:release for packages/client; document them in AGENTS.md (Commands and Conventions): fix the structure rather than suppress a finding, and never raise a baseline.
   Added verifyClientArchitecture() in scripts/client-release.mjs (ESLint + check-arch.mjs --client on distributed packages/client/src files, with regression test in scripts/client-release.test.js), updated packages/client/README.md and AGENTS.md (Commands and Conventions: fix structure rather than suppress findings, never raise a baseline). 486 tests, lint, check:file-sizes, check:arch, client:release and test:e2e pass.
+- [/] Simplify Stripe adapter and client complexity baselines ^simplify-stripe-provider needs:js who:claude
+- [ ] Simplify payment event booking and recharge complexity baselines ^simplify-payment-flows needs:js
+- [ ] Simplify auth and API routing complexity baselines ^simplify-auth-and-routing needs:js
+- [ ] Simplify core ledger posting and service complexity baselines ^simplify-ledger-core needs:js
+- [ ] Simplify ledger exports, archive and books complexity baselines ^simplify-ledger-exports needs:js
