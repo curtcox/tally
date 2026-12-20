@@ -70,13 +70,14 @@ Node 22.19+ or 24+, then `npm install` (`.npmrc` sets `legacy-peer-deps`).
 | Command | Use it for |
 |---------|-----------|
 | `npm test` | Unit, rule, property, concurrency and end-to-end tests (Vitest). Run before every commit. |
-| `npm run lint` | ESLint; it must be clean. |
-| `npm run check:file-sizes` | Per-type file size limits (also run by the pre-push hook and CI). |
+| `npm run lint` | ESLint, including import-layer, syntax and nesting-depth boundaries; it must be clean. |
+| `npm run check:file-sizes` | Per-type file size limits with ratchet (also run by the pre-push hook, CI and deploy). |
+| `npm run check:arch` | Static import-cycle check and complexity ratchet (also run by the pre-push hook, CI, deploy and `client:release`). |
 | `npm run dev:local` | Local Worker at http://localhost:8790. `Authorization: LocalDev <acct>`, `LocalService <service>`, `POST /v1/dev/topups`. |
 | `npm run test:e2e` | Starts `wrangler dev --local` and runs top-up → allowance → metering → settlement → statement against it. |
 | `npm run client:sync -- ../cronly/src/vendor/tally` | Copy the client library into a service, unmodified. |
 | `npm run client:conformance -- /path/to/adapter.mjs` | Run the portable client vectors against an independent adapter (omit the path for this client). |
-| `npm run client:release` | Verify the client release manifest; see `packages/client/README.md` before changing vendored output. |
+| `npm run client:release` | Verify the client release manifest and `packages/client` architecture checks; see `packages/client/README.md` before changing vendored output. |
 | `npm run user:conformance -- /path/to/adapter.mjs` | Run all portable user-route vectors (omit the path for this Worker and its isolated test services). |
 | `npm run signup:conformance -- /path/to/adapter.mjs` | Run paid-signup vectors with fake payments (omit the path for this Worker). |
 
@@ -128,6 +129,15 @@ window is separate from the confirmation's signed validity and tally's recent-si
 - **Money fields** are `*_microdollars` (DBA `spec/conventions.md`).
 - **File sizes:** source 32 KiB, prose 48 KiB and so on (`RULES` in
   `scripts/check-file-sizes.mjs`). Never raise the baseline to make the check pass.
+- **Architecture checks:** ESLint enforces module import layers, forbidden syntax (`book.sql`,
+  raw `.sql.exec`, `LAUNCH_APPROVED`, raw `86_400_000`) and `max-depth` (`eslint.config.js`).
+  `npm run check:arch` enforces zero import cycles and a cyclomatic complexity limit of 10 with a
+  ratcheting baseline (`scripts/arch-baseline.json`). Vitest fitness tests enforce `API_ROUTES`,
+  `LedgerDO` `OPS` access, `TABLE_OWNERS` SQL boundaries, `payment-compat.js` confinement,
+  `ACCOUNT_TYPES`, integer-only money, export completeness and the `AGENTS.md` repository map.
+  When a check reports a finding, **fix the structure rather than suppressing the rule** (no
+  `eslint-disable` workarounds), and **never raise a baseline**; after simplifying a grandfathered
+  function, lock in the improvement with `npm run check:arch -- --update-baseline`.
 - **Secrets** never appear in logs, responses or the repo. Never commit balances or account ids
   from production: these repos are public.
 

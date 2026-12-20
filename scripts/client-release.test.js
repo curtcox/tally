@@ -74,3 +74,13 @@ it('syncs identical output across unrelated commits and preserves the target on 
   expect(readFileSync(join(b, 'README.md'))).toEqual(before);
   expect(readFileSync(join(b, 'index.js'), 'utf8')).toBe('export const version = 1;\n');
 });
+
+it('runs architecture checks on packages/client during release operations', () => {
+  write('packages/client/src/index.js', "import { x } from '../../../src/config.js';\nexport const version = x;\n");
+  expect(() => releaseClient('--prepare', repo)).toThrow(/architecture checks failed/);
+
+  write('packages/client/src/a.js', "import { b } from './b.js';\nexport const a = b;\n");
+  write('packages/client/src/b.js', "import { a } from './a.js';\nexport const b = a;\n");
+  write('packages/client/src/index.js', 'export const version = 1;\n');
+  expect(() => releaseClient('--prepare', repo)).toThrow(/Circular import/);
+});

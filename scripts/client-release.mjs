@@ -2,7 +2,7 @@
 /** Prepares, verifies and tags immutable client releases; never moves an existing tag. */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -45,9 +45,33 @@ export function verifyClientRelease(root = ROOT) {
   return release;
 }
 
+/** Runs ESLint and architecture checks (cycles + complexity ratchet) on distributed `packages/client/src` files. */
+export function verifyClientArchitecture(root = ROOT) {
+  const eslintBin = resolve(ROOT, 'node_modules/eslint/bin/eslint.js');
+  const checkArch = resolve(ROOT, 'scripts/check-arch.mjs');
+  if (!existsSync(eslintBin) || !existsSync(checkArch)) return;
+  const jsFiles = readdirSync(resolve(root, SOURCE))
+    .filter(f => f.endsWith('.js') && !f.endsWith('.test.js'))
+    .sort()
+    .map(f => `${SOURCE}/${f}`);
+  if (jsFiles.length) {
+    try {
+      execFileSync(process.execPath, [eslintBin, '--config', resolve(ROOT, 'eslint.config.js'), ...jsFiles], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (error) {
+      throw new Error(`Client lint/architecture checks failed:\n${error.stdout?.toString() || error.stderr?.toString() || error.message}`, { cause: error });
+    }
+  }
+  try {
+    execFileSync(process.execPath, [checkArch, '--client'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    throw new Error(`Client architecture checks failed:\n${error.stderr?.toString() || error.stdout?.toString() || error.message}`, { cause: error });
+  }
+}
+
 /** Executes one release operation. Tagging requires a clean checkout containing the manifest. */
 export function releaseClient(mode = '--check', root = ROOT) {
   if (!['--prepare', '--check', '--tag'].includes(mode)) throw new Error('usage: npm run client:release -- [--prepare|--check|--tag]');
+  verifyClientArchitecture(root);
   if (mode === '--prepare') {
     const release = clientSnapshot(root);
     verifyTag(root, release);
@@ -55,7 +79,7 @@ export function releaseClient(mode = '--check', root = ROOT) {
     return `Prepared ${release.tag}; commit and tag it after validation.`;
   }
   const release = verifyClientRelease(root);
-  if (mode === '--check') return `Verified ${release.tag} manifest and client bytes.`;
+  if (mode === '--check') return `Verified ${release.tag} manifest, client bytes and architecture checks.`;
   if (git(root, ['status', '--porcelain'])) throw new Error('Commit the validated release in a clean checkout before tagging');
   if (verifyTag(root, release)) return `${release.tag} already exists unchanged.`;
   git(root, ['tag', '-a', release.tag, '-m', `@tally/client ${release.version}`]);

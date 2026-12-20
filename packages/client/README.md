@@ -8,8 +8,10 @@ through npm. The package remains private; no npm publication is needed. See the
 
 Each release has an immutable annotated Git tag, `client-v<version>`, and a checked-in
 [`release.json`](release.json) manifest. The manifest records the package version, tag and each
-vendored file's SHA-256. `npm run client:release` verifies it, including the tagged bytes when
-the tag is available locally. CI runs that check. Released tags are never moved.
+vendored file's SHA-256. `npm run client:release` verifies the manifest, tagged bytes when the tag
+is available locally, and the architecture checks (ESLint boundaries/syntax/nesting, import cycles
+and complexity ratchet) for `packages/client/src`. CI and deploy workflows run that check. Released
+tags are never moved.
 
 `npm run client:sync -- <target>` verifies the manifest before replacing the target, then copies
 exact bytes and writes a README with the release tag and file hashes. Its output depends only
@@ -22,8 +24,9 @@ To change anything copied by sync (including declarations):
    no old release is deprecated by this update.
 2. Run `npm run client:release -- --prepare` to write the new manifest. It refuses to redefine a
    locally available release tag. Review the hashes and document behavior changes here.
-3. Run `npm test`, `npm run client:conformance`, `npm run lint`, `npm run check:file-sizes` and
-   `npm run test:e2e`. Commit the version, source, manifest and release notes together.
+3. Run `npm test`, `npm run client:conformance`, `npm run lint`, `npm run check:file-sizes`,
+   `npm run check:arch` and `npm run test:e2e`. Commit the version, source, manifest and release
+   notes together.
 4. In a clean checkout, run `npm run client:release -- --tag`. The command creates an annotated
    tag or verifies that the existing one is unchanged. It never moves a tag.
 5. Publish the commit and tag together: `git push --atomic origin main client-v<version>`.
