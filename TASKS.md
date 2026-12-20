@@ -328,5 +328,5 @@ Found in the review of 2026-12-20: where the code states one thing in several pl
   Decomposed events.js::bookPaymentEvent (21) into per-kind handlers and extracted executeRecharge from recharge.js::runRecharges (11); baseline 19 → 17. 486 tests, lint, check:file-sizes and check:arch pass.
 - [x] Simplify auth and API routing complexity baselines ^simplify-auth-and-routing needs:js who:claude done:2026-12-20
   Decomposed dba.js (authenticateDba 19, dbaIssuer 14), agents.js::agentOf (11) and index.js::handleApi (14); baseline 17 → 13. 486 tests, lint, check:file-sizes and check:arch pass.
-- [ ] Simplify core ledger posting and service complexity baselines ^simplify-ledger-core needs:js
+- [/] Simplify core ledger posting and service complexity baselines ^simplify-ledger-core needs:js who:claude
 - [ ] Simplify ledger exports, archive and books complexity baselines ^simplify-ledger-exports needs:js
