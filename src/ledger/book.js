@@ -87,6 +87,50 @@ export class Book {
     return this.row('SELECT balance_after FROM entries WHERE account_id = ? ORDER BY seq DESC LIMIT 1', storedAccountId(id))?.balance_after ?? 0;
   }
 
+  /** Nets legs on the same account, drops zero legs and resolves each account row. */
+  #netLegs(legs) {
+    const netted = new Map();
+    for (const leg of legs) {
+      assert(Number.isSafeInteger(leg.amount), 500, 'invalid_amount', 'Leg amounts must be integers');
+      const account = storedAccountId(leg.account);
+      netted.set(account, sum([netted.get(account) ?? 0, leg.amount]));
+    }
+    return [...netted].filter(([, amount]) => amount !== 0).map(([id, amount]) => {
+      const row = this.account(id);
+      assert(row, 404, 'unknown_account', `No such account: ${id}`);
+      return { id, amount, account: { id: row.id, type: row.type, owner: row.owner, service: row.service } };
+    });
+  }
+
+  /** Computes `leg`'s balance after posting and enforces non-negative, lease and spend-only guards. */
+  #nextBalance(leg, kind) {
+    const after = sum([this.balance(leg.id), leg.amount]);
+    if (after < 0 && CONSTRAINED.has(leg.account.type)) {
+      throw new LedgerError(402, 'insufficient_funds', `Not enough funds in ${leg.id}`, {
+        account: leg.id, required_microdollars: -leg.amount, available_microdollars: after - leg.amount
+      });
+    }
+    // Only a settlement may spend leased funds: it lowers the lease by what it takes. Anything
+    // else that debits a hold (a withdrawal, a move, an operator reversal of an allocation) must
+    // leave the service's lease covered, or the service could be owed money.
+    if (leg.amount < 0 && leg.account.type === ACCOUNT_TYPE.hold && kind !== 'settle') {
+      const leased = getLease(this, leg.account.owner, leg.account.service).leased;
+      if (after < leased) {
+        throw new LedgerError(409, 'hold_leased', `${leg.id} is leased to ${leg.account.service}; withdraw it instead`, {
+          account: leg.id, leased_microdollars: leased, available_microdollars: Math.max(after - leg.amount - leased, 0)
+        });
+      }
+      // Spend-only credit (T30) leaves a hold the same way: by being spent there.
+      const locked = spendOnly(this, leg.account.owner, leg.account.service);
+      if (after < locked) {
+        throw new LedgerError(409, 'spend_only', `Part of ${leg.id} is credit that can only be spent at ${leg.account.service}`, {
+          account: leg.id, spend_only_microdollars: locked, available_microdollars: Math.max(after - leg.amount - locked, 0)
+        });
+      }
+    }
+    return after;
+  }
+
   /**
    * Appends one transaction. `legs` are `{ account: id, amount }`; legs on the same account are
    * netted and zero legs dropped. The transaction must sum to zero, satisfy its posting rule and
@@ -97,50 +141,13 @@ export class Book {
    */
   post({ kind, principal, legs, memo = null, meta = null, reverses = null }) {
     const actor = logicalPrincipal(principal);
-    const netted = new Map();
-    for (const leg of legs) {
-      assert(Number.isSafeInteger(leg.amount), 500, 'invalid_amount', 'Leg amounts must be integers');
-      const account = storedAccountId(leg.account);
-      netted.set(account, sum([netted.get(account) ?? 0, leg.amount]));
-    }
-    const final = [...netted].filter(([, amount]) => amount !== 0).map(([id, amount]) => {
-      const row = this.account(id);
-      assert(row, 404, 'unknown_account', `No such account: ${id}`);
-      return { id, amount, account: { id: row.id, type: row.type, owner: row.owner, service: row.service } };
-    });
+    const final = this.#netLegs(legs);
     assert(final.length >= 2, 400, 'invalid_posting', 'A transaction moves money between at least two accounts');
     assert(sum(final.map(l => l.amount)) === 0, 500, 'unbalanced', 'A transaction must sum to zero');
     checkPosting(kind, actor, final, reverses?.kind);
 
-    const balances = final.map(leg => {
-      const after = sum([this.balance(leg.id), leg.amount]);
-      if (after < 0 && CONSTRAINED.has(leg.account.type)) {
-        throw new LedgerError(402, 'insufficient_funds', `Not enough funds in ${leg.id}`, {
-          account: leg.id, required_microdollars: -leg.amount, available_microdollars: after - leg.amount
-        });
-      }
-      // Only a settlement may spend leased funds: it lowers the lease by what it takes. Anything
-      // else that debits a hold (a withdrawal, a move, an operator reversal of an allocation) must
-      // leave the service's lease covered, or the service could be owed money.
-      if (leg.amount < 0 && leg.account.type === ACCOUNT_TYPE.hold && kind !== 'settle') {
-        const leased = getLease(this, leg.account.owner, leg.account.service).leased;
-        if (after < leased) {
-          throw new LedgerError(409, 'hold_leased', `${leg.id} is leased to ${leg.account.service}; withdraw it instead`, {
-            account: leg.id, leased_microdollars: leased, available_microdollars: Math.max(after - leg.amount - leased, 0)
-          });
-        }
-        // Spend-only credit (T30) leaves a hold the same way: by being spent there.
-        const locked = spendOnly(this, leg.account.owner, leg.account.service);
-        if (after < locked) {
-          throw new LedgerError(409, 'spend_only', `Part of ${leg.id} is credit that can only be spent at ${leg.account.service}`, {
-            account: leg.id, spend_only_microdollars: locked, available_microdollars: Math.max(after - leg.amount - locked, 0)
-          });
-        }
-      }
-      return after;
-    });
-
-    const seq = (this.row('SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM txns').next);
+    const balances = final.map(leg => this.#nextBalance(leg, kind));
+    const seq = this.row('SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM txns').next;
     const id = `txn_${seq}`; const created_at = this.now();
     this.sql.exec(
       'INSERT INTO txns (seq, id, kind, principal, reverses, memo, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

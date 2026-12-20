@@ -147,6 +147,27 @@ export const RULES = Object.freeze({
 /** The kinds a caller may name; `reversal` is posted only through `Book.reverse`. */
 export const KINDS = Object.freeze([...Object.keys(RULES), 'reversal']);
 
+function checkReversal(principal, legs, reversing) {
+  // The verified Stripe webhook may reverse a refund Stripe failed after accepting it (T25): that
+  // only returns the money to the user's balance. Every other reversal is the operator's.
+  if (!OPERATOR(principal) && !(PROCESSOR(principal) && reversing === 'refund')) refuse('forbidden', 'Only the operator may post reversals');
+  const original = RULES[reversing];
+  if (!original) refuse('invalid_posting', 'Unknown kind to reverse');
+  for (const leg of legs) {
+    const allowed = leg.amount < 0 ? original.credit : original.debit;
+    if (!allowed.includes(leg.account.type)) refuse('invalid_posting', `A ${reversing} reversal cannot touch ${leg.account.type} accounts`);
+  }
+}
+
+function checkLegTypes(kind, rule, legs) {
+  for (const leg of legs) {
+    const allowed = leg.amount < 0 ? rule.debit : rule.credit;
+    if (!allowed.includes(leg.account.type)) {
+      refuse('invalid_posting', `${kind} cannot ${leg.amount < 0 ? 'debit' : 'credit'} ${leg.account.type} accounts`);
+    }
+  }
+}
+
 /**
  * Checks a posting against its rule. `legs` are `{ account: parseAccount(id), amount }` with
  * accounts already netted (one leg per account). For a reversal, pass the original kind as
@@ -158,26 +179,10 @@ export const KINDS = Object.freeze([...Object.keys(RULES), 'reversal']);
  * @param {string} [reversing]
  */
 export function checkPosting(kind, principal, legs, reversing) {
-  if (kind === 'reversal') {
-    // The verified Stripe webhook may reverse a refund Stripe failed after accepting it (T25): that
-    // only returns the money to the user's balance. Every other reversal is the operator's.
-    if (!OPERATOR(principal) && !(PROCESSOR(principal) && reversing === 'refund')) refuse('forbidden', 'Only the operator may post reversals');
-    const original = RULES[reversing];
-    if (!original) refuse('invalid_posting', 'Unknown kind to reverse');
-    for (const leg of legs) {
-      const allowed = leg.amount < 0 ? original.credit : original.debit;
-      if (!allowed.includes(leg.account.type)) refuse('invalid_posting', `A ${reversing} reversal cannot touch ${leg.account.type} accounts`);
-    }
-    return;
-  }
+  if (kind === 'reversal') { checkReversal(principal, legs, reversing); return; }
   const rule = RULES[kind];
   if (!rule) throw new LedgerError(400, 'unknown_kind', `Unknown transaction kind: ${String(kind).slice(0, 40)}`);
   if (!rule.allowed(principal)) refuse('forbidden', `${principal.type} principals may not post ${kind}`);
-  for (const leg of legs) {
-    const allowed = leg.amount < 0 ? rule.debit : rule.credit;
-    if (!allowed.includes(leg.account.type)) {
-      refuse('invalid_posting', `${kind} cannot ${leg.amount < 0 ? 'debit' : 'credit'} ${leg.account.type} accounts`);
-    }
-  }
+  checkLegTypes(kind, rule, legs);
   rule.check?.(legs, principal);
 }

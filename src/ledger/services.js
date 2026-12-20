@@ -38,14 +38,7 @@ export function listServices(book) {
   return book.rows(`SELECT id, name, status, ${SETTINGS.join(', ')}, created_at, updated_at FROM services ORDER BY id`);
 }
 
-/**
- * Registers a service or updates its name, settings or key. `keyHash` is the SHA-256 hex digest
- * of its secret key; the key itself is never stored. Creates the service's revenue and opening
- * accounts.
- * @param {import('./book.js').Book} book
- * @param {{ id: string, name?: string, keyHash?: string, status?: 'active'|'suspended', settings?: Partial<typeof SERVICE_DEFAULTS> }} input
- */
-export function registerService(book, { id, name, keyHash, status, settings = {} }) {
+function validateServiceInput({ id, keyHash, status, settings }) {
   assertServiceId(id);
   assert(id !== LEDGER_SERVICE, 400, 'reserved_service', 'That id is the ledger\'s own');
   for (const [field, value] of Object.entries(settings)) {
@@ -54,20 +47,37 @@ export function registerService(book, { id, name, keyHash, status, settings = {}
   }
   assert(status === undefined || status === 'active' || status === 'suspended', 400, 'invalid_status', 'status is active or suspended');
   assert(keyHash === undefined || /^[0-9a-f]{64}$/.test(keyHash), 400, 'invalid_key_hash', 'keyHash must be a SHA-256 hex digest');
-  const now = book.now(); const existing = getService(book, id);
+}
+
+function updateServiceRow(book, existing, { id, name, keyHash, status, merged, now }) {
+  book.exec(
+    `UPDATE services SET name = ?, status = ?, ${SETTINGS.map(s => `${s} = ?`).join(', ')}, updated_at = ?${keyHash ? ', key_hash = ?' : ''} WHERE id = ?`,
+    name ?? existing.name, status ?? existing.status, ...SETTINGS.map(s => merged[s]), now, ...(keyHash ? [keyHash] : []), id
+  );
+}
+
+function insertServiceRow(book, { id, name, keyHash, status, merged, now }) {
+  assert(typeof name === 'string' && name.length > 0 && name.length <= 80, 400, 'invalid_name', 'A new service needs a name');
+  book.exec(
+    `INSERT INTO services (id, name, key_hash, status, ${SETTINGS.join(', ')}, created_at, updated_at) VALUES (?, ?, ?, ?, ${SETTINGS.map(() => '?').join(', ')}, ?, ?)`,
+    id, name, keyHash ?? null, status ?? 'active', ...SETTINGS.map(s => merged[s]), now, now
+  );
+}
+
+/**
+ * Registers a service or updates its name, settings or key. `keyHash` is the SHA-256 hex digest
+ * of its secret key; the key itself is never stored. Creates the service's revenue and opening
+ * accounts.
+ * @param {import('./book.js').Book} book
+ * @param {{ id: string, name?: string, keyHash?: string, status?: 'active'|'suspended', settings?: Partial<typeof SERVICE_DEFAULTS> }} input
+ */
+export function registerService(book, { id, name, keyHash, status, settings = {} }) {
+  validateServiceInput({ id, keyHash, status, settings });
+  const now = book.now();
+  const existing = getService(book, id);
   const merged = { ...SERVICE_DEFAULTS, ...(existing ?? {}), ...settings };
-  if (existing) {
-    book.exec(
-      `UPDATE services SET name = ?, status = ?, ${SETTINGS.map(s => `${s} = ?`).join(', ')}, updated_at = ?${keyHash ? ', key_hash = ?' : ''} WHERE id = ?`,
-      name ?? existing.name, status ?? existing.status, ...SETTINGS.map(s => merged[s]), now, ...(keyHash ? [keyHash] : []), id
-    );
-  } else {
-    assert(typeof name === 'string' && name.length > 0 && name.length <= 80, 400, 'invalid_name', 'A new service needs a name');
-    book.exec(
-      `INSERT INTO services (id, name, key_hash, status, ${SETTINGS.join(', ')}, created_at, updated_at) VALUES (?, ?, ?, ?, ${SETTINGS.map(() => '?').join(', ')}, ?, ?)`,
-      id, name, keyHash ?? null, status ?? 'active', ...SETTINGS.map(s => merged[s]), now, now
-    );
-  }
+  if (existing) updateServiceRow(book, existing, { id, name, keyHash, status, merged, now });
+  else insertServiceRow(book, { id, name, keyHash, status, merged, now });
   book.createServiceAccounts(id);
   return getService(book, id);
 }

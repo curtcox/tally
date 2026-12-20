@@ -52,6 +52,16 @@ export function refundable(book, acct) {
   return Math.max(Math.min(total, book.balance(userAccount(acct))), 0);
 }
 
+function assertPaymentId(sessionId) {
+  assert(typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 255, 400, 'invalid_payment', 'A top-up needs its payment id');
+}
+
+function topupMemo(startedBy, stated) {
+  // A top-up an agent browser started says so in the history (task B7).
+  if (typeof startedBy === 'string' && startedBy.length > 0) return `started by ${startedBy.slice(0, 80)}`;
+  return stated ?? undefined;
+}
+
 /**
  * Books a paid Checkout Session: credit to the user, the card cost (paid on top) to fees, tally's
  * top-up fee (T27) to its revenue, and the gross to clearing. It is idempotent on the session id: a repeat returns `duplicate: true`.
@@ -60,12 +70,11 @@ export function refundable(book, acct) {
 export function recordTopup(book, { session_id, payment_intent = null, account, credit_microdollars, card_cost_microdollars, topup_fee_microdollars = 0, allocate_service, started_by = null, memo: stated = null }, principal = PAYMENT_PRINCIPAL) {
   assertAcct(account); assertAmount(credit_microdollars, 'credit_microdollars'); assertNonNegative(card_cost_microdollars, 'card_cost_microdollars');
   assertNonNegative(topup_fee_microdollars, 'topup_fee_microdollars');
-  assert(typeof session_id === 'string' && session_id.length > 0 && session_id.length <= 255, 400, 'invalid_payment', 'A top-up needs its payment id');
+  assertPaymentId(session_id);
   const existing = book.row('SELECT txn_seq FROM payments WHERE id = ?', session_id);
   if (existing) return { duplicate: true, txn_id: `txn_${existing.txn_seq}` };
   book.ensureAccount(userAccount(account));
-  // A top-up an agent browser started says so in the history (task B7).
-  const memo = typeof started_by === 'string' && started_by.length > 0 ? `started by ${started_by.slice(0, 80)}` : (stated ?? undefined);
+  const memo = topupMemo(started_by, stated);
   const posted = book.post({ kind: 'topup', principal, memo, meta: { payment: session_id }, legs: [
     { account: CLEARING, amount: -(credit_microdollars + card_cost_microdollars + topup_fee_microdollars) },
     { account: userAccount(account), amount: credit_microdollars },

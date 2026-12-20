@@ -127,6 +127,25 @@ function autoRefill(book, acct, service, need) {
   return amount;
 }
 
+function postWithdrawalMove(book, acct, hold, withdrawal, amount) {
+  const toHold = withdrawal.target !== 'user';
+  if (toHold) book.ensureAccount(withdrawal.target);
+  book.post({
+    kind: toHold ? 'hold_move' : 'withdraw', principal: AUTO, memo: `withdrawal ${withdrawal.id}`, meta: { withdrawal: withdrawal.id },
+    legs: [{ account: hold, amount: -amount }, { account: toHold ? withdrawal.target : userAccount(acct), amount }]
+  });
+}
+
+function applyWithdrawal(book, acct, service, hold, locked, w) {
+  const free = book.balance(hold) - Math.max(getLease(book, acct, service).leased, locked);
+  const amount = Math.min(w.remaining, Math.max(free, 0));
+  if (amount > 0) postWithdrawalMove(book, acct, hold, w, amount);
+  // Whatever the hold cannot cover any more (it was settled away) is dropped, not owed.
+  const remaining = book.balance(hold) <= locked ? 0 : w.remaining - amount;
+  book.exec('UPDATE withdrawals SET remaining = ?, status = ? WHERE id = ?', remaining, remaining === 0 ? 'done' : 'pending', w.id);
+  return amount;
+}
+
 /**
  * Runs the pending withdrawals of (acct, service) as far as the hold's unleased part allows. With
  * `revoke`, the lease is first set to 0: the service acknowledged, or its lease expired more than
@@ -137,21 +156,10 @@ function runWithdrawals(book, acct, service, { revoke = false } = {}) {
   if (!pending.length) return 0;
   const lease = getLease(book, acct, service);
   if (revoke && lease.leased > 0) setLease(book, acct, service, 0, lease.expires_at);
-  const hold = holdAccount(acct, service); const locked = spendOnly(book, acct, service); let moved = 0;
-  for (const w of pending) {
-    const free = book.balance(hold) - Math.max(getLease(book, acct, service).leased, locked);
-    const amount = Math.min(w.remaining, Math.max(free, 0));
-    if (amount > 0) {
-      const toHold = w.target !== 'user';
-      if (toHold) book.ensureAccount(w.target);
-      book.post({ kind: toHold ? 'hold_move' : 'withdraw', principal: AUTO, memo: `withdrawal ${w.id}`, meta: { withdrawal: w.id },
-        legs: [{ account: hold, amount: -amount }, { account: toHold ? w.target : userAccount(acct), amount }] });
-      moved += amount;
-    }
-    // Whatever the hold cannot cover any more (it was settled away) is dropped, not owed.
-    const remaining = book.balance(hold) <= locked ? 0 : w.remaining - amount;
-    book.exec('UPDATE withdrawals SET remaining = ?, status = ? WHERE id = ?', remaining, remaining === 0 ? 'done' : 'pending', w.id);
-  }
+  const hold = holdAccount(acct, service);
+  const locked = spendOnly(book, acct, service);
+  let moved = 0;
+  for (const w of pending) moved += applyWithdrawal(book, acct, service, hold, locked, w);
   return moved;
 }
 
