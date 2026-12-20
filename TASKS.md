@@ -330,4 +330,4 @@ Found in the review of 2026-12-20: where the code states one thing in several pl
   Decomposed dba.js (authenticateDba 19, dbaIssuer 14), agents.js::agentOf (11) and index.js::handleApi (14); baseline 17 → 13. 486 tests, lint, check:file-sizes and check:arch pass.
 - [x] Simplify core ledger posting and service complexity baselines ^simplify-ledger-core needs:js who:claude done:2026-12-20
   Decomposed services.js::registerService (17), rules.js::checkPosting (16), payments.js::recordTopup (14), allowances.js::runWithdrawals (13) and book.js::post (11); baseline 13 → 8. 486 tests, lint, check:file-sizes and check:arch pass.
-- [ ] Simplify ledger exports, archive and books complexity baselines ^simplify-ledger-exports needs:js
+- [/] Simplify ledger exports, archive and books complexity baselines ^simplify-ledger-exports needs:js who:claude
