@@ -22,6 +22,11 @@ const DEFAULTS = Object.freeze({
   LOSS_BUDGET_MICRODOLLARS: 500_000_000
 });
 
+export const DAY_MS = 86_400_000;
+
+/** Whether card top-ups, paid sign-ups and auto-recharge are open in this deployment. */
+export const topupsOpen = (env = {}) => env.LAUNCH_APPROVED === 'true';
+
 /** The effective limits for this deployment: defaults, overridden by integer env variables. */
 export function limits(env = {}) {
   const out = {};

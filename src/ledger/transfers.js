@@ -8,11 +8,10 @@
  * - only to an account that already exists on the ledger, so a typo cannot strand money;
  * - never from a frozen account (T18).
  */
+import { DAY_MS } from '../config.js';
 import { assert } from './errors.js';
 import { assertAcct, userAccount } from './accounts.js';
 import { assertAmount } from './money.js';
-
-const DAY = 86_400_000;
 
 /** Whether the account is frozen (an unresolved dispute) and why. */
 export function frozen(book, acct) {
@@ -43,8 +42,8 @@ export function transferredOut(book, acct, since) {
 export function transferable(book, acct, limits) {
   const now = book.now();
   const balance = book.balance(userAccount(acct));
-  const held = Math.max(recentTopups(book, acct, now - limits.TRANSFER_HOLD_DAYS * DAY), 0);
-  const today = now - (now % DAY);
+  const held = Math.max(recentTopups(book, acct, now - limits.TRANSFER_HOLD_DAYS * DAY_MS), 0);
+  const today = now - (now % DAY_MS);
   const room = limits.TRANSFER_DAILY_MICRODOLLARS - transferredOut(book, acct, today);
   return Math.max(Math.min(balance - held, room), 0);
 }

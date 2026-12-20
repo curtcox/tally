@@ -4,7 +4,7 @@
 import { archiveReport } from '../archive/r2.js';
 import { ledger, sha256Hex } from '../ledger-client.js';
 import { LedgerError, assert } from '../ledger/errors.js';
-import { MICRO_PER_CENT } from '../ledger/money.js';
+import { MICRO_PER_CENT, assertAmount } from '../ledger/money.js';
 import { newServiceKey } from '../auth/principal.js';
 import { paymentProvider } from '../payments/provider.js';
 import { paymentReference } from '../payments/ledger.js';
@@ -66,8 +66,8 @@ export async function registerService({ env, principal, body }) {
  * posting replays and the Stripe call is safe to repeat.
  */
 export async function refund({ env, principal, body, idempotency }) {
-  const amount = body.amount_microdollars;
-  assert(Number.isSafeInteger(amount) && amount > 0 && amount % MICRO_PER_CENT === 0, 400, 'invalid_amount', 'amount_microdollars must be a positive whole number of cents');
+  const amount = assertAmount(body.amount_microdollars, 'amount_microdollars');
+  assert(amount % MICRO_PER_CENT === 0, 400, 'invalid_amount', 'amount_microdollars must be a positive whole number of cents');
   const refundId = `tr_${(await sha256Hex(`${principal.id}:${idempotency.idempotency_key}`)).slice(0, 24)}`;
   const provider = paymentProvider(env);
   await provider.ready();

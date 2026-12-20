@@ -301,8 +301,9 @@ Found in the review of 2026-12-20: where the code states one thing in several pl
   Types are spread across the header comment, CONSTRAINED, parseAccount's if chain and about 56 string literals in src/ledger. Derive parseAccount, CONSTRAINED and the type names from one table; rules.js uses the names.
 - [ ] Confine the payments:/stripe: id aliases to the storage boundary ^payment-compat-boundary needs:js after:account-types-table
   payment-compat.js helpers are called from book.js, schema.js, accounts.js, rules.js and ledger-do.js. Translate once where ids are stored and read, so rules and ops see only logical names. Stored ids never change (append-only).
-- [/] One definition each for the day length, the top-ups-open gate and amount validation ^shared-constants needs:js who:claude
+- [x] One definition each for the day length, the top-ups-open gate and amount validation ^shared-constants needs:js who:claude done:2026-12-20
   86_400_000 is defined in six files; env.LAUNCH_APPROVED === 'true' is tested in five places; api/user.js has its own int() beside assertAmount. Export DAY_MS, a topupsOpen(env) helper and use assertAmount everywhere.
+  Exported DAY_MS and topupsOpen(env) from src/config.js and replaced local int() checks in api/user.js, payments/topups.js, api/operator.js and ledger/recharge.js with assertAmount/assertNonNegative. 468 tests, lint and size checks pass.
 - [ ] Bring the AGENTS.md repository map up to date, and test it against src/ ^agents-map-check needs:js,docs
   The map omits about half of src/ledger and most of src/payments (provider.js, events.js, stripe-provider.js, topups.js). Add a check that every source directory and top-level module is named in the map.
 - [ ] Identify tools that would have flagged these issues, and recommend which to adopt ^arch-tooling-survey needs:js

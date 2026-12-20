@@ -5,6 +5,7 @@
  * with the same id on a later run. Stripe's `payment_intent.*` webhooks book the same answers, so
  * whichever arrives first wins and the other is a duplicate.
  */
+import { topupsOpen } from '../config.js';
 import { ledger } from '../ledger-client.js';
 import { paymentProvider } from './provider.js';
 import { paymentLedger } from './ledger.js';
@@ -25,7 +26,7 @@ export async function bookRecharge(env, id, intent) {
 export async function runRecharges(env) {
   // The launch switch also stops scheduled money, before claiming or retrying an attempt.
   // Stripe webhooks still book charges that were already sent while the switch was open.
-  if (env.LAUNCH_APPROVED !== 'true') return [];
+  if (!topupsOpen(env)) return [];
   const provider = paymentProvider(env);
   await provider.ready();
   const { recharges } = await ledger(env, 'recharge_claim', { principal: RECHARGE });

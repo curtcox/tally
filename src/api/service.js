@@ -5,6 +5,7 @@
 import { ledger, sha256Hex } from '../ledger-client.js';
 import { assert } from '../ledger/errors.js';
 import { centsToMicro, topupCharges } from '../ledger/money.js';
+import { topupsOpen } from '../config.js';
 import { topupFeeRule } from '../prices.js';
 import { paymentProvider } from '../payments/provider.js';
 import { checkReturnUrl, topupCents } from '../payments/topups.js';
@@ -36,7 +37,7 @@ export const account = ({ env, principal, params }) => ledger(env, 'account_view
  * activates the account once it sees that allowance (GET /v1/service/accounts/{account}).
  */
 export async function signup({ env, principal, body, idempotency }) {
-  assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
+  assert(topupsOpen(env), 503, 'topups_closed', 'Top-ups are not open yet');
   const cents = topupCents(env, body.credit_microdollars, true);
   const { fee, card } = topupCharges(cents, topupFeeRule(env));
   const provider = paymentProvider(env);

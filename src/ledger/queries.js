@@ -2,6 +2,7 @@
  * Read-only views of the book: a user's statement, a service's view of one user, the trial balance
  * and the invariant check behind `GET /health?deep=1`.
  */
+import { DAY_MS } from '../config.js';
 import { assertAcct, userAccount, IDENTITY_SERVICE } from './accounts.js';
 import { holdState } from './allowances.js';
 import { spendOnlyProblems } from './spend-only.js';
@@ -74,7 +75,7 @@ function holdsMoney(book, acct) {
 export function serviceAccountView(book, service, acct) {
   assertAcct(acct);
   const hold = holdState(book, acct, service);
-  const year = book.now() - 365 * 86_400_000;
+  const year = book.now() - 365 * DAY_MS;
   return { account: acct, ...hold, ...(service === IDENTITY_SERVICE ? { holds_money: holdsMoney(book, acct) } : {}), ...(hold.held_microdollars > 0
     ? { topups_12mo_microdollars: Math.max(recentTopups(book, acct, year), 0) } : {}) };
 }

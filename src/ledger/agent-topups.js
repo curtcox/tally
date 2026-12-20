@@ -5,11 +5,12 @@
  * retry counts once. These rows are a limit, not money: they are not append-only, and nothing in
  * the book depends on them.
  */
+import { DAY_MS } from '../config.js';
 import { assert } from './errors.js';
 import { assertAcct } from './accounts.js';
 import { assertAmount } from './money.js';
 
-export const AGENT_TOPUP_WINDOW_MS = 86_400_000;
+export const AGENT_TOPUP_WINDOW_MS = DAY_MS;
 
 /** Credit agent browsers started for `acct` in the window ending `now`, in µ$. */
 export function agentTopupsUsed(book, acct, now = book.now()) {

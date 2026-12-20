@@ -3,13 +3,8 @@
  * paid sign-up (T14).
  */
 import { LedgerError, assert } from '../ledger/errors.js';
-import { MICRO_PER_CENT, centsToMicro, floorDiv } from '../ledger/money.js';
+import { MICRO_PER_CENT, assertAmount, centsToMicro, floorDiv } from '../ledger/money.js';
 import { limits } from '../config.js';
-
-const int = (value, name) => {
-  assert(Number.isSafeInteger(value), 400, 'invalid_amount', `${name} must be an integer number of micro-dollars`);
-  return value;
-};
 
 /** The origins a Checkout return may go to: tally itself and any in RETURN_ORIGINS. */
 function returnOrigins(env) {
@@ -29,8 +24,8 @@ export function checkReturnUrl(env, value, fallback = `${env.APP_ORIGIN}/`) {
  * A new account (in its first week, or not open yet) may add at most the first-week cap.
  */
 export function topupCents(env, value, newAccount) {
-  const credit = int(value, 'credit_microdollars');
-  assert(credit > 0 && credit % MICRO_PER_CENT === 0, 400, 'invalid_amount', 'credit_microdollars must be a positive whole number of cents');
+  const credit = assertAmount(value, 'credit_microdollars');
+  assert(credit % MICRO_PER_CENT === 0, 400, 'invalid_amount', 'credit_microdollars must be a positive whole number of cents');
   const cents = floorDiv(credit, MICRO_PER_CENT);
   const lim = limits(env);
   const max = newAccount ? Math.min(lim.DEPOSIT_MAX_CENTS, lim.NEW_ACCOUNT_DEPOSIT_CAP_CENTS) : lim.DEPOSIT_MAX_CENTS;

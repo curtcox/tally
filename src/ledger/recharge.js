@@ -11,13 +11,14 @@
  * These tables are settings and an attempt log, not money: they are not append-only. The money
  * moves only in the `topup` posting the processor's answer books.
  */
+import { DAY_MS } from '../config.js';
 import { assert } from './errors.js';
 import { assertAcct, userAccount } from './accounts.js';
-import { MICRO_PER_CENT, assertAmount, centsToMicro, floorDiv, topupCharges } from './money.js';
+import { MICRO_PER_CENT, assertAmount, assertNonNegative, centsToMicro, floorDiv, topupCharges } from './money.js';
 import { lossBudget } from './loss-budget.js';
 import { frozen } from './transfers.js';
 
-export const RECHARGE_WINDOW_MS = 86_400_000;
+export const RECHARGE_WINDOW_MS = DAY_MS;
 /** A pending attempt is sent again (same id, so the processor makes one charge) after this long. */
 export const RECHARGE_RETRY_MS = 60_000;
 
@@ -41,10 +42,10 @@ export const savedCustomer = (book, acct) => book.row('SELECT customer FROM save
 export function setRecharge(book, acct, { below_microdollars: below, amount_microdollars: amount }, limits) {
   assertAcct(acct);
   assert(savedCustomer(book, acct), 409, 'no_saved_card', 'Save a card first: tick "save this card" on a top-up');
-  assert(Number.isSafeInteger(below) && below >= 0, 400, 'invalid_amount', 'below_microdollars must be a non-negative integer');
+  assertNonNegative(below, 'below_microdollars');
   assertAmount(amount, 'amount_microdollars');
   const opened = book.account(userAccount(acct))?.created_at ?? book.now();
-  const newAccount = book.now() - opened < limits.NEW_ACCOUNT_DAYS * RECHARGE_WINDOW_MS;
+  const newAccount = book.now() - opened < limits.NEW_ACCOUNT_DAYS * DAY_MS;
   const min = centsToMicro(limits.DEPOSIT_MIN_CENTS);
   const max = centsToMicro(newAccount ? Math.min(limits.DEPOSIT_MAX_CENTS, limits.NEW_ACCOUNT_DEPOSIT_CAP_CENTS) : limits.DEPOSIT_MAX_CENTS);
   assert(amount % MICRO_PER_CENT === 0 && amount >= min && amount <= max, 400, 'invalid_amount', 'amount_microdollars must be whole cents within the deposit limits', { minimum_microdollars: min, maximum_microdollars: max });

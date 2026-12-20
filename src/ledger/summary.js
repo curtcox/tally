@@ -5,12 +5,11 @@
  * and what the services settled from those allowances today and this month (UTC). tally sets no
  * spending caps of its own, so `caps` is null; each service keeps its own.
  */
+import { DAY_MS } from '../config.js';
 import { assertAcct, userAccount } from './accounts.js';
 import { holdState } from './allowances.js';
 import { refundable } from './payments.js';
 import { frozen } from './transfers.js';
-
-const DAY_MS = 86_400_000;
 
 /** µ$ the services settled from `acct`'s allowances since `since` (ms). */
 function settledSince(book, acct, since) {

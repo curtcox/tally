@@ -3,7 +3,7 @@
  * src/index.js) also checks the books: they sum to zero, every running balance is consistent, no
  * constrained balance is negative and no lease exceeds its hold.
  */
-import { limits } from '../config.js';
+import { limits, topupsOpen } from '../config.js';
 import { settlementCost } from '../costs.js';
 import { FIXED_COSTS } from '../fixed-costs.js';
 import { ledger } from '../ledger-client.js';
@@ -36,7 +36,7 @@ export function siteDiscovery({ env }) {
 
 /** `GET /v1/config`: what the statement page needs to sign in. Nothing secret. */
 export function config({ env }) {
-  return { dba_issuer: env.DBA_ISSUER ?? null, audience: env.TALLY_AUDIENCE ?? null, local: env.ENVIRONMENT === 'local', topups_open: env.LAUNCH_APPROVED === 'true' };
+  return { dba_issuer: env.DBA_ISSUER ?? null, audience: env.TALLY_AUDIENCE ?? null, local: env.ENVIRONMENT === 'local', topups_open: topupsOpen(env) };
 }
 
 /**

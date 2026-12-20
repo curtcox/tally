@@ -4,18 +4,12 @@
  */
 import { ledger, sha256Hex } from '../ledger-client.js';
 import { assert } from '../ledger/errors.js';
-import { centsToMicro, topupCharges } from '../ledger/money.js';
+import { assertAmount, centsToMicro, topupCharges } from '../ledger/money.js';
 import { topupFeeRule } from '../prices.js';
-import { limits } from '../config.js';
+import { DAY_MS, limits, topupsOpen } from '../config.js';
 import { paymentProvider } from '../payments/provider.js';
 import { checkReturnUrl, topupCents } from '../payments/topups.js';
 import { agentOf } from '../auth/agents.js';
-
-const DAY = 86_400_000;
-const int = (value, name) => {
-  assert(Number.isSafeInteger(value), 400, 'invalid_amount', `${name} must be an integer number of micro-dollars`);
-  return value;
-};
 
 /** The account summary for DBA's joined view (task B5; DBA todo/joined_accounts.md §5.2). Reading it is free. */
 export const summary = ({ env, principal }) => ledger(env, 'summary', { principal, site: env.TALLY_AUDIENCE ?? 'tally', origin: env.APP_ORIGIN });
@@ -40,9 +34,9 @@ export function exportAccount({ env, principal, url }) {
  * the user's own money, so it is allowed, but counted against a daily cap first (task B7).
  */
 export async function topup({ request, env, principal, body, idempotency }) {
-  assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
+  assert(topupsOpen(env), 503, 'topups_closed', 'Top-ups are not open yet');
   const { account_created_at, saved_customer } = await ledger(env, 'topup_context', { principal });
-  const cents = topupCents(env, body.credit_microdollars, Date.now() - account_created_at < limits(env).NEW_ACCOUNT_DAYS * DAY);
+  const cents = topupCents(env, body.credit_microdollars, Date.now() - account_created_at < limits(env).NEW_ACCOUNT_DAYS * DAY_MS);
   const { fee, card } = topupCharges(cents, topupFeeRule(env));
   const agent = request ? agentOf(request) : null;
   const saveCard = body.save_card === true;
@@ -71,7 +65,7 @@ export async function topup({ request, env, principal, body, idempotency }) {
  * decision, so an agent browser cannot set it.
  */
 export function setRecharge({ request, env, principal, body, idempotency }) {
-  assert(env.LAUNCH_APPROVED === 'true', 503, 'topups_closed', 'Top-ups are not open yet');
+  assert(topupsOpen(env), 503, 'topups_closed', 'Top-ups are not open yet');
   assert(!(request && agentOf(request)), 403, 'agent_cannot_set_recharge', 'An agent browser cannot set up auto-recharge; set it yourself');
   return ledger(env, 'set_recharge', { principal, below_microdollars: body.below_microdollars, amount_microdollars: body.amount_microdollars, ...idempotency });
 }
@@ -87,16 +81,16 @@ export async function clearRecharge({ env, principal, idempotency }) {
 }
 
 export const allocate = ({ env, principal, params, body, idempotency }) =>
-  ledger(env, 'allocate', { principal, service: params.service, amount_microdollars: int(body.amount_microdollars, 'amount_microdollars'), ...idempotency });
+  ledger(env, 'allocate', { principal, service: params.service, amount_microdollars: assertAmount(body.amount_microdollars, 'amount_microdollars'), ...idempotency });
 
 export const withdraw = ({ env, principal, params, body, idempotency }) =>
-  ledger(env, 'withdraw', { principal, service: params.service, amount_microdollars: int(body.amount_microdollars, 'amount_microdollars'), ...idempotency });
+  ledger(env, 'withdraw', { principal, service: params.service, amount_microdollars: assertAmount(body.amount_microdollars, 'amount_microdollars'), ...idempotency });
 
 export const move = ({ env, principal, body, idempotency }) =>
-  ledger(env, 'move', { principal, from: body.from, to: body.to, amount_microdollars: int(body.amount_microdollars, 'amount_microdollars'), ...idempotency });
+  ledger(env, 'move', { principal, from: body.from, to: body.to, amount_microdollars: assertAmount(body.amount_microdollars, 'amount_microdollars'), ...idempotency });
 
 export const setRule = ({ env, principal, params, body, idempotency }) =>
   ledger(env, 'set_rule', { principal, service: params.service, refill_to: body.refill_to, when_below: body.when_below, max_per_month: body.max_per_month, ...idempotency });
 
 export const transfer = ({ env, principal, body, idempotency }) =>
-  ledger(env, 'transfer', { principal, to: body.to, amount_microdollars: int(body.amount_microdollars, 'amount_microdollars'), memo: typeof body.memo === 'string' ? body.memo : undefined, ...idempotency });
+  ledger(env, 'transfer', { principal, to: body.to, amount_microdollars: assertAmount(body.amount_microdollars, 'amount_microdollars'), memo: typeof body.memo === 'string' ? body.memo : undefined, ...idempotency });
