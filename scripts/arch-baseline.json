@@ -18,8 +18,6 @@
     "src/ledger/recharge.js::claimRecharges": 12,
     "src/ledger/rules.js::checkPosting": 16,
     "src/ledger/services.js::registerService": 17,
-    "src/ledger/user-export.js::exportAccount": 11,
-    "src/payments/events.js::bookPaymentEvent": 21,
-    "src/payments/recharge.js::runRecharges": 11
+    "src/ledger/user-export.js::exportAccount": 11
   }
 }
