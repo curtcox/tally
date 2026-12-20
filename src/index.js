@@ -125,6 +125,14 @@ async function rateLimited(request, env, access) {
   try { return !(await env.PUBLIC_LIMITER.limit({ key })).success; } catch { return false; }
 }
 
+async function readWriteRequest(request, route, url) {
+  const { raw, body } = await readBody(request);
+  if (route.idempotency === false) return { body, idempotency: null };
+  const key = request.headers.get('Idempotency-Key');
+  if (!key || key.length > 255) throw new LedgerError(400, 'idempotency_key_required', 'Writes need an Idempotency-Key header (1–255 characters)');
+  return { body, idempotency: { idempotency_key: key, request_hash: await sha256Hex(`${route.method} ${url.pathname}\n${raw}`) } };
+}
+
 /** Handles one API request. */
 export async function handleApi(request, env) {
   const url = new URL(request.url);
@@ -137,17 +145,9 @@ export async function handleApi(request, env) {
     // `/health?deep=1` reads the whole book: operator only.
     const access = route.handler === health && url.searchParams.get('deep') === '1' ? OPERATOR : route.access;
     const principal = await authenticate(request, env, access, route.action, route.serviceToken ?? null);
-    const write = route.method !== 'GET';
-    let body = {}; let idempotency = null;
-    if (write && !route.raw) {
-      const read = await readBody(request);
-      body = read.body;
-      if (route.idempotency !== false) {
-        const key = request.headers.get('Idempotency-Key');
-        if (!key || key.length > 255) throw new LedgerError(400, 'idempotency_key_required', 'Writes need an Idempotency-Key header (1–255 characters)');
-        idempotency = { idempotency_key: key, request_hash: await sha256Hex(`${route.method} ${url.pathname}\n${read.raw}`) };
-      }
-    }
+    const { body, idempotency } = route.method !== 'GET' && !route.raw
+      ? await readWriteRequest(request, route, url)
+      : { body: {}, idempotency: null };
     if (body === null || typeof body !== 'object' || (route.access === USER && Array.isArray(body))) throw new LedgerError(400, 'invalid_json', 'Request body must be a JSON object');
     return json(await route.handler({ request, env, url, params, body, principal, idempotency }));
   } catch (error) {

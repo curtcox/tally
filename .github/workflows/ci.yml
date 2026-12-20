@@ -19,6 +19,7 @@ jobs:
       - run: npm run lint
       - run: npm run client:release
       - run: npm run check:file-sizes
+      - run: npm run check:arch
       - run: npm test
       - run: npm audit
       - run: npm run test:e2e

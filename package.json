@@ -13,6 +13,7 @@
     "deploy": "wrangler deploy",
     "lint": "eslint src scripts packages test-utils frontend --no-error-on-unmatched-pattern",
     "check:file-sizes": "node scripts/check-file-sizes.mjs",
+    "check:arch": "node scripts/check-arch.mjs",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:e2e": "node scripts/e2e-local.mjs",
