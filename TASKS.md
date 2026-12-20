@@ -291,7 +291,7 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
 
 Found in the review of 2026-12-20: where the code states one thing in several places, or reaches past a module boundary, and the tools that could have caught it.
 
-- [ ] Declare each LedgerDO op's access and idempotency in OPS, checked once in call() ^ops-access-table needs:js
+- [/] Declare each LedgerDO op's access and idempotency in OPS, checked once in call() ^ops-access-table needs:js who:claude
   OPS (src/durable-objects/ledger-do.js) checks principals four ways (needs, system, inline isPaymentPrincipal, ad hoc), and processor_fee, external_refund and dispute check nothing but RULES. Make each op {access, idempotent, handler}; add a test that fails for an op without access, as for API_ROUTES.
 - [ ] Move domain logic out of the OPS table into src/ledger/ ^ops-logic-to-ledger needs:js after:ops-access-table
   service_credit, opening and recharge_paid are written inline in OPS; the account_exists check is repeated in signup_context and prepare_signup. Each op should be one call into a ledger module.
