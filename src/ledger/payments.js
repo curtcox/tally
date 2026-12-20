@@ -7,12 +7,11 @@
  * free balance (T6). Opening balances have no payment, so they are never refundable (T16).
  */
 import { assert } from './errors.js';
-import { assertAcct, CLEARING, FEES, TOPUP_FEES, userAccount } from './accounts.js';
+import { assertAcct, CLEARING, FEES, PAYMENT_PRINCIPAL, TOPUP_FEES, userAccount } from './accounts.js';
 import { assertAmount, assertNonNegative } from './money.js';
 import { setFrozen } from './transfers.js';
 import { allocate } from './allowances.js';
 
-import { PAYMENT_PRINCIPAL } from './payment-compat.js';
 const AUTO = Object.freeze({ type: 'system', id: 'auto' });
 
 /** The payment row with its unrefunded credit, or null. */

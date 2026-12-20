@@ -14,21 +14,23 @@
  *
  * Revenue never leaves the ledger.
  */
-import { ACCOUNT_TYPE as T, LEDGER_SERVICE } from './accounts.js';
+import { ACCOUNT_TYPE as T, LEDGER_SERVICE, PAYMENT_PRINCIPAL } from './accounts.js';
 import { LedgerError } from './errors.js';
-import { isPaymentPrincipal, storedPrincipalId } from './payment-compat.js';
 
 
 /**
  * Who is posting. `type` is user | service | operator | system; `id` is the DBA account, the
- * service id, the operator's DBA account, or the system component (`stripe`, `auto`, `local`).
+ * service id, the operator's DBA account, or the system component (`payments`, `auto`, `local`).
  * @typedef {{ type: 'user'|'service'|'operator'|'system', id: string }} Principal
  */
 
-/** A principal's stable string form, stored on every transaction. */
+/** A principal's logical string form (`<type>:<id>`). */
 export function principalKey(principal) {
-  return `${principal.type}:${storedPrincipalId(principal)}`;
+  return `${principal.type}:${principal.id}`;
 }
+
+/** Whether `p` is the logical payment processor principal (or local-dev top-up actor). */
+export const isPaymentPrincipal = p => p?.type === 'system' && (p.id === PAYMENT_PRINCIPAL.id || p.id === 'local');
 
 const PROCESSOR = isPaymentPrincipal;
 const OPERATOR = p => p.type === 'operator';

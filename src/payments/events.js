@@ -1,7 +1,7 @@
 /** Verified, normalized provider events are booked outside the synchronous ledger transaction. */
 import { ledger } from '../ledger-client.js';
 import { limits } from '../config.js';
-import { PAYMENT_PRINCIPAL as principal } from '../ledger/payment-compat.js';
+import { PAYMENT_PRINCIPAL as principal } from '../ledger/accounts.js';
 import { paymentLedger } from './ledger.js';
 import { bookRecharge } from './recharge.js';
 

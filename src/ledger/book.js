@@ -8,10 +8,10 @@
  */
 import { assert, LedgerError } from './errors.js';
 import { ACCOUNT_TYPE, CONSTRAINED, parseAccount } from './accounts.js';
-import { checkPosting, principalKey } from './rules.js';
+import { checkPosting } from './rules.js';
 import { sum } from './money.js';
 import { migrate } from './schema.js';
-import { storedAccountId } from './payment-compat.js';
+import { logicalAccountId, logicalPrincipal, storedAccountId, storedPrincipalKey } from './payment-compat.js';
 
 /** Most bytes a memo may have; longer ones are cut. */
 const MEMO_MAX = 280;
@@ -26,30 +26,35 @@ export class Book {
   }
 
   /** Creates the schema. Safe to call on every start. */
-  migrate() { migrate(this.sql, this.now()); }
+  migrate() { migrate(this.sql, this.now(), storedAccountId); }
+
+  /** Normalizes a legacy stored principal (`system:stripe`) to its logical form at entry. */
+  normalizePrincipal(principal) { return logicalPrincipal(principal); }
 
   rows(query, ...bindings) { return this.sql.exec(query, ...bindings).toArray(); }
   row(query, ...bindings) { return this.rows(query, ...bindings)[0] ?? null; }
 
-  /** The account row, or null. */
-  account(id) { return this.row('SELECT id, type, owner, service, created_at FROM accounts WHERE id = ?', storedAccountId(id)); }
+  /** The account row (with logical id), or null. */
+  account(id) {
+    const row = this.row('SELECT id, type, owner, service, created_at FROM accounts WHERE id = ?', storedAccountId(id));
+    return row ? { ...row, id: logicalAccountId(row.id) } : null;
+  }
 
   /**
    * Creates a `user:` or `hold:` account if it does not exist yet. Revenue and opening accounts
    * exist only for registered services (`createServiceAccounts`); a hold needs an active service.
    */
   ensureAccount(id) {
-    id = storedAccountId(id);
     const existing = this.account(id);
     if (existing) return existing;
-    const parsed = parseAccount(id);
+    const parsed = parseAccount(logicalAccountId(id));
     assert(parsed.type === ACCOUNT_TYPE.user || parsed.type === ACCOUNT_TYPE.hold, 404, 'unknown_account', `No such account: ${id}`);
     if (parsed.type === ACCOUNT_TYPE.hold) {
       const service = this.row('SELECT status FROM services WHERE id = ?', parsed.service);
       assert(service?.status === 'active', 404, 'unknown_service', `${parsed.service} is not a service on this ledger`);
     }
     const created_at = this.now();
-    this.sql.exec('INSERT INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, ?, ?, ?)', id, parsed.type, parsed.owner, parsed.service, created_at);
+    this.sql.exec('INSERT INTO accounts (id, type, owner, service, created_at) VALUES (?, ?, ?, ?, ?)', storedAccountId(parsed.id), parsed.type, parsed.owner, parsed.service, created_at);
     return { ...parsed, created_at };
   }
 
@@ -74,6 +79,7 @@ export class Book {
    * @returns {{ txn_id: string, seq: number, created_at: number, entries: { account: string, amount: number, balance_after: number }[] }}
    */
   post({ kind, principal, legs, memo = null, meta = null, reverses = null }) {
+    const actor = logicalPrincipal(principal);
     const netted = new Map();
     for (const leg of legs) {
       assert(Number.isSafeInteger(leg.amount), 500, 'invalid_amount', 'Leg amounts must be integers');
@@ -83,11 +89,11 @@ export class Book {
     const final = [...netted].filter(([, amount]) => amount !== 0).map(([id, amount]) => {
       const row = this.account(id);
       assert(row, 404, 'unknown_account', `No such account: ${id}`);
-      return { id, amount, account: { id, type: row.type, owner: row.owner, service: row.service } };
+      return { id, amount, account: { id: row.id, type: row.type, owner: row.owner, service: row.service } };
     });
     assert(final.length >= 2, 400, 'invalid_posting', 'A transaction moves money between at least two accounts');
     assert(sum(final.map(l => l.amount)) === 0, 500, 'unbalanced', 'A transaction must sum to zero');
-    checkPosting(kind, principal, final, reverses?.kind);
+    checkPosting(kind, actor, final, reverses?.kind);
 
     const balances = final.map(leg => {
       const after = sum([this.balance(leg.id), leg.amount]);
@@ -121,7 +127,7 @@ export class Book {
     const id = `txn_${seq}`; const created_at = this.now();
     this.sql.exec(
       'INSERT INTO txns (seq, id, kind, principal, reverses, memo, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      seq, id, kind, principalKey(principal), reverses?.id ?? null,
+      seq, id, kind, storedPrincipalKey(actor), reverses?.id ?? null,
       memo == null ? null : String(memo).slice(0, MEMO_MAX), meta == null ? null : JSON.stringify(meta), created_at
     );
     const entries = final.map((leg, i) => {
@@ -171,7 +177,7 @@ export class Book {
   idempotent(principal, key, requestHash, fn) {
     assert(typeof key === 'string' && key.length >= 1 && key.length <= 255, 400, 'idempotency_key_required', 'Every write needs an Idempotency-Key of 1–255 characters');
     assert(typeof requestHash === 'string' && requestHash.length > 0, 500, 'request_hash_required', 'Missing request hash');
-    const owner = principalKey(principal);
+    const owner = storedPrincipalKey(logicalPrincipal(principal));
     const stored = this.row('SELECT request_hash, response FROM idempotency WHERE principal = ? AND key = ?', owner, key);
     if (stored) {
       assert(stored.request_hash === requestHash, 409, 'idempotency_key_reused', 'This Idempotency-Key was already used for a different request');

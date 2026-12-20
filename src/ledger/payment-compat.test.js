@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { makeLedger, STRIPE, OPERATOR } from '../../test-utils/ledger.js';
-import { CLEARING, FEES, parseAccount } from './accounts.js';
-import { PAYMENT_PRINCIPAL } from './payment-compat.js';
+import { CLEARING, FEES, PAYMENT_PRINCIPAL, parseAccount } from './accounts.js';
+import { logicalAccountId } from './payment-compat.js';
 
 it('maps neutral payment accounts and actors onto existing history without duplicating system balances', () => {
   const L = makeLedger(); L.topup('alice', 5_000_000, 460_000);
@@ -14,7 +16,9 @@ it('maps neutral payment accounts and actors onto existing history without dupli
   expect(L.balance(CLEARING)).toBe(L.balance('stripe:clearing'));
   expect(L.balance(FEES)).toBe(460_000);
   expect(parseAccount(CLEARING).type).toBe('clearing');
-  expect(parseAccount('stripe:fees').type).toBe('fees');
+  expect(logicalAccountId('stripe:fees')).toBe(FEES);
+  expect(L.book.account('stripe:fees')).toMatchObject({ id: FEES, type: 'fees' });
+  expect(() => parseAccount('stripe:fees')).toThrow(/Not a ledger account id/);
   expect(L.book.rows("SELECT id FROM accounts WHERE type IN ('clearing', 'fees')")).toEqual([{ id: 'stripe:clearing' }, { id: 'stripe:fees' }]);
   // Mixed old/new names net to one account before rule checks and posting.
   L.book.post({ kind: 'processor_fee', principal: PAYMENT_PRINCIPAL,
@@ -43,4 +47,13 @@ it('treats unmarked existing payments and pending Checkout plans as legacy Strip
     expect(() => L.op('bind_payment_provider', { principal: PAYMENT_PRINCIPAL, provider: 'bank' })).toThrow(/legacy provider/);
     expect(L.op('bind_payment_provider', { principal: PAYMENT_PRINCIPAL, provider: 'stripe' })).toEqual({ provider: 'stripe' });
   }
+});
+
+it('confines payment-compat imports to the storage boundary (book.js)', () => {
+  const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => {
+    const full = join(dir, e.name);
+    return e.isDirectory() ? walk(full) : full.endsWith('.js') && !full.endsWith('.test.js') ? [full] : [];
+  });
+  const importers = walk('src').filter(f => f !== 'src/ledger/payment-compat.js' && readFileSync(f, 'utf8').includes('payment-compat.js'));
+  expect(importers).toEqual(['src/ledger/book.js']);
 });

@@ -1,10 +1,10 @@
 /** A book is bound to one processor; changing configuration is not a payment-data migration. */
 import { assert } from './errors.js';
-import { isPaymentPrincipal } from './payment-compat.js';
+import { PAYMENT_PRINCIPAL } from './accounts.js';
 
 /** Records a stable provider once, preserving legacy Stripe books and refusing silent switches. */
 export function bindPaymentProvider(book, { principal, provider }) {
-  assert(isPaymentPrincipal(principal) && principal.id !== 'local', 403, 'forbidden', 'Only the payment adapter binds its provider');
+  assert(principal?.type === 'system' && principal.id === PAYMENT_PRINCIPAL.id, 403, 'forbidden', 'Only the payment adapter binds its provider');
   assert(typeof provider === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(provider), 400, 'invalid_provider', 'Invalid payment provider');
   const owner = { type: 'system', id: 'payment-provider' };
   const prior = book.row("SELECT response FROM idempotency WHERE principal = 'system:payment-provider' AND key = 'provider'");

@@ -11,7 +11,7 @@
  * principal, and the posting rules (src/ledger/rules.js) check it again.
  */
 import { Book } from '../ledger/book.js';
-import { isPaymentPrincipal } from '../ledger/payment-compat.js';
+import { isPaymentPrincipal } from '../ledger/rules.js';
 import { bindPaymentProvider } from '../ledger/payment-provider.js';
 import { LedgerError, assert } from '../ledger/errors.js';
 import { registerService, serviceByKeyHash, listServices, getService } from '../ledger/services.js';
@@ -180,8 +180,9 @@ export class LedgerDO {
   call(op, args = {}) {
     const fn = Object.hasOwn(OPS, op) ? OPS[op] : null;
     if (!fn) throw new LedgerError(400, 'unknown_op', `Unknown ledger operation: ${String(op).slice(0, 40)}`);
-    if (fn.ownTransactions) return fn(this.book, args, this.env);
-    return this.ctx.storage.transactionSync(() => fn(this.book, args, this.env));
+    const normalized = args.principal ? { ...args, principal: this.book.normalizePrincipal(args.principal) } : args;
+    if (fn.ownTransactions) return fn(this.book, normalized, this.env);
+    return this.ctx.storage.transactionSync(() => fn(this.book, normalized, this.env));
   }
 
   async fetch(request) {

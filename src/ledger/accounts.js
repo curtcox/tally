@@ -11,15 +11,16 @@
  *   opening:<service>       migration contra account                 may go negative
  */
 import { assert, LedgerError } from './errors.js';
-import { PAYMENT_ACCOUNTS, storedAccountId } from './payment-compat.js';
 
 /** A DBA account id (`acct`): 1–128 of [A-Za-z0-9_-] (DBA spec/credential.md). */
 export const ACCT_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 /** A service id: lowercase letters, digits and hyphens, starting with a letter. */
 export const SERVICE_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
 
-export const CLEARING = PAYMENT_ACCOUNTS.clearing;
-export const FEES = PAYMENT_ACCOUNTS.fees;
+export const CLEARING = 'payments:clearing';
+export const FEES = 'payments:fees';
+/** Logical principal for the verified payment processor. */
+export const PAYMENT_PRINCIPAL = Object.freeze({ type: 'system', id: 'payments' });
 
 export function isAcct(value) { return typeof value === 'string' && ACCT_PATTERN.test(value); }
 export function isService(value) { return typeof value === 'string' && SERVICE_PATTERN.test(value); }
@@ -48,11 +49,11 @@ export const ACCOUNT_TYPES = Object.freeze({
   }),
   clearing: Object.freeze({
     constrained: false,
-    parse: id => storedAccountId(id) === storedAccountId(CLEARING) ? { owner: null, service: null } : null
+    parse: id => id === CLEARING ? { owner: null, service: null } : null
   }),
   fees: Object.freeze({
     constrained: false,
-    parse: id => storedAccountId(id) === storedAccountId(FEES) ? { owner: null, service: null } : null
+    parse: id => id === FEES ? { owner: null, service: null } : null
   })
 });
 

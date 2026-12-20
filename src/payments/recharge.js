@@ -9,7 +9,7 @@ import { topupsOpen } from '../config.js';
 import { ledger } from '../ledger-client.js';
 import { paymentProvider } from './provider.js';
 import { paymentLedger } from './ledger.js';
-import { PAYMENT_PRINCIPAL } from '../ledger/payment-compat.js';
+import { PAYMENT_PRINCIPAL } from '../ledger/accounts.js';
 
 const RECHARGE = Object.freeze({ type: 'system', id: 'recharge' });
 
