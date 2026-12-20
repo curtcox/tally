@@ -24,32 +24,74 @@ export function formEncode(value, prefix = '', out = new URLSearchParams()) {
   return out;
 }
 
+function buildStripeRequest(env, method, path, { form, idempotencyKey, query } = {}) {
+  const url = `${API}${path}${query ? `?${formEncode(query)}` : ''}`;
+  const headers = { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Stripe-Version': '2024-06-20' };
+  if (form) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+  return {
+    url,
+    init: { method, headers, body: form ? formEncode(form).toString() : undefined, signal: AbortSignal.timeout(TIMEOUT_MS) }
+  };
+}
+
+async function readJson(res) {
+  try { return await res.json(); } catch { return null; }
+}
+
+function isDefinitiveStatus(status) {
+  return status >= 400 && status < 500 && status !== 429 && status !== 409;
+}
+
 /**
  * One Stripe API call. Returns the parsed body. Throws a LedgerError carrying `stripe_status` and
  * `definitive`. A 4xx is definitive (Stripe refused, and retrying will not help). A 5xx, a 429 or
  * a network failure is not.
  */
-export async function stripeRequest(env, method, path, { form, idempotencyKey, query } = {}) {
+export async function stripeRequest(env, method, path, options = {}) {
   if (!env.STRIPE_SECRET_KEY) throw new LedgerError(503, 'payments_unavailable', 'Payments are not configured');
   const transport = env.STRIPE_FETCH ?? ((...args) => globalThis.fetch(...args));
-  const url = `${API}${path}${query ? `?${formEncode(query)}` : ''}`;
-  const headers = { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Stripe-Version': '2024-06-20' };
-  if (form) headers['Content-Type'] = 'application/x-www-form-urlencoded';
-  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+  const { url, init } = buildStripeRequest(env, method, path, options);
   let res;
   try {
-    res = await transport(url, { method, headers, body: form ? formEncode(form).toString() : undefined, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await transport(url, init);
   } catch {
     throw new LedgerError(502, 'payments_unavailable', 'Could not reach the payment processor', { definitive: false });
   }
-  let body = null;
-  try { body = await res.json(); } catch { /* treated as a failure below */ }
+  const body = await readJson(res);
   if (res.ok && body) return body;
-  const definitive = res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 409;
   // Stripe's message can name the request; never echo the key. Only its code is passed on.
   throw new LedgerError(502, 'payment_processor_error', 'The payment processor refused the request', {
-    stripe_status: res.status, stripe_code: body?.error?.code ?? null, definitive
+    stripe_status: res.status, stripe_code: body?.error?.code ?? null, definitive: isDefinitiveStatus(res.status)
   });
+}
+
+function checkoutMetadata({ account, creditCents, cardCostCents, feeCents, allocateService, startedBy, saveCard }) {
+  const metadata = {
+    product: 'tally', account,
+    credit_microdollars: centsToMicro(creditCents),
+    card_cost_microdollars: centsToMicro(cardCostCents)
+  };
+  if (feeCents > 0) metadata.topup_fee_microdollars = centsToMicro(feeCents);
+  // A paid sign-up (T14): the webhook moves the credit into this service's allowance.
+  if (allocateService) metadata.allocate_service = allocateService;
+  // An agent browser started it (task B7): its name goes on the booked top-up's memo.
+  if (startedBy) metadata.started_by = startedBy;
+  // Save the card for auto-recharge (task B1): the webhook records the customer.
+  if (saveCard) metadata.save_card = '1';
+  return metadata;
+}
+
+function checkoutLineItems(env, { creditCents, cardCostCents, feeCents }) {
+  const line = (product, cents) => ({ quantity: 1, price_data: { currency: 'usd', product, unit_amount: cents } });
+  const items = [line(env.STRIPE_CREDIT_PRODUCT_ID, creditCents)];
+  if (cardCostCents > 0) items.push(line(env.STRIPE_CARD_COST_PRODUCT_ID, cardCostCents));
+  if (feeCents > 0) items.push(line(env.STRIPE_TOPUP_FEE_PRODUCT_ID, feeCents));
+  return items;
+}
+
+function returnUrlWith(returnUrl, status) {
+  return `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}topup=${status}`;
 }
 
 /**
@@ -60,29 +102,18 @@ export async function stripeRequest(env, method, path, { form, idempotencyKey, q
  * later charge events (refunds, disputes) find it.
  */
 export async function createCheckoutSession(env, { account, creditCents, cardCostCents, feeCents = 0, returnUrl, idempotencyKey, allocateService, startedBy, saveCard = false, customer = null }) {
-  const metadata = {
-    product: 'tally', account,
-    credit_microdollars: centsToMicro(creditCents), card_cost_microdollars: centsToMicro(cardCostCents),
-    ...(feeCents > 0 ? { topup_fee_microdollars: centsToMicro(feeCents) } : {}),
-    // A paid sign-up (T14): the webhook moves the credit into this service's allowance.
-    ...(allocateService ? { allocate_service: allocateService } : {}),
-    // An agent browser started it (task B7): its name goes on the booked top-up's memo.
-    ...(startedBy ? { started_by: startedBy } : {}),
-    // Save the card for auto-recharge (task B1): the webhook records the customer.
-    ...(saveCard ? { save_card: '1' } : {})
-  };
+  const metadata = checkoutMetadata({ account, creditCents, cardCostCents, feeCents, allocateService, startedBy, saveCard });
   // A saved card is kept on a Stripe customer: the user's existing one, or a new one.
-  const saving = saveCard ? { ...(customer ? { customer } : { customer_creation: 'always' }) } : {};
-  const line = (product, cents) => ({ quantity: 1, price_data: { currency: 'usd', product, unit_amount: cents } });
+  const saving = saveCard ? (customer ? { customer } : { customer_creation: 'always' }) : {};
+  const paymentIntentData = saveCard ? { metadata, setup_future_usage: 'off_session' } : { metadata };
   const session = await stripeRequest(env, 'POST', '/checkout/sessions', {
     idempotencyKey,
     form: {
       mode: 'payment', client_reference_id: account,
-      success_url: `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}topup=done`,
-      cancel_url: `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}topup=cancelled`,
-      line_items: [line(env.STRIPE_CREDIT_PRODUCT_ID, creditCents), ...(cardCostCents > 0 ? [line(env.STRIPE_CARD_COST_PRODUCT_ID, cardCostCents)] : []),
-        ...(feeCents > 0 ? [line(env.STRIPE_TOPUP_FEE_PRODUCT_ID, feeCents)] : [])],
-      ...saving, metadata, payment_intent_data: { metadata, ...(saveCard ? { setup_future_usage: 'off_session' } : {}) }
+      success_url: returnUrlWith(returnUrl, 'done'),
+      cancel_url: returnUrlWith(returnUrl, 'cancelled'),
+      line_items: checkoutLineItems(env, { creditCents, cardCostCents, feeCents }),
+      ...saving, metadata, payment_intent_data: paymentIntentData
     }
   });
   return { id: session.id, url: session.url };

@@ -4,14 +4,83 @@ import { MICRO_PER_CENT, centsToMicro, floorDiv } from '../ledger/money.js';
 
 const cents = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 const micros = n => centsToMicro(cents(n));
+
+function positiveSafeInt(raw) {
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
 function recharge(intent) {
+  const obj = intent ?? {};
+  const meta = obj.metadata;
   return {
-    id: intent?.id, status: intent?.status,
-    amount_microdollars: micros(intent?.amount_received ?? intent?.amount),
-    recharge_id: intent?.metadata?.product === 'tally' ? intent.metadata.recharge_id : null,
-    failure_code: intent?.last_payment_error?.code ?? 'payment_failed'
+    id: obj.id, status: obj.status,
+    amount_microdollars: micros(obj.amount_received ?? obj.amount),
+    recharge_id: meta?.product === 'tally' ? meta.recharge_id : null,
+    failure_code: obj.last_payment_error?.code ?? 'payment_failed'
   };
 }
+
+function refundAction(refund) {
+  const obj = refund ?? {};
+  return {
+    kind: 'refund', id: obj.id, payment_id: obj.payment_intent ?? null,
+    local_refund_id: obj.metadata?.tally_refund_id ?? null, status: obj.status,
+    amount_microdollars: micros(obj.amount)
+  };
+}
+
+function checkoutSessionActions(session) {
+  if (!session || session.payment_status !== 'paid' || session.metadata?.product !== 'tally') {
+    return [{ kind: 'ignored', reason: 'not_a_paid_tally_session' }];
+  }
+  const meta = session.metadata;
+  const paid = micros(session.amount_total);
+  const credit = Math.min(positiveSafeInt(meta.credit_microdollars), paid);
+  if (credit <= 0) return [{ kind: 'ignored', reason: 'no_credit' }];
+  // Sessions opened before the fee (T27), or without one, state none.
+  const fee = Math.min(cents(Number(meta.topup_fee_microdollars)), paid - credit);
+  const savedCustomer = meta.save_card === '1' && typeof session.customer === 'string' ? session.customer : null;
+  return [{
+    kind: 'checkout_paid', id: session.id, payment_id: session.payment_intent ?? null, account: meta.account,
+    credit_microdollars: credit, card_cost_microdollars: paid - credit - fee, topup_fee_microdollars: fee,
+    allocate_service: meta.allocate_service, started_by: meta.started_by, saved_customer: savedCustomer
+  }];
+}
+
+function chargeRefundedActions(charge) {
+  return (charge?.refunds?.data ?? []).map(r => ({ ...refundAction(r), payment_id: charge.payment_intent }));
+}
+
+function failedRefundActions(refund) {
+  return refund?.id && ['failed', 'canceled'].includes(refund.status)
+    ? [refundAction(refund)] : [{ kind: 'ignored', reason: 'not_a_failed_refund' }];
+}
+
+function rechargeActions(intent, type) {
+  return [{ kind: 'recharge', ...recharge(intent), succeeded: type === 'payment_intent.succeeded' }];
+}
+
+function disputeActions(dispute) {
+  const obj = dispute ?? {};
+  const fees = (obj.balance_transactions ?? []).reduce((n, t) => n + cents(t?.fee), 0);
+  return [{
+    kind: 'dispute', id: obj.id, payment_id: obj.payment_intent,
+    amount_microdollars: micros(obj.amount), fee_microdollars: micros(fees)
+  }];
+}
+
+const WEBHOOK_HANDLERS = {
+  'checkout.session.completed': checkoutSessionActions,
+  'checkout.session.async_payment_succeeded': checkoutSessionActions,
+  'charge.refunded': chargeRefundedActions,
+  'refund.created': obj => [refundAction(obj)],
+  'refund.updated': obj => [refundAction(obj)],
+  'refund.failed': failedRefundActions,
+  'payment_intent.succeeded': rechargeActions,
+  'payment_intent.payment_failed': rechargeActions,
+  'charge.dispute.created': disputeActions
+};
 
 /** Returns a neutral, Worker-side adapter. It never posts to or reads the ledger. */
 export function stripeProvider(env) {
@@ -22,9 +91,6 @@ export function stripeProvider(env) {
       throw error;
     }
   };
-  const refund = r => ({ kind: 'refund', id: r?.id, payment_id: r?.payment_intent ?? null,
-    local_refund_id: r?.metadata?.tally_refund_id ?? null, status: r?.status,
-    amount_microdollars: micros(r?.amount) });
   return {
     id: 'stripe',
     checkout: plan => call(() => stripe.createCheckoutSession(env, { account: plan.account,
@@ -50,35 +116,10 @@ export function stripeProvider(env) {
     async readWebhook(request) {
       const raw = await request.text();
       const event = await stripe.verifyWebhook(env, raw, request.headers.get('Stripe-Signature'));
-      const o = event?.data?.object;
-      let actions;
-      switch (event?.type) {
-        case 'checkout.session.completed':
-        case 'checkout.session.async_payment_succeeded': {
-          const paid = micros(o?.amount_total); const stated = Number(o?.metadata?.credit_microdollars);
-          const credit = Number.isSafeInteger(stated) && stated > 0 ? Math.min(stated, paid) : 0;
-          // Sessions opened before the fee (T27), or without one, state none.
-          const fee = Math.min(cents(Number(o?.metadata?.topup_fee_microdollars)), paid - credit);
-          actions = o?.metadata?.product !== 'tally' || o?.payment_status !== 'paid'
-            ? [{ kind: 'ignored', reason: 'not_a_paid_tally_session' }]
-            : credit <= 0 ? [{ kind: 'ignored', reason: 'no_credit' }]
-              : [{ kind: 'checkout_paid', id: o.id, payment_id: o.payment_intent ?? null, account: o.metadata.account,
-                credit_microdollars: credit, card_cost_microdollars: paid - credit - fee, topup_fee_microdollars: fee,
-                allocate_service: o.metadata.allocate_service, started_by: o.metadata.started_by,
-                saved_customer: o.metadata.save_card === '1' && typeof o.customer === 'string' ? o.customer : null }];
-          break;
-        }
-        case 'charge.refunded': actions = (o?.refunds?.data ?? []).map(r => ({ ...refund(r), payment_id: o.payment_intent })); break;
-        case 'refund.created': case 'refund.updated': actions = [refund(o)]; break;
-        case 'refund.failed': actions = o?.id && ['failed', 'canceled'].includes(o.status)
-          ? [refund(o)] : [{ kind: 'ignored', reason: 'not_a_failed_refund' }]; break;
-        case 'payment_intent.succeeded': case 'payment_intent.payment_failed':
-          actions = [{ kind: 'recharge', ...recharge(o), succeeded: event.type === 'payment_intent.succeeded' }]; break;
-        case 'charge.dispute.created': actions = [{ kind: 'dispute', id: o?.id, payment_id: o?.payment_intent,
-          amount_microdollars: micros(o?.amount), fee_microdollars: micros((o?.balance_transactions ?? []).reduce((n, t) => n + cents(t?.fee), 0)) }]; break;
-        default: actions = [{ kind: 'ignored', reason: 'event_type' }];
-      }
-      return { type: event?.type ?? null, actions, collection: event?.type === 'charge.refunded' ? 'refunds' : null };
+      const type = event?.type ?? null;
+      const handler = type && WEBHOOK_HANDLERS[type];
+      const actions = handler ? handler(event.data?.object, type) : [{ kind: 'ignored', reason: 'event_type' }];
+      return { type, actions, collection: type === 'charge.refunded' ? 'refunds' : null };
     }
   };
 }

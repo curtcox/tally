@@ -20,10 +20,6 @@
     "src/ledger/services.js::registerService": 17,
     "src/ledger/user-export.js::exportAccount": 11,
     "src/payments/events.js::bookPaymentEvent": 21,
-    "src/payments/recharge.js::runRecharges": 11,
-    "src/payments/stripe-provider.js::readWebhook": 44,
-    "src/payments/stripe-provider.js::recharge": 12,
-    "src/payments/stripe.js::createCheckoutSession": 15,
-    "src/payments/stripe.js::stripeRequest": 18
+    "src/payments/recharge.js::runRecharges": 11
   }
 }
