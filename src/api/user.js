@@ -27,18 +27,23 @@ export function exportAccount({ env, principal, url }) {
   return ledger(env, 'export_account', { principal, cursor: url.searchParams.get('cursor'), limit: limit === null ? undefined : Number(limit) });
 }
 
+function topupAgent(request, fromMcp) {
+  if (fromMcp) return { agent: null, name: 'an MCP client' };
+  return request ? agentOf(request) : null;
+}
+
 /**
  * Starts a top-up: a Stripe Checkout Session for the credit, plus the card cost (T3)
  * and any top-up fee (T27) on top. The
  * balance moves only when Stripe's webhook confirms the payment. One an agent browser starts is
  * the user's own money, so it is allowed, but counted against a daily cap first (task B7).
  */
-export async function topup({ request, env, principal, body, idempotency }) {
+export async function topup({ request, env, principal, body, idempotency, fromMcp }) {
   assert(topupsOpen(env), 503, 'topups_closed', 'Top-ups are not open yet');
   const { account_created_at, saved_customer } = await ledger(env, 'topup_context', { principal });
   const cents = topupCents(env, body.credit_microdollars, Date.now() - account_created_at < limits(env).NEW_ACCOUNT_DAYS * DAY_MS);
   const { fee, card } = topupCharges(cents, topupFeeRule(env));
-  const agent = request ? agentOf(request) : null;
+  const agent = topupAgent(request, fromMcp);
   const saveCard = body.save_card === true;
   // Saving a card is for auto-recharge, which only the user sets up (task B1).
   assert(!(saveCard && agent), 403, 'agent_cannot_save_card', 'An agent browser cannot save a card; save it yourself');

@@ -286,8 +286,9 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
   Owner 2026-12-16 (asked in session): moved here from hashbin.org B5. Stolen cards, chargebacks and money-transmission rules are the open questions
 - [x] Spend-only service credit: a service can mark credit into an allowance that the user can spend there but never withdraw, move or refund ^spend-only-credit who:claude done:2026-12-19
   POST /v1/service/credits takes spend_only with into allowance (T30): spent first, never withdrawn, moved or refunded, and marked again when a service returns it. src/ledger/spend-only.js, guard in Book.post, vector credit-spend-only, a property test; npm test 468, lint and test:e2e pass.
-- [/] An MCP server for a user's statement, allowances, rules and top-up links ^mcp-server needs:js,docs,tests who:claude
+- [x] An MCP server for a user's statement, allowances, rules and top-up links ^mcp-server needs:js,docs,tests who:claude done:2026-12-21
   docs/GAPS.md, "No MCP server". Every user step but paying has REST with a DBA device credential, but an agent helping an owner set up (fund the allowance a service charges on its first link, move money between allowances, set a recharge rule) has no tool. `/mcp` with `statement`, `set_allowance`, `move_allowance`, `set_rule` and `top_up`, which returns the Checkout link: entering a card stays with the cardholder in Stripe Checkout. Reuse the REST checks and caps; the operator tools are a separate step. Delete the GAPS.md row when done.
+  Added stateless user MCP tools with DBA action checks, shared REST handlers and idempotency, Checkout-only top-ups under the existing agent cap, and discovery and client documentation. Verified 490 tests, lint, architecture and size checks.
 
 ## Architecture cleanup
 

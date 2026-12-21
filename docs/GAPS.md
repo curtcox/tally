@@ -10,7 +10,6 @@ now and then) or *agents* (an agent can't help a user with it).
 
 | Gap | Today | Blocks | A fix |
 |-----|-------|--------|-------|
-| No MCP server | REST only | agents | `/mcp` with `statement`, `set_allowance`, `set_rule`, `top_up` (returns a Checkout link), and for the operator `books`, `register_service`, `opening`, `refund` |
 | No OpenAPI or `llms.txt` | `API_ROUTES` and PLAN.md tables | agents | Generate it from `API_ROUTES` |
 | A service key must be copied to the service's GitHub secrets | Shown once in a response | launch | Let a service fetch its own key at deploy, proving itself with a DBA workload credential (GitHub Actions OIDC) |
 | No operator view of one account, or list of refunds and disputes | Read the whole export | running | `GET /v1/admin/accounts/{id}`, `GET /v1/admin/payments` |

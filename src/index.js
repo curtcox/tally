@@ -12,6 +12,7 @@ import { ARCHIVE_CRON, runArchive } from './archive/r2.js';
 import { LedgerError } from './ledger/errors.js';
 import { sha256Hex } from './ledger-client.js';
 import { ACCESS, authenticate } from './auth/principal.js';
+import { handleMcp } from './mcp.js';
 import { ACTIONS } from './auth/dba.js';
 import * as user from './api/user.js';
 import * as service from './api/service.js';
@@ -32,6 +33,7 @@ const MAX_BODY = 256 * 1024;
  * for settlement batches, and service registration, which deliberately rotates on every call.
  */
 export const API_ROUTES = [
+  { method: 'POST', path: '/mcp', access: PUBLIC, handler: mcp, idempotency: false },
   { method: 'GET', path: '/health', access: PUBLIC, handler: health },
   { method: 'GET', path: '/v1/config', access: PUBLIC, handler: config },
   { method: 'GET', path: '/v1/prices', access: PUBLIC, handler: prices },
@@ -110,7 +112,7 @@ function errorResponse(error, env) {
   return json({ error: 'Internal error', code: 'internal_error' }, 500);
 }
 
-const isApi = path => path === '/health' || path === '/.well-known/dba-site.json' || path.startsWith('/v1/') || path.startsWith('/webhooks/');
+const isApi = path => path === '/mcp' || path === '/health' || path === '/.well-known/dba-site.json' || path.startsWith('/v1/') || path.startsWith('/webhooks/');
 
 async function readBody(request) {
   const raw = await request.text();
@@ -128,9 +130,29 @@ async function rateLimited(request, env, access) {
 async function readWriteRequest(request, route, url) {
   const { raw, body } = await readBody(request);
   if (route.idempotency === false) return { body, idempotency: null };
-  const key = request.headers.get('Idempotency-Key');
-  if (!key || key.length > 255) throw new LedgerError(400, 'idempotency_key_required', 'Writes need an Idempotency-Key header (1–255 characters)');
-  return { body, idempotency: { idempotency_key: key, request_hash: await sha256Hex(`${route.method} ${url.pathname}\n${raw}`) } };
+  return { body, idempotency: await writeIdentity(request.headers.get('Idempotency-Key'), route.method, url.pathname, raw) };
+}
+
+async function writeIdentity(key, method, path, raw) {
+  if (!key || key.length > 255) throw new LedgerError(400, 'idempotency_key_required', 'Writes need an Idempotency-Key (1–255 characters)');
+  return { idempotency_key: key, request_hash: await sha256Hex(`${method} ${path}\n${raw}`) };
+}
+
+/** Authenticate the actual MCP request, including its method- and URL-bound DBA proof. */
+function mcp(context) {
+  return handleMcp(context, async (method, path, args) => {
+    const { request, env } = context;
+    const route = API_ROUTES.find(candidate => candidate.access === USER && candidate.method === method && candidate.path === path);
+    if (!route) throw new LedgerError(500, 'undeclared_access', 'Tool route is not declared');
+    const principal = await authenticate(request, env, USER, route.action);
+    const { service, idempotency_key: key, ...body } = args;
+    const url = new URL(path.replace('{service}', service ?? ''), request.url);
+    if (method === 'GET') {
+      for (const [name, value] of Object.entries(body)) url.searchParams.set(name, value);
+    }
+    const idempotency = key ? await writeIdentity(key, method, url.pathname, JSON.stringify(body)) : null;
+    return route.handler({ request, env, url, params: { service }, body, principal, idempotency, fromMcp: true });
+  });
 }
 
 function routeAccess(route, url) {
@@ -158,7 +180,8 @@ export async function handleApi(request, env) {
     if (await rateLimited(request, env, route.access)) throw new LedgerError(429, 'rate_limited', 'Too many requests');
     const principal = await authenticate(request, env, routeAccess(route, url), route.action, route.serviceToken ?? null);
     const { body, idempotency } = await readRouteInput(request, route, url);
-    return json(await route.handler({ request, env, url, params, body, principal, idempotency }));
+    const response = await route.handler({ request, env, url, params, body, principal, idempotency });
+    return response instanceof Response ? response : json(response);
   } catch (error) {
     return errorResponse(error, env);
   }

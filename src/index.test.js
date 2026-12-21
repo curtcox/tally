@@ -45,7 +45,7 @@ describe('routes', () => {
 
   it('serves its discovery document and page config, with nothing secret', async () => {
     const site = await t.call('GET', '/.well-known/dba-site.json');
-    expect(site.body).toMatchObject({ name: 'tally.devicebasedauth.org', namespace: 'tally', deposit_url: 'https://tally.test/?topup=1', mcp_url: null });
+    expect(site.body).toMatchObject({ name: 'tally.devicebasedauth.org', namespace: 'tally', deposit_url: 'https://tally.test/?topup=1', mcp_url: 'https://tally.test/mcp' });
     const config = await t.call('GET', '/v1/config');
     expect(config.body).toEqual({ dba_issuer: t.env.DBA_ISSUER, audience: 'tally.devicebasedauth.org', local: false, topups_open: true });
     expect(JSON.stringify([site.body, config.body])).not.toMatch(/sk_test|whsec|operator-key/);

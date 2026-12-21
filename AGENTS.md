@@ -36,6 +36,7 @@ about a convention, do what those repos do.
 
 ```
 src/index.js              Worker entry: API_ROUTES (the only dispatch table), auth, error envelope
+src/mcp.js                Stateless user tools delegating to the existing USER routes
 src/config.js             Limits (env overrides), DAY_MS, topupsOpen(env)
 src/costs.js              Measured SQLite operation row counts and per-settlement cost
 src/crypto.js             Constant-time compare and HMAC helpers

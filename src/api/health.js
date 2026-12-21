@@ -29,7 +29,7 @@ export function siteDiscovery({ env }) {
   const origin = env.APP_ORIGIN;
   return {
     name: env.TALLY_AUDIENCE ?? null, namespace: 'tally', origin,
-    summary_url: `${origin}/v1/dba/summary`, openapi_url: null, llms_url: null, mcp_url: null, link_url: null,
+    summary_url: `${origin}/v1/dba/summary`, openapi_url: null, llms_url: null, mcp_url: `${origin}/mcp`, link_url: null,
     deposit_url: `${origin}/?topup=1`, events_jwks_url: null, service_tokens: ['joined-view'], link_status_url: null, signin_url: null
   };
 }
