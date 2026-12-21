@@ -219,6 +219,53 @@ describe('settlement retries', () => {
   });
 });
 
+describe('views while a settlement is in flight', () => {
+  /** A meter whose settlement answers wait for `release()` after tally has posted them. */
+  function slowSettlements() {
+    let release; let started;
+    const posted = new Promise(r => { started = r; });
+    const gate = new Promise(r => { release = r; });
+    const m = createMeter({
+      service: 'cronly', storage, now: () => clock, jitter: () => 0,
+      ledger: { key, origin: 'https://tally.test', fetch: async request => {
+        const res = await worker.fetch(request, t.env);
+        if (new URL(request.url).pathname === '/v1/service/settlements') { started(); await gate; }
+        return res;
+      } }
+    });
+    return { m, posted, release };
+  }
+
+  it('a refresh during a flush does not count the settlement twice', async () => {
+    const { m, posted, release } = slowSettlements();
+    for (let i = 0; i < 5; i++) await m.authorize('alice', 1_000);
+    const before = (await m.state('alice')).allowance_microdollars;
+    const flushing = m.flush();
+    await posted;
+    const seen = m.refresh('alice').then(() => m.state('alice'));
+    await new Promise(r => setTimeout(r, 0));
+    release();
+    await flushing;
+    expect((await seen).allowance_microdollars).toBe(before);
+    expect((await m.state('alice')).allowance_microdollars).toBe(before);
+  });
+
+  it('an action during a flush sees the lease once', async () => {
+    const { m, posted, release } = slowSettlements();
+    for (let i = 0; i < 5; i++) await m.authorize('alice', 1_000);
+    const flushing = m.flush();
+    await posted;
+    const action = m.authorize('alice', 1_000);
+    await new Promise(r => setTimeout(r, 0));
+    release();
+    await flushing;
+    expect(await action).toMatchObject({ ok: true });
+    const s = await m.state('alice');
+    expect(s.settling_microdollars).toBe(0);
+    expect(s.consumed_microdollars).toBe(1_000);
+  });
+});
+
 describe('withdrawals', () => {
   it('serves from its lease until it learns of a withdrawal, then settles, acknowledges and lets it run', async () => {
     const m = meter({ leaseWant: 10_000 });

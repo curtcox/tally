@@ -3,6 +3,6 @@
   "limit": 10,
   "complexity": {
     "packages/client/src/meter.js::createMeter": 11,
-    "packages/client/src/meter.js::send": 14
+    "packages/client/src/meter.js::send": 13
   }
 }

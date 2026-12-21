@@ -47,7 +47,9 @@ reported for the caller to return through the service-credit protocol. It cannot
 account, a reservation or a settlement in flight. `state` reports consumption, reservations,
 settling amounts, available lease and cached allowance; its allowance subtracts all three kinds
 of locally committed spending from the last ledger hold. `refresh` observes a hold without
-requesting a larger lease (`want_microdollars: 0`).
+requesting a larger lease (`want_microdollars: 0`). A meter MUST NOT apply a ledger view to an account while one of its
+settlements has been sent and its result not yet applied: tally's view already counts it, and
+the meter would subtract it again as settling.
 
 ## Settlement and recovery
 

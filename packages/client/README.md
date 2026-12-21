@@ -38,6 +38,19 @@ To change anything copied by sync (including declarations):
 contains its tag. If an old checkout has no manifest, its original commit and recorded hashes
 remain the reference for that copy; do not rewrite it as a newer release.
 
+## 0.1.2
+
+- A flush holds each account's lock from sending its settlement until the result is applied.
+  Before, a `refresh` or lease renewal that landed in between took tally's hold, which already
+  counted the settlement, and still subtracted it as in flight: `state().allowance_microdollars`
+  and the available lease read that amount low until the answer arrived. Nothing was charged
+  twice. Found by subetha (its funded-invite test saw a doubled hold).
+- Settlements that another call finished while a flush waited for a lock are not sent again.
+
+A settlement whose answer was lost is still in flight until its retry succeeds; a view taken
+between the attempts can count it twice in the same way, since the meter cannot tell whether
+tally applied it.
+
 ## 0.1.1
 
 - Reservation retries return the existing hold without a renewal, including offline and after
