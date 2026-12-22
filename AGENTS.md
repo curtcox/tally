@@ -145,10 +145,10 @@ window is separate from the confirmation's signed validity and tally's recent-si
 ## Work tracking
 
 Work is tracked in [TASKS.md](TASKS.md), a
-[Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md) list:
-the only record of what is being done and what is left. Old STATUS row IDs (`L2`, `B11`) are task
-names; `T…` decisions stay in `docs/DECISIONS.md`. Name the task's `^id` (or the decision's `T…`)
-in commit messages. Run the command line as `npx tasklines` (below as `tl`). Use it instead of
+[Tasklines](https://github.com/curtcox/todo/blob/155fd140095286e1449c6c540c756ec7cb3953a2c71e76383761b6376a044c03/docs/formats/tasklines.md) list:
+the only record of what is being done and what is left. The [archive](TASKS-done.md) holds
+completed work. Old STATUS row IDs (`L2`, `B11`) are task names. The `T…` decisions stay in
+`docs/DECISIONS.md`. Name the task's `^id` (or the decision's `T…`) in commit messages. Run the command line as `npx tasklines` (below as `tl`). Use it instead of
 editing the list by hand when it can make the change: its edits are read back and refused if
 anything else would change.
 
@@ -170,7 +170,8 @@ anything else would change.
   is needed: `needs:"Stripe key"`.
 - A declared deviation (below) has a task in TASKS.md's "Ecosystem principles" section; remove the
   deviation in the commit that finishes its task.
-- CI runs `tl check --strict`, so the list must stay free of warnings.
+- Move eligible finished tasks to the archive with `tl archive --all`.
+- CI runs `tl check --strict TASKS.md TASKS-done.md`, so both files must stay free of warnings.
 
 ## Ecosystem principles
 
