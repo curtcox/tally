@@ -64,6 +64,24 @@ Also set `STRIPE_WEBHOOK_SECRET` and `OPERATOR_KEY`. Services join as in
 [`ADDING_A_SERVICE.md`](ADDING_A_SERVICE.md). Any service that follows the
 [service protocol](../spec/service-protocol.md) can, whatever it is written in.
 
+## Problem reports
+
+The statement page can let people report a problem to you, signed in or not. It is off until you give it a
+[SubEtha](https://subetha.us/docs/problem-reports) topic of your own:
+
+```bash
+subetha reports init @you/tally-reports
+```
+
+Put the JSON line it prints (`topic`, `key` with `kty`, `crv`, `x` and `y`, and `days`) in the repository variable
+`TALLY_PROBLEM_REPORTS`, or in the Worker variable `PROBLEM_REPORTS` when you deploy by hand, and deploy. Anything
+else in it, a private key's `d` included, keeps the button hidden; `GET /v1/config` then says
+`"problem_reports": null`. Don't put it in `wrangler.toml`, where a fork would copy it.
+
+A report holds no amounts, payment details or account ids unless the person writes them in the note. It names each change by
+its `Idempotency-Key`, which the ledger's `idempotency` table keeps with the posting. The page loads
+its settings from `/v1/config`, so it can't offer a report when that fails.
+
 ## Running costs
 
 tally adds the card cost to a top-up, and nothing else until you set `STRIPE_TOPUP_FEE_PRODUCT_ID`.

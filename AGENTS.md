@@ -38,6 +38,7 @@ about a convention, do what those repos do.
 src/index.js              Worker entry: API_ROUTES (the only dispatch table), auth, error envelope
 src/mcp.js                Stateless user tools delegating to the existing USER routes
 src/config.js             Limits (env overrides), DAY_MS, topupsOpen(env)
+src/problem-reports.js    Where "Report a problem" sends reports: checks the PROBLEM_REPORTS variable
 src/costs.js              Measured SQLite operation row counts and per-settlement cost
 src/crypto.js             Constant-time compare and HMAC helpers
 src/ledger-client.js      Worker-to-LedgerDO RPC helper and SHA-256 hex digest
@@ -61,7 +62,7 @@ spec/                     Service, client-meter, user and paid-signup protocols 
 packages/client/          @tally/client: the meter services vendor into src/vendor/tally/
 test/                     End-to-end and conformance tests; scripts/e2e-local.mjs runs against wrangler dev
 test-utils/               node:sqlite storage adapter, test LedgerDO and Worker env, fake Stripe, fake DBA issuer
-frontend/                 Statement page (no framework, no bundler); frontend/vendor/ holds DBA's browser SDK
+frontend/                 Statement page (no framework, no bundler); frontend/vendor/ holds DBA's browser SDK and SubEtha's report client
 ```
 
 ## Commands
@@ -75,6 +76,7 @@ Node 22.19+ or 24+, then `npm install` (`.npmrc` sets `legacy-peer-deps`).
 | `npm run check:file-sizes` | Per-type file size limits with ratchet (also run by the pre-push hook, CI and deploy). |
 | `npm run check:arch` | Static import-cycle check and complexity ratchet (also run by the pre-push hook, CI, deploy and `client:release`). |
 | `npm run dev:local` | Local Worker at http://localhost:8790. `Authorization: LocalDev <acct>`, `LocalService <service>`, `POST /v1/dev/topups`. |
+| `npm run test:browser` | The statement page in Chrome, with the Worker in-process: problem reports. `CHROME_PATH` names another Chromium. |
 | `npm run test:e2e` | Starts `wrangler dev --local` and runs top-up → allowance → metering → settlement → statement against it. |
 | `npm run client:sync -- ../cronly/src/vendor/tally` | Copy the client library into a service, unmodified. |
 | `npm run client:conformance -- /path/to/adapter.mjs` | Run the portable client vectors against an independent adapter (omit the path for this client). |

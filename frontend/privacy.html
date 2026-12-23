@@ -10,7 +10,7 @@
   <header><h1>tally</h1><a href="/">Your balance</a></header>
   <main class="prose">
     <h1>Your information</h1>
-    <p>What tally records about you, who can see it, and how long it's kept. Last changed 15 December 2026.</p>
+    <p>What tally records about you, who can see it, and how long it's kept. Last changed 23 December 2026.</p>
 
     <h2>In short</h2>
     <ul>
@@ -77,6 +77,10 @@
       <dd>The recipient sees the amount and your note. tally doesn't tell them your account id. Anyone who tries to send
         credit to an account id can learn whether that account uses tally.</dd>
 
+      <dt>SubEtha, if you report a problem</dt>
+      <dd>It carries your report to the operator, encrypted so that SubEtha can't read it. It sees when you sent it, its size
+        and your IP address. <a href="#reports">What a report holds</a></dd>
+
       <dt>Everyone</dt>
       <dd>The <a href="/books">published books</a> show totals for each finished month: what all services together took
         in, costs and losses. They name no account or payment. While tally has few users, a total can still say a lot about
@@ -87,9 +91,25 @@
         the books balance.</dd>
     </dl>
 
+    <h2 id="reports">If you report a problem</h2>
+    <p>The statement page has a "Report a problem" button when its operator takes reports, and may offer one after an error. You don't
+      need to be signed in. Nothing is sent until you have seen the whole report and pressed "Send report".</p>
+    <ul>
+      <li><strong>What it holds:</strong> tally's version, your browser, language and screen size, the last things you did
+        on the page by name ("top up", "send credit"), which requests failed and how, and the note you write. Each change you
+        made is named by the random id the ledger keeps with it, so the operator can find it, and so learn which account is yours.</li>
+      <li><strong>What it leaves out:</strong> amounts, balances, card and payment details, account ids, the notes on your transfers and sign-in
+        keys. If you want the operator to know one of these, write it in the note.</li>
+      <li><strong>Who reads it:</strong> only the operator, and people or agents the operator gave a key to. It goes through
+        <a href="https://subetha.us/docs/problem-reports">SubEtha</a>, encrypted in your browser.</li>
+      <li><strong>How long:</strong> the number of days shown before you send it, never more than 90. To have it deleted sooner, give the operator its
+        report number.</li>
+    </ul>
+
     <h2>In your browser</h2>
     <p>Signing in stores a key in this browser, and "Sign out" removes it. The page signs you in through, and renews that
-      sign-in with, devicebasedauth.org. tally sets no cookies and uses no analytics, ads or third-party scripts.</p>
+      sign-in with, devicebasedauth.org. Sending a problem report stores a random
+      name for this browser, used only to limit how many reports it can send. tally sets no cookies and uses no analytics, ads or third-party scripts.</p>
 
     <h2>What you can stop</h2>
     <ul>

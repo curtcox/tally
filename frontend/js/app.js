@@ -6,12 +6,14 @@
  */
 import { collectExport } from './export.js';
 import { formatDollars, parseDollars } from './money.js';
+import { createReports } from './problem-reports.js';
 import { quote } from './quote.js';
 
 const $ = id => document.getElementById(id);
 const ACTIONS = ['tally:statement:read', 'tally:topup', 'tally:allowance:write', 'tally:transfer:write'];
 const LOCAL_KEY = 'tally-local-account';
 let config; let dba = null; let cursor = null;
+const reports = createReports();
 
 function notice(text, kind = 'info') {
   const el = $('notice');
@@ -28,11 +30,15 @@ async function api(method, path, body) {
     init.headers['Content-Type'] = 'application/json';
   }
   const local = sessionStorage.getItem(LOCAL_KEY);
+  const seen = { method, path, requestId: init.headers['Idempotency-Key'] };
   let res;
-  if (config.local && local) res = await fetch(path, { ...init, headers: { ...init.headers, Authorization: `LocalDev ${local}` } });
-  else res = await dba.fetch(new URL(path, location.origin).href, init);
+  try {
+    if (config.local && local) res = await fetch(path, { ...init, headers: { ...init.headers, Authorization: `LocalDev ${local}` } });
+    else res = await dba.fetch(new URL(path, location.origin).href, init);
+  } catch (error) { reports.request(seen); throw error; }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { data });
+  reports.request({ ...seen, status: res.status, code: data.code });
+  if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { data, status: res.status, code: data.code, requestId: seen.requestId });
   return data;
 }
 
@@ -75,31 +81,42 @@ async function loadStatement(append = false) {
     history.append(row);
   }
   cursor = s.next_cursor; $('more').hidden = !cursor;
+  reports.step('statement shown', { more_history: append });
 }
 
 function amountOf(form, name = 'amount') {
   const value = parseDollars(form.elements[name].value);
-  if (value === null) throw new Error(`Enter ${name.replace(/_/g, ' ')} in dollars, like 10.00`);
+  if (value === null) throw Object.assign(new Error(`Enter ${name.replace(/_/g, ' ')} in dollars, like 10.00`), { code: 'not_an_amount', expected: true });
   return value;
 }
 
-function on(id, handler) {
+/** Tells the person what failed, and offers a report when it isn't something they can put right. */
+const failed = doing => error => { notice(error.message, 'error'); reports.failed(doing, error); };
+
+/** `doing` names the action in a problem report: a fixed name, never what was typed. */
+function on(id, doing, handler) {
   $(id).addEventListener('submit', async event => {
     event.preventDefault();
-    try { await handler(event.target, event.submitter); notice(''); await loadStatement(); } catch (error) { notice(error.message, 'error'); }
+    reports.step(doing);
+    try { await handler(event.target, event.submitter); notice(''); await loadStatement(); } catch (error) { failed(doing)(error); }
   });
 }
 
 async function start() {
   config = await (await fetch('/v1/config')).json();
+  if (reports.configure(config)) {
+    $('report').hidden = false;
+    $('report').addEventListener('click', () => reports.open());
+  }
   const params = new URLSearchParams(location.search);
+  if (['done', 'cancelled'].includes(params.get('topup'))) reports.step('back from Checkout', { result: params.get('topup') });
   if (params.get('topup') === 'done') notice('Payment received. Your balance updates once the card payment is confirmed.');
   if (params.get('topup') === 'cancelled') notice('Payment cancelled; nothing was charged.');
   if (params.get('topup') === '1') notice('Add credit to continue.');
 
   if (config.local) {
     $('local-signin').hidden = false;
-    $('local-signin').addEventListener('submit', event => { event.preventDefault(); sessionStorage.setItem(LOCAL_KEY, event.target.elements.acct.value.trim()); loadStatement().catch(e => notice(e.message, 'error')); });
+    $('local-signin').addEventListener('submit', event => { event.preventDefault(); sessionStorage.setItem(LOCAL_KEY, event.target.elements.acct.value.trim()); loadStatement().catch(failed('show statement')); });
     if (sessionStorage.getItem(LOCAL_KEY)) { await loadStatement(); return wire(); }
   }
   const { DBA } = await import('/vendor/devicebasedauth.js');
@@ -110,11 +127,12 @@ async function start() {
   if (await dba.ready()) { dba.autoRenew({ onError: () => {} }); await loadStatement(); return; }
   $('signin').hidden = false;
   $('signin-button').addEventListener('click', async () => {
+    reports.step('sign in');
     try {
       await dba.enroll({ aud: [config.audience], grants: [{ actions: ACTIONS }] }, { timeoutMs: Number($('approval-window').value) * 1000, onApprovalUrl: url => notice(`Approve this browser at ${url}`) });
       dba.autoRenew({ onError: () => {} });
       await loadStatement();
-    } catch (error) { notice(error.message, 'error'); }
+    } catch (error) { failed('sign in')(error); }
   });
 }
 
@@ -132,21 +150,21 @@ async function showQuote() {
 
 function wire() {
   showQuote();
-  on('topup', async form => {
+  on('topup', 'top up', async form => {
     const r = await api('POST', '/v1/topups', { credit_microdollars: amountOf(form), return_url: `${location.origin}/`, ...(form.elements.save_card.checked ? { save_card: true } : {}) });
     location.href = r.checkout_url;
   });
-  on('allocate', async (form, button) => {
+  on('allocate', 'change allowance', async (form, button) => {
     const service = form.elements.service.value.trim();
     await api('POST', `/v1/allowances/${encodeURIComponent(service)}${button?.value === 'withdraw' ? '/withdraw' : ''}`, { amount_microdollars: amountOf(form) });
   });
-  on('rule', form => api('PUT', `/v1/allowances/${encodeURIComponent(form.elements.service.value.trim())}/rule`, {
+  on('rule', 'save auto-refill', form => api('PUT', `/v1/allowances/${encodeURIComponent(form.elements.service.value.trim())}/rule`, {
     refill_to: amountOf(form, 'refill_to'), when_below: amountOf(form, 'when_below'), max_per_month: amountOf(form, 'max_per_month')
   }));
-  on('recharge', form => api('PUT', '/v1/recharge', { below_microdollars: amountOf(form, 'below'), amount_microdollars: amountOf(form) }));
-  $('recharge-off').addEventListener('click', () => api('DELETE', '/v1/recharge').then(() => loadStatement()).catch(e => notice(e.message, 'error')));
-  on('transfer', form => api('POST', '/v1/transfers', { to: form.elements.to.value.trim(), amount_microdollars: amountOf(form), memo: form.elements.memo.value || undefined }));
-  $('more').addEventListener('click', () => loadStatement(true).catch(e => notice(e.message, 'error')));
+  on('recharge', 'save auto-recharge', form => api('PUT', '/v1/recharge', { below_microdollars: amountOf(form, 'below'), amount_microdollars: amountOf(form) }));
+  $('recharge-off').addEventListener('click', () => api('DELETE', '/v1/recharge').then(() => loadStatement()).catch(failed('turn off auto-recharge')));
+  on('transfer', 'send credit', form => api('POST', '/v1/transfers', { to: form.elements.to.value.trim(), amount_microdollars: amountOf(form), memo: form.elements.memo.value || undefined }));
+  $('more').addEventListener('click', () => loadStatement(true).catch(failed('show more history')));
   $('export').addEventListener('click', async () => {
     $('export').disabled = true;
     try {
@@ -155,9 +173,9 @@ function wire() {
       const link = Object.assign(document.createElement('a'), { href: url, download: `tally-export-${data.exported_at.slice(0, 10)}.json` });
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (error) { notice(error.message, 'error'); } finally { $('export').disabled = false; }
+    } catch (error) { failed('download data')(error); } finally { $('export').disabled = false; }
   });
   $('signout').addEventListener('click', async () => { sessionStorage.removeItem(LOCAL_KEY); await dba?.forget(); location.reload(); });
 }
 
-start().catch(error => notice(error.message, 'error'));
+start().catch(failed('open page'));

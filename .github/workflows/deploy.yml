@@ -24,6 +24,8 @@ jobs:
       # Optional: setting it turns the top-up fee on (DECISIONS T27).
       STRIPE_TOPUP_FEE_PRODUCT_ID: ${{ vars.TALLY_STRIPE_TOPUP_FEE_PRODUCT_ID }}
       LAUNCH_APPROVED: ${{ vars.TALLY_LAUNCH_APPROVED }}
+      # Optional: where "Report a problem" sends reports (src/problem-reports.js). A fork doesn't inherit it.
+      PROBLEM_REPORTS: ${{ vars.TALLY_PROBLEM_REPORTS }}
     steps:
       # Not actions/checkout: this repository's commit ids are SHA-256, which it does not support
       # (actions/checkout#1843). The repository is public, so no token is needed.
@@ -55,5 +57,6 @@ jobs:
             --var STRIPE_CREDIT_PRODUCT_ID:"$STRIPE_CREDIT_PRODUCT_ID" \
             --var STRIPE_CARD_COST_PRODUCT_ID:"$STRIPE_CARD_COST_PRODUCT_ID" \
             --var STRIPE_TOPUP_FEE_PRODUCT_ID:"$STRIPE_TOPUP_FEE_PRODUCT_ID" \
-            --var LAUNCH_APPROVED:"${LAUNCH_APPROVED:-false}"
+            --var LAUNCH_APPROVED:"${LAUNCH_APPROVED:-false}" \
+            --var PROBLEM_REPORTS:"$PROBLEM_REPORTS"
       - run: node scripts/check-live-deployment.mjs

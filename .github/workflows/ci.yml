@@ -21,6 +21,7 @@ jobs:
       - run: npm run check:file-sizes
       - run: npm run check:arch
       - run: npm test
+      - run: npm run test:browser
       - run: npm audit
       - run: npm run test:e2e
       - run: WRANGLER_LOG_PATH=/tmp/tally-build.log npx wrangler deploy --dry-run --outdir /tmp/tally-build
