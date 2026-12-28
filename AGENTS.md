@@ -165,6 +165,10 @@ anything else would change.
 5. New work found along the way: `tl add "Title" [fields]`, with `after:` or `needs:` if it
    waits on something. Don't start it unless asked.
 
+- When the owner answers a decision task in a session, tick it and quote the answer. "Not now"
+  is an answer too: give the task a `start:` date, or `after:` what it waits for.
+- `[/]` means someone is working on it now. When work stops, release it and say what is left.
+- Put notes in single quotes, or the shell replaces `$` and backquotes.
 - Never tick a task assigned to someone else, or tagged `#external`; add a note instead.
 - Never use `--force` to get past a refusal without saying why in a note.
 - Steps within one session stay in the session's own todo list, not here.
