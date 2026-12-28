@@ -67,6 +67,8 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
   Done 2026-12-23: SubEtha's client (fda618b) is vendored and pinned; the statement page records its steps, failed requests and errors and shows a button and an offer, all off without the PROBLEM_REPORTS variable. Tests plant amounts, card details, keys, account ids and notes and open the sealed report (frontend/js/problem-reports.test.js, and in Chrome test/browser/problem-reports.test.js, in CI). The owner still has to make the topic with 'subetha reports init @you/tally-reports' and put its line in the repository variable TALLY_PROBLEM_REPORTS
 - [ ] Consider letting people transfer balance to each other, after legal advice ^balance-transfers needs:decide who:curt !low
   Owner 2026-12-16 (asked in session): moved here from hashbin.org B5. Stolen cards, chargebacks and money-transmission rules are the open questions
+- [ ] Operator tools over MCP: list_services and register_service, so a service's owner setup needs no hand-made request ^operator-mcp who:claude needs:js,tests #feature
+  Found 2026-12-25 while scripting todospace's setup: /mcp has no operator tools, so only POST /v1/admin/services registers a service, and it answers the service key in plain text, which must not pass through a model's context. Have the caller send a one-time public key (seal_to) and get the key sealed to it, as devicebasedauth.org's create_api_key does (secrets sealed, never in the tool's answer), on the route and the tool both. Keep today's rules: the operator's account, a recent confirmation, and X-Operator-Key as a header, never an argument. Also say when a service was already registered and no key was made: today the answer just lacks service_key.
 
 ## Architecture cleanup
 
