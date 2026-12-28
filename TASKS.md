@@ -1,6 +1,6 @@
 # tally: work
 
-The work list for this repository, in [Tasklines](https://github.com/curtcox/todo/blob/155fd140095286e1449c6c540c756ec7cb3953a2c71e76383761b6376a044c03/docs/formats/tasklines.md):
+The work list for this repository, in [Tasklines](https://github.com/curtcox/todo/blob/82743030a7407ae35a89abcde853a261e8251a09134b2a2c74a07f55ff42eede/docs/formats/tasklines.md):
 the only record of what is being done and what is left. Completed work is in
 [TASKS-done.md](TASKS-done.md). Agents: see "Work tracking" in
 [AGENTS.md](AGENTS.md). It replaced `STATUS.md` on 2026-12-12; old row IDs are task names
@@ -11,6 +11,7 @@ authorized it (`^L5`). Design: [`docs/PLAN.md`](docs/PLAN.md).
 
 - @curt Owner can:decide,review,ops,secrets,release
 - @claude Coding agent can:js,tests,docs
+- @subetha subetha.us, in ../subetha
 
 ## Phase 2: services onto tally (PLAN §8)
 
@@ -58,8 +59,9 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
 
 ## Backlog
 
-- [ ] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external
+- [x] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external done:2026-12-28
   SubEtha's client is on its main and live, 2026-12-23
+  Finished in subetha as ^diag-client on 2026-12-23 (tasklines audit --fix)
 - [x] "Report a problem": send a diagnostic log through SubEtha ^diagnostics needs:tests who:claude after:diag-ready done:2026-12-23
   Owner decisions 2026-12-22. An app sends a log only when the person agrees: they press "Report a problem", or accept the offer made after an error. They see exactly what will be sent first. Tokens, keys and message contents are always removed. Reports are encrypted on the sender's device; only the topic's owner, and agents the owner gives a read-only key, can read them. Everyone can report, signed in or not. An unpaid user can send 5 reports an hour and 20 a day from one device; a report sent in parts counts once.
   Use SubEtha's diagnostics client, with this app's topic in its configuration (none in a fork until its owner sets one), and record this app's own steps and errors. Cover statements, top-ups and transfers, by request id. Never record payment details or amounts the person hasn't chosen to include. Test that reporting works signed out, that planted secrets are removed, and that nothing is sent without agreement. Disclose it where the app says what it sends.
