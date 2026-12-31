@@ -26,11 +26,13 @@ Historical progress logs are in [`todo/phase2_status.md`](todo/phase2_status.md)
 One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is done, remove
 its deviation from AGENTS.md in the same commit.
 
-- [ ] Check the books after the first paid top-up with the fee ^first-topup-check who:curt needs:ops #external
+- [ ] Check the books after the first paid top-up with the fee ^first-topup-check who:claude
   The fee's posting from a real webhook is covered only by tests so far. Compare Stripe's actual fee with the card cost charged, and the fee with revenue:tally.
-- [ ] Monthly reconciliation of metered costs against the Cloudflare invoice ^invoice-reconcile needs:ops who:curt #external
+  Owner 2026-12-31 (asked in session): agents may run this as a guided session with the owner present, using the owner's signed-in Chrome. Limits: the owner starts the session, signs in and approves; agents never type passwords or add money; it shares the $25 total agreed for live checks. Prepare everything first. If no paid top-up has happened yet, wait for one.
+- [ ] Monthly reconciliation of metered costs against the Cloudflare invoice ^invoice-reconcile who:claude start:2027-01-25
   §4.1.7. Per-operation costs are measured into `src/costs.js` by row counts on the real schema, but have not been checked against a bill.
   Cloudflare's October and November 2026 invoices were the $5.00 plan with no usage charge. Steps: docs/business/reserve.md; record usage in USAGE_COSTS (src/books.js). December 2026 is tally's first month.
+  Owner 2026-12-31 (asked in session): agents do the monthly bookkeeping from one bill the owner downloads (tally ^monthly-bills, from 2027-01-25). Ask the owner before any price changes. Never commit the bill itself.
 - [ ] Reserve target, published aggregate books and a review log ^reserves
   §4.3.3, §4.3.4, §4.3.5. Books exist only on the operator-only `GET /v1/admin/books`.
   - [x] Decide a reserve model, excluding user balances ^reserve-model needs:decide who:curt done:2026-12-15
@@ -42,15 +44,18 @@ its deviation from AGENTS.md in the same commit.
   - [x] Publish aggregate books ^published-books after:reserve-model who:claude done:2026-12-15
     Owner approved 2026-12-14: publish monthly aggregate costs, revenue kept after refunds/disputes and operator-confirmed reserve held versus target; omit user identities, individual balances, transaction identifiers and credentials. Reserve inputs still await research and owner confirmation.
     GET /v1/books (tally-books/1) and /books: closed months only, totals over all services, reserve against target, unverified figures null. Privacy page updated. 435 tests and the workerd e2e pass.
-  - [ ] Keep a review log ^review-log who:curt after:reserve-model
+  - [ ] Keep a review log ^review-log who:claude after:reserve-model start:2027-01-25
     - [x] Document the approved reserve model and initialize its review log ^reserve-review-setup who:claude needs:docs done:2026-12-15
       Model and monthly/quarterly procedures in docs/business/reserve.md; log opened in docs/business/reviews.md. Cash held and service obligations are still unverified.
     Log opened 2026-12-15 (docs/business/reviews.md). Owner: confirm the operator-owned reserve cash, and hold the first review in January 2027.
     Owner confirmed 2026-12-15 that nothing is set aside yet: reserve held is published as $0. Left: hold the first review in January 2027.
+    Owner 2026-12-31 (asked in session): agents do the monthly bookkeeping from one bill the owner downloads (tally ^monthly-bills, from 2027-01-25). Ask the owner before any price changes. Never commit the bill itself.
   - [x] Collect each service's outstanding prepaid obligations for the reserve target ^service-obligations who:claude needs:docs done:2026-12-15
     Owner chose the upper bound 2026-12-15: 78.2% of settled revenue, from closed months (docs/business/reserve.md). Null until the first month closes; excludes prepaid work sold before 2026-12-12.
 - [ ] Draft December's invoice reconciliation and the January price review for the owner ^january-review-draft who:claude needs:docs start:2027-01-26
   Owner asked for this 2026-12-16. From /v1/books and Cloudflare's December invoice (out around January 25): fill USAGE_COSTS, the reconciliation row and a draft review in docs/business/reviews.md, following docs/business/reserve.md. The owner decides prices and funding; invoice-reconcile and review-log stay the owner's to tick.
+- [ ] Download last month's Cloudflare bill, with Anthropic's and Twilio's if they were used, and give Claude the files ^monthly-bills needs:ops who:curt start:2027-01-25 every:1m
+  Owner 2026-12-31 (asked in session): one bill a month serves cronly, hashbin.org, subetha, device-based-auth, tally and todospace..
 
 ## Launch blockers
 
