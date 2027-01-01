@@ -64,6 +64,8 @@ All five passed. Their progress logs, as `STATUS.md` had them, are in
 
 ## Backlog
 
+- [x] Leave the domains out of deployments, and give secrets only to the steps that use them ^narrow-deploy who:claude needs:ops,tests done:2027-01-01
+  Wrangler 4.173.1 touches custom domains only when the settings name some, and removes none. So the deploy token needs no right to the devicebasedauth.org zone. Before, npm ci and the tests ran with the live Stripe key and the operator key too. Left: a token that edits only the two Workers.
 - [x] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external done:2026-12-28
   SubEtha's client is on its main and live, 2026-12-23
   Finished in subetha as ^diag-client on 2026-12-23 (tasklines audit --fix)

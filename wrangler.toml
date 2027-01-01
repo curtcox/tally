@@ -3,7 +3,9 @@ main = "src/index.js"
 compatibility_date = "2026-10-30"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
-routes = [{ pattern = "tally.devicebasedauth.org", custom_domain = true }]
+# No routes here, nor in env.preview: the domains are attached already, and a deployment leaves one it doesn't name
+# alone. The deploy token then needs no right to the zone, which the issuer that signs people in shares. Attach a
+# new deployment's domain once, by hand (docs/SELF_HOSTING.md).
 
 # Charges due auto-recharges from saved cards every minute (task B1; src/payments/recharge.js).
 # A run with nothing due is one read of the book.
@@ -81,7 +83,6 @@ enabled = false
 # Keep the registered tally audience: these are the official ledger's test credentials.
 [env.preview]
 name = "tally-preview"
-routes = [{ pattern = "tally-preview.devicebasedauth.org", custom_domain = true }]
 
 [env.preview.vars]
 ENVIRONMENT = "preview"

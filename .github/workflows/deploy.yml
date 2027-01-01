@@ -12,12 +12,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.TALLY_DEPLOY_ENABLED == 'true')
     runs-on: ubuntu-24.04
     environment: production
+    # The secrets are given to the two steps that use them, never to the installs and tests.
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      STRIPE_SECRET_KEY: ${{ secrets.TALLY_STRIPE_SECRET_KEY }}
-      STRIPE_WEBHOOK_SECRET: ${{ secrets.TALLY_STRIPE_WEBHOOK_SECRET }}
-      OPERATOR_KEY: ${{ secrets.TALLY_OPERATOR_KEY }}
       OPERATOR_ACCOUNT: ${{ vars.TALLY_OPERATOR_ACCOUNT }}
       STRIPE_CREDIT_PRODUCT_ID: ${{ vars.TALLY_STRIPE_CREDIT_PRODUCT_ID }}
       STRIPE_CARD_COST_PRODUCT_ID: ${{ vars.TALLY_STRIPE_CARD_COST_PRODUCT_ID }}
@@ -45,8 +41,21 @@ jobs:
       - run: npm run check:arch
       - run: npm test
       - run: npm run test:e2e
-      - run: node scripts/check-deployment.mjs
+      - name: Check the settings
+        run: node scripts/check-deployment.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STRIPE_SECRET_KEY: ${{ secrets.TALLY_STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.TALLY_STRIPE_WEBHOOK_SECRET }}
+          OPERATOR_KEY: ${{ secrets.TALLY_OPERATOR_KEY }}
       - name: Deploy code and secrets together
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STRIPE_SECRET_KEY: ${{ secrets.TALLY_STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.TALLY_STRIPE_WEBHOOK_SECRET }}
+          OPERATOR_KEY: ${{ secrets.TALLY_OPERATOR_KEY }}
         run: |
           secrets_file="$(mktemp)"
           trap 'rm -f "$secrets_file"' EXIT

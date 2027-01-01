@@ -74,7 +74,7 @@ future main pushes deploy. Production stayed closed through setup; the owner aut
 
    | Secret | Value |
    |--------|-------|
-   | `CLOUDFLARE_API_TOKEN` | as in the sibling repositories: Workers, R2, and the `devicebasedauth.org` zone |
+   | `CLOUDFLARE_API_TOKEN` | an account API token with the role Editor on the Workers `tally` and `tally-preview` alone. It needs no right to the zone, since `wrangler.toml` names no domain, and none to R2, since the buckets exist |
    | `CLOUDFLARE_ACCOUNT_ID` | as in the siblings |
    | `TALLY_STRIPE_SECRET_KEY` | step 2.3 |
    | `TALLY_STRIPE_WEBHOOK_SECRET` | step 2.2 |

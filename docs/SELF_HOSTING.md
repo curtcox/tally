@@ -35,7 +35,6 @@ Change these in `wrangler.toml`:
 
 | Setting | To |
 |---------|----|
-| `routes` | your domain |
 | `APP_ORIGIN` | `https://` and your domain |
 | `TALLY_AUDIENCE` | your domain, registered as an audience with your issuer, in an action namespace |
 | `DBA_ISSUER` | your issuer |
@@ -53,8 +52,11 @@ belongs to the official ledger, so register another and change them there.
 Then set the secrets and variables in [`LAUNCH.md`](LAUNCH.md) §3, in GitHub or by hand:
 
 ```bash
-npx wrangler deploy
+npx wrangler deploy --domain tally.example.com
 ```
+
+Name the domain the first time only, with your own login: that attaches it, and later deployments leave it alone. So the token
+CI deploys with needs no right to your zone.
 
 ```bash
 npx wrangler secret put STRIPE_SECRET_KEY
