@@ -52,9 +52,9 @@ The live product ids are configured there too. The closed production deployment 
 
 Provisioned on 2026-12-11: the private `tally-archive` bucket and GitHub's `production` environment,
 with a deployment branch rule for `main` only. All five required secrets and both test product ids
-are stored there. The `tally deployment` Cloudflare token has Workers Scripts and R2 Storage edit,
-Account Settings read, and Workers Routes edit / Zone read for `devicebasedauth.org` only; it has
-no expiration or IP restriction (owner approved). The operator account variable is set from the
+are stored there. The Cloudflare token there, `tally deploy 2027`, replaced
+the first one on 2027-01-01: it may only edit the Workers `tally` and `tally-preview`, and expires on
+2028-01-01. The operator account variable is set from the
 approved credential's `acct` claim. Account ids are opaque: this issuer currently uses `user_`
 ids, not a required `acct_` prefix. The first production deploy uploaded successfully on
 2026-12-11, and public health/config checks verified commit `2e849cc` with top-ups closed.
